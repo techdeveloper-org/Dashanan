@@ -8,7 +8,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.2): **2023 passed, 0 skipped, 0 failed** in 397.37 s.
+- Last recorded result (v0.4.3): **2034 passed, 0 skipped, 0 failed** in 311.74 s.
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -36,6 +36,10 @@ listed as a gap at the bottom.
 | RotationEngine timer wheel wiring | `src/dashanan/application/shape_a_rotation.py`, `tests/test_rotation_engine_wiring.py` (4) |
 | Embedding L1 cache (TTL 300 s, tenant-prefixed) | `tests/test_embedding_cache.py` (6) |
 | Persisted access counts + compression generations | `tests/test_sqlite_shape_a.py` (new restart tests) |
+| Working Memory SQLite persistence | `SqliteWorkingMemoryRepository`, `tests/test_sqlite_shape_a.py` |
+| L2 assembled-context cache (TTL 5 s +-10% jitter, LRU, tenant-prefixed) | `src/dashanan/application/assembled_context_cache.py`, `tests/test_l2_cache_and_runtime.py` |
+| Write-path rotation scheduling (shared runtime) + zone config f_cap + scoring weights | `ShapeARotationRuntime`, `tests/test_l2_cache_and_runtime.py` (10) |
+| MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
 | Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
 | HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |
 | Concurrency load test (`scripts/load_test_api.py`) | lexical-only 16w x 25: 217.3 req/s, 0 errors, assemble p99 92.7 ms; embeddings 8w x 10: 148.4 req/s, 0 errors, assemble p99 82.7 ms (SLO 150 ms), write p99 138.1 ms |
@@ -61,8 +65,8 @@ listed as a gap at the bottom.
 | AC-014 | NFR-007 (Tenant isolation, STRIDE I-1/I-2/I-3) | Given two tenants A and B each store semantically similar content, When tenant A performs a retrieval query, Then the Retrieval-Index returns results only fr... | 3 | 8 | `test_qa_retrieval_index_zone6.py` (5), `test_smoke_retrieval_index.py` (2), `test_zone_repository_contract_dash021.py` (1) | `test_ac006_golden_regression_item_surfaces_in_top_k`, `test_fetch_rejects_whitespace_only_tenant_id`, `test_ac014_golden_regression_tenant_isolation_holds` ... |
 | AC-015 | NFR-007 (Memory poisoning, STRIDE T-1) | Given adversarial content is written to any zone via prompt injection, When that content is later surfaced, Then it is never interpolated into any prompt Das... | 3 | 7 | `test_conflict_detection_sweep.py` (1), `test_conflict_detection_sweep_wired.py` (1), `test_qa_conflict_aware_zone_writes_dash022.py` (5) | `test_conflicting_append_issues_real_sql_for_both_downgrade_writes`, `test_an_unlinked_second_write_triggers_a_disputed_correction_first`, `test_contradicting_semantic_edge_downgrades_both_records_not_overwrite` ... |
 | AC-016 | NFR-008 | Given a zone write bypasses provenance recording, When the write path is exercised, Then the write is rejected before persistence (same enforcement path as A... | 2 | 5 | `test_qa_write_gate_cross_cutting_zone_agnostic.py` (3), `test_smoke_write_gate.py` (2) | `test_accepted_write_has_corresponding_journal_entry`, `test_rejection_uses_same_enforcement_path_and_result_type_as_ac010`, `test_non_string_source_type_is_rejected_with_422_not_a_crash` |
-| AC-017 | NFR-009 | Given a deployment operator sets a non-default weight profile (w1..w6) or rotation thresholds, When the Orchestrator computes MemoryScore for that deployment... | 3 | 8 | `test_qa_memory_score_dash008.py` (4), `test_rotation_deadline_dash009.py` (1), `test_smoke_memory_score.py` (3) | `test_rotation_thresholds_config_surface_is_operator_settable`, `test_delta_t_beyond_max_age_is_pinned`, `test_compute_user_affinity_performs_no_tenant_comparison` ... |
-| AC-018 | NFR-012 | Given an item's score crosses `PromoteThreshold` (or is read-triggered per ADR-012) while it is also eligible for Zone 1 TTL/capacity eviction, When the rota... | 1 | 4 | `test_ac018_ac019_ac020.py` (4) | `test_api_write_tokenizes_regulated_identifiers_before_persistence`, `test_promotion_commits_and_publishes_before_working_eviction`, `test_promotion_and_expiry_in_one_sweep_keeps_promoted_item` |
+| AC-017 | NFR-009 | Given a deployment operator sets a non-default weight profile (w1..w6) or rotation thresholds, When the Orchestrator computes MemoryScore for that deployment... | 4 | 9 | `test_l2_cache_and_runtime.py` (1), `test_qa_memory_score_dash008.py` (4), `test_rotation_deadline_dash009.py` (1), `test_smoke_memory_score.py` (3) | `test_custom_scoring_weights_flow_into_write_score_and_explain`, `test_rotation_thresholds_config_surface_is_operator_settable`, `test_delta_t_beyond_max_age_is_pinned` ... |
+| AC-018 | NFR-012 | Given an item's score crosses `PromoteThreshold` (or is read-triggered per ADR-012) while it is also eligible for Zone 1 TTL/capacity eviction, When the rota... | 2 | 5 | `test_ac018_ac019_ac020.py` (4), `test_l2_cache_and_runtime.py` (1) | `test_api_write_tokenizes_regulated_identifiers_before_persistence`, `test_promotion_commits_and_publishes_before_working_eviction`, `test_promotion_and_expiry_in_one_sweep_keeps_promoted_item` ... |
 | AC-019 | NFR-013 | Given a write payload contains a regulated structured identifier from the configured set (e.g. Aadhaar, PAN, card number), When the write is processed by `PO... | 1 | 4 | `test_ac018_ac019_ac020.py` (4) | `test_tokenizer_replaces_aadhaar_pan_and_card_with_tokens`, `test_api_write_tokenizes_regulated_identifiers_before_persistence` |
 | AC-020 | FR-012 | Given raw inputs for each MemoryScore term (an access count, an Importance tag, a session-embedding pair, an item/query embedding pair, and a provenance base... | 1 | 3 | `test_ac018_ac019_ac020.py` (3) | `test_promotion_ignores_items_below_threshold`, `test_score_explain_response_exposes_bounded_terms_and_unit_weights` |
 | AC-021 | NFR-014 | Given two concurrent tool calls write to the same session's Zone 1 structure, When both attempt a read-modify-write within the same window, Then the mechanis... | 1 | 12 | `test_zone_repository_contract_dash021.py` (12) | `test_all_adapters_produce_the_same_result_type`, `test_sql_semantic_repository_does_not_implement_zone_repository`, `test_sql_provenance_repository_does_not_implement_zone_repository` ... |
@@ -77,12 +81,9 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- `f_cap = 100` is the HLD OAQ-20 [ASSUMED] starting value; operator override via
-  DASHANAN_EPISODIC_F_CAP.
-- Shape A persistence covers episodic, semantic, provenance and manifest rows in SQLite;
-  Working Memory stays intentionally ephemeral, and the L1 embedding cache is in-process
-  memory (TTL 300 s, tenant-prefixed).
-- Rotation schedule is computed from each episode's write instant; no separate write-path
-  hook calls schedule_or_pin yet (the lifecycle sweep re-schedules active episodes).
-- hnswlib is provided by the `chroma-hnswlib` fork on Python 3.13 because upstream hnswlib has
-  no cp313 Windows wheel; the pure-Python HNSW fallback is retained for machines without it.
+- `f_cap = 100` is still the HLD OAQ-20 [ASSUMED] default; it is operator-overridable per tenant
+  via `PUT /zones/2-episodic/config` and via `DASHANAN_EPISODIC_F_CAP`.
+- The L2 assembled-context cache is the Shape A in-process stand-in for the HLD's Shape B Redis
+  layer (same key, TTL and jitter contract); a shared Redis implementation is Shape B scope.
+- hnswlib on Python 3.13 Windows comes from the `chroma-hnswlib` fork (same `hnswlib` module);
+  upstream hnswlib has no cp313 Windows wheel.

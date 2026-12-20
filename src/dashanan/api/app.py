@@ -151,7 +151,9 @@ _ZONE_HALF_LIFE_SECONDS: dict[ZoneId, float] = {
 
 
 def _score_terms_for_write(
-    source_zone: ZoneId, provenance_confidence: float
+    source_zone: ZoneId,
+    provenance_confidence: float,
+    weights: ScoreWeights | None = None,
 ) -> tuple[ScoreTerms, MemoryScore]:
     """Compute the six AC-020 memory score terms for a freshly written item."""
     lambda_zone = lambda_from_half_life(_ZONE_HALF_LIFE_SECONDS.get(source_zone, 172_800.0))
@@ -163,7 +165,7 @@ def _score_terms_for_write(
         task_relevance=compute_task_relevance(None, 0.0, 1.0),
         provenance_confidence=provenance_confidence,
     )
-    return terms, MemoryScore.compute(terms, ScoreWeights.default())
+    return terms, MemoryScore.compute(terms, weights or ScoreWeights.default())
 
 
 def _error(status_code: int, code: str, message: str) -> JSONResponse:
@@ -236,7 +238,6 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         tenant_credential_signing_key=load_tenant_credential_signing_key_from_env(),
         jwt_signing_key=load_jwt_signing_key_from_env(),
     )
-    lifecycle_worker = worker_from_env(ctx)
     write_rate_limiter = WriteRateLimiter(write_rate_config_from_env())
 
     # DASH-STORY-028-DEV: per-request Postgres dependency chain, bound to
@@ -267,6 +268,9 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     admin_job_store = st.AdminJobStore()
     zone_config_store = st.ZoneConfigStore()
     scoring_config_store = st.ScoringConfigStore()
+    ctx.zone_config_store = zone_config_store
+    ctx.scoring_config_store = scoring_config_store
+    lifecycle_worker = worker_from_env(ctx)
     tenant_registry = st.TenantRegistry()
     item_registry = st.ItemRegistry()
 
@@ -380,7 +384,13 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         except (ValueError, KeyError) as exc:
             return _error(400, "INVALID_REQUEST", str(exc))
 
-        result = ctx.memory_orchestrator.assemble_context(request)
+        cache = getattr(ctx, "assembled_context_cache", None)
+        cache_key = cache.make_key(request) if cache is not None else None
+        result = cache.get(cache_key) if (cache is not None and cache_key is not None) else None
+        if result is None:
+            result = ctx.memory_orchestrator.assemble_context(request)
+            if cache is not None and cache_key is not None and not result.degraded:
+                cache.put(cache_key, result)
         items = [_memory_item_to_model(i, include_provenance=body.include_provenance) for i in result.items]
         response = sc.ContextAssembly(
             assembly_id=result.assembly_id,
@@ -789,6 +799,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             )
 
         write_id = str(uuid.uuid4())
+        written_episode = None
         text = body.content.text or ""
         token_count = max(1, len(text.split()))
         zone_hint = body.content.zone_hint or "working"
@@ -848,6 +859,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                     state=EpisodeState.ACTIVE,
                 )
                 episodic_repository.append(episode)
+                written_episode = episode
                 source_zone = ZoneId.EPISODIC
             else:
                 item_id = write_id
@@ -889,8 +901,27 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             or hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
         ctx.provenance_outbox_relay.submit(provenance_record)
+        if written_episode is not None:
+            rotation_runtime = getattr(ctx, "episodic_rotation_runtime", None)
+            if rotation_runtime is not None:
+                try:
+                    rotation_runtime.schedule_episode(written_episode)
+                except Exception:  # noqa: BLE001 -- scheduling never fails an accepted write
+                    logger.warning("episodic rotation scheduling failed", extra={"write_id": write_id})
+        scoring_weights = None
+        scoring_store = getattr(ctx, "scoring_config_store", None)
+        if scoring_store is not None:
+            scoring_cfg = scoring_store.get(caller.tenant_id)
+            scoring_weights = ScoreWeights(
+                w_recency=scoring_cfg.w1,
+                w_frequency=scoring_cfg.w2,
+                w_importance=scoring_cfg.w3,
+                w_user_affinity=scoring_cfg.w4,
+                w_task_relevance=scoring_cfg.w5,
+                w_provenance_confidence=scoring_cfg.w6,
+            )
         score_terms, memory_score = _score_terms_for_write(
-            source_zone, provenance_record.confidence
+            source_zone, provenance_record.confidence, scoring_weights
         )
         item_registry.put(
             st.RegisteredItem(
@@ -1039,7 +1070,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             promote_threshold=body.promote_threshold, compress_threshold=body.compress_threshold,
             archive_threshold=body.archive_threshold, capacity_cap=body.capacity_cap,
             max_age_seconds=body.max_age_seconds, idle_ttl_seconds=body.idle_ttl_seconds,
-            adapter_binding=body.adapter_binding,
+            adapter_binding=body.adapter_binding, f_cap=body.f_cap,
         )
         zone_config_store.put(caller.tenant_id, entry)
         return JSONResponse(status_code=200, content=_zone_config_to_model(zone, entry).model_dump(mode="json"))
@@ -1279,7 +1310,7 @@ def _zone_config_to_model(wire_zone: str, entry: st.ZoneConfigEntry) -> sc.ZoneC
         promote_threshold=entry.promote_threshold, compress_threshold=entry.compress_threshold,
         archive_threshold=entry.archive_threshold, capacity_cap=entry.capacity_cap,
         max_age_seconds=entry.max_age_seconds, idle_ttl_seconds=entry.idle_ttl_seconds,
-        adapter_binding=entry.adapter_binding,
+        adapter_binding=entry.adapter_binding, f_cap=entry.f_cap,
     )
 
 

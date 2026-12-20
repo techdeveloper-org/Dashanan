@@ -78,7 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.2): **2023 passed, 0 skipped, 0 failed** in 397.37 s.
+- Last recorded result (v0.4.3): **2034 passed, 0 skipped, 0 failed** in 311.74 s.
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -106,6 +106,10 @@ listed as a gap at the bottom.
 | RotationEngine timer wheel wiring | `src/dashanan/application/shape_a_rotation.py`, `tests/test_rotation_engine_wiring.py` (4) |
 | Embedding L1 cache (TTL 300 s, tenant-prefixed) | `tests/test_embedding_cache.py` (6) |
 | Persisted access counts + compression generations | `tests/test_sqlite_shape_a.py` (new restart tests) |
+| Working Memory SQLite persistence | `SqliteWorkingMemoryRepository`, `tests/test_sqlite_shape_a.py` |
+| L2 assembled-context cache (TTL 5 s +-10% jitter, LRU, tenant-prefixed) | `src/dashanan/application/assembled_context_cache.py`, `tests/test_l2_cache_and_runtime.py` |
+| Write-path rotation scheduling (shared runtime) + zone config f_cap + scoring weights | `ShapeARotationRuntime`, `tests/test_l2_cache_and_runtime.py` (10) |
+| MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
 | Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
 | HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |
 | Concurrency load test (`scripts/load_test_api.py`) | lexical-only 16w x 25: 217.3 req/s, 0 errors, assemble p99 92.7 ms; embeddings 8w x 10: 148.4 req/s, 0 errors, assemble p99 82.7 ms (SLO 150 ms), write p99 138.1 ms |
@@ -119,15 +123,12 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- `f_cap = 100` is the HLD OAQ-20 [ASSUMED] starting value; operator override via
-  DASHANAN_EPISODIC_F_CAP.
-- Shape A persistence covers episodic, semantic, provenance and manifest rows in SQLite;
-  Working Memory stays intentionally ephemeral, and the L1 embedding cache is in-process
-  memory (TTL 300 s, tenant-prefixed).
-- Rotation schedule is computed from each episode's write instant; no separate write-path
-  hook calls schedule_or_pin yet (the lifecycle sweep re-schedules active episodes).
-- hnswlib is provided by the `chroma-hnswlib` fork on Python 3.13 because upstream hnswlib has
-  no cp313 Windows wheel; the pure-Python HNSW fallback is retained for machines without it.
+- `f_cap = 100` is still the HLD OAQ-20 [ASSUMED] default; it is operator-overridable per tenant
+  via `PUT /zones/2-episodic/config` and via `DASHANAN_EPISODIC_F_CAP`.
+- The L2 assembled-context cache is the Shape A in-process stand-in for the HLD's Shape B Redis
+  layer (same key, TTL and jitter contract); a shared Redis implementation is Shape B scope.
+- hnswlib on Python 3.13 Windows comes from the `chroma-hnswlib` fork (same `hnswlib` module);
+  upstream hnswlib has no cp313 Windows wheel.
 """
 out.write_text(md, encoding="utf-8", newline="\n")
 print(f"wrote {out} with {len(rows)} AC rows")

@@ -141,6 +141,7 @@ class ZoneConfigEntry:
     max_age_seconds: int | None
     idle_ttl_seconds: int | None
     adapter_binding: str
+    f_cap: int = 100
 
 
 _DEFAULT_ZONE_CONFIG: dict[ZoneId, ZoneConfigEntry] = {

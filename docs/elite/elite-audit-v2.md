@@ -131,3 +131,22 @@ timer wheel; `score:explain` per-term values are a placeholder mirror.
   provenance confidence) and the write score is the composite `MemoryScore.value`.
 - API audit middleware logs every HTTP route (timestamp, route, hashed actor, outcome) via
   `DASHANAN_AUDIT_LOG`.
+
+
+## Follow-up round 4 (2026-12-20, v0.4.3)
+
+- **Working Memory is durable in Shape A too**: `SqliteWorkingMemoryRepository` persists the
+  in-memory LRU sessions to the shared SQLite file (`working_items` table); restart restores
+  items and LRU order, deletes/evictions persist.
+- **L2 assembled-context cache (HLD 12E)**: `AssembledContextCache` (tenant-prefixed key,
+  TTL 5 s with +-10% jitter, LRU 1024, non-degraded results only) wired into
+  `POST /context/assemble`.
+- **Write-path rotation scheduling**: shared `ShapeARotationRuntime` lives on the AppContext;
+  `POST /memory/write` and MCP `memory_remember` schedule the deadline immediately after the
+  provenance record is written, so the engine wheel holds it before the next sweep.
+- **Operator configuration**: `ZoneConfigEntry` / `ZoneConfigModel` gain `f_cap` (GET/PUT
+  `/zones/{zone}/config`); the rotation runtime reads per-tenant `compress_threshold`,
+  `max_age_seconds` and `f_cap` from the ZoneConfigStore; the write-time MemoryScore and
+  `score:explain` use the tenant's ScoringConfigStore weights (AC-017).
+- **MCP HTTP 413 race fixed**: the server drains an oversized declared body in chunks before
+  answering 413, eliminating the connection-reset race (15/15 repeated runs).

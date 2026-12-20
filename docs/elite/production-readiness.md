@@ -1,16 +1,21 @@
-# Production readiness checklist (v0.4.2, 2026-12-20)
+# Production readiness checklist (v0.4.3, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
 ## Core engine (Shape A offline)
 - [x] 8/8 zones healthy without network (`/readyz` returns ready=true, all adapters healthy)
-- [x] SQLite durability (`DASHANAN_SHAPE_A_DB`): WAL, idempotent migrations, restart survival
+- [x] SQLite durability (`DASHANAN_SHAPE_A_DB`): WAL, idempotent migrations, restart survival for
+  Working, Episodic, Semantic, Provenance and manifest rows, access counts and compression generations
 - [x] Embeddings via intel-arc `/v1/embeddings` (all-minilm-l6-v2), retries + circuit breaker
 - [x] Residency gate before every outbound embedding call (fail-closed)
-- [x] Score-driven rotation sweep on RotationEngine's timer wheel + OAQ-12 fast-track + OAQ-4 backstop
+- [x] Score-driven rotation sweep on a shared RotationEngine timer wheel scheduled from the write
+  path (API + MCP) and from the lifecycle sweep; per-tenant compress_threshold/f_cap from zone config
+- [x] OAQ-12 fast-track + OAQ-4 capacity/max-age backstop
 - [x] Provenance outbox relay with retry (ADR-010/OAQ-8)
 - [x] Zone 6 maintenance: re-embed on model change, drop archived/missing
 - [x] AC-023 deterministic tie-break (newest updated_at, then lowest item_id)
+- [x] L2 assembled-context cache (HLD 12E): tenant-prefixed key, TTL 5 s +/- 10% jitter, LRU 1024,
+  non-degraded results only, wired into `POST /context/assemble`
 
 ## MCP surface
 - [x] JSON-RPC 2.0 lifecycle: initialize -> notifications/initialized, nothing else before (-32002)
@@ -52,5 +57,5 @@ Every line was verified by a test, a command or a measured run in this repo.
 ## Known open items
 - Docker integration suite requires Docker Desktop running.
 - Score rotation does not use `RotationEngine`'s timer wheel; archival uses the backstop.
-- `f_cap=100` is HLD OAQ-20 [ASSUMED], overridable via `DASHANAN_EPISODIC_F_CAP`; access_count
-  and compression generations are persisted in SQLite Shape A.
+- `f_cap=100` remains the HLD OAQ-20 [ASSUMED] default; operators override it per tenant through
+  `PUT /zones/2-episodic/config` (`f_cap`) or the `DASHANAN_EPISODIC_F_CAP` env var.

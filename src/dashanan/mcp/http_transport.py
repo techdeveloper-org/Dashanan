@@ -67,6 +67,14 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             length = 0
         if length > self.server.max_body_bytes:
+            # Drain the declared body in chunks before answering so the client
+            # finishes writing and reads the 413 instead of hitting a reset.
+            remaining = length
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
             self._send_json(413, {"error": {"code": -32600, "message": "request body too large"}})
             return
         raw = self.rfile.read(length) if length > 0 else b""

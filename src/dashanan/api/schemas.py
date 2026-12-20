@@ -188,6 +188,7 @@ class ZoneConfigModel(BaseModel):
     max_age_seconds: int | None = None
     idle_ttl_seconds: int | None = None
     adapter_binding: str
+    f_cap: int = 100
 
 
 class ScoringConfigModel(BaseModel):

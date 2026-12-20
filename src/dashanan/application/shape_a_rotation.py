@@ -1,27 +1,58 @@
-"""Shape A adapters wiring RotationEngine's timer wheel to the episodic store.
+"""Shape A RotationEngine runtime: shared timer wheel, ports, scoring, config.
 
-`RotationEngine` owns the per-zone `RotationTimerWheel`, the deadline math
-(`schedule_or_pin`) and the guarded sweep (`run_sweep`). These adapters give it
-a real Zone 2 backing store:
-
-- `ShapeAEpisodicCandidatePort` re-scores an episode at sweep time from the
-  live store (never a cached score);
-- `ShapeAEpisodicTransitionPort` persists ACTIVE -> COMPRESSED in the store and
-  returns generation/token metadata for the `memory.compressed` event.
+One `ShapeARotationRuntime` per application context owns the Zone 2
+`RotationEngine` (its timer wheel lives for the whole process), the two ports
+backed by the episodic store, and the scoring function used to compute
+deadlines. Write paths call `schedule_episode` immediately after an episodic
+append; the lifecycle sweep re-schedules live items and runs the engine sweep.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
+from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
 from dashanan.application.rotation_engine import (
     RotationCandidateSnapshot,
     RotationCompressionResult,
+    RotationEngine,
     RotationEnginePortError,
+    RotationScheduleOutcome,
+    RotationSweepResult,
 )
+from dashanan.domain.memory_score import ScoreWeights
+from dashanan.domain.rotation_deadline import weighted_non_recency_sum
 from dashanan.domain.rotation_state import RotationState
+from dashanan.domain.rotation_zone_policy import RotationZonePolicy
 from dashanan.domain.zone import ZoneId
+
+DEFAULT_EPISODIC_HALF_LIFE_SECONDS = 172_800.0
+DEFAULT_EPISODIC_COMPRESS_THRESHOLD = 0.35
+DEFAULT_EPISODIC_F_CAP = 100
+DEFAULT_EPISODIC_MAX_AGE_SECONDS = 2_592_000.0
+
+
+class _SchedulingClock:
+    """Clock that can temporarily report an episode's write instant."""
+
+    def __init__(self, context: Any) -> None:
+        self._context = context
+        self.override: Any = None
+
+    def now(self) -> Any:
+        """Return the override when scheduling, otherwise the context clock."""
+        return self._context.clock.now() if self.override is None else self.override
+
+
+class _ContextEventBus:
+    """Delegate event publication to the context's current event bus."""
+
+    def __init__(self, context: Any) -> None:
+        self._context = context
+
+    def publish(self, event_type: str, payload: dict[str, Any]) -> None:
+        """Publish through the context event bus."""
+        self._context.event_bus.publish(event_type, payload)
 
 
 def _rotation_state_for(episode_state_value: str) -> RotationState:
@@ -35,12 +66,8 @@ def _rotation_state_for(episode_state_value: str) -> RotationState:
 class ShapeAEpisodicCandidatePort:
     """RotationCandidatePort backed by an episodic repository."""
 
-    def __init__(
-        self,
-        episodic: Any,
-        score_episode: Callable[[Any], float],
-    ) -> None:
-        """Bind the candidate port to its store and scoring function."""
+    def __init__(self, episodic: Any, score_episode: Any) -> None:
+        """Bind the candidate port to its store and scoring callable."""
         self._episodic = episodic
         self._score_episode = score_episode
 
@@ -55,7 +82,7 @@ class ShapeAEpisodicCandidatePort:
             )
         return RotationCandidateSnapshot(
             lifecycle_state=_rotation_state_for(episode.state.value),
-            memory_score=float(self._score_episode(episode)),
+            memory_score=float(self._score_episode(tenant_id, episode).value),
         )
 
 
@@ -69,11 +96,7 @@ class ShapeAEpisodicTransitionPort:
     def compress(
         self, tenant_id: str, zone_id: ZoneId, item_id: str
     ) -> RotationCompressionResult:
-        """Mark the episode COMPRESSED and return generation/token metadata.
-
-        Shape A performs no LLM summarization yet, so compressed_tokens equals
-        original_tokens; the generation counter still advances per compression.
-        """
+        """Mark the episode COMPRESSED and return generation/token metadata."""
         outcome = self._episodic.mark_compressed(tenant_id, item_id)
         if outcome is None:
             raise RotationEnginePortError(
@@ -85,3 +108,139 @@ class ShapeAEpisodicTransitionPort:
             original_tokens=original_tokens,
             compressed_tokens=compressed_tokens,
         )
+
+
+class ShapeARotationRuntime:
+    """Shared RotationEngine + scoring + tenant configuration for Zone 2."""
+
+    def __init__(
+        self,
+        context: Any,
+        *,
+        half_life_seconds: float = DEFAULT_EPISODIC_HALF_LIFE_SECONDS,
+        compress_threshold: float = DEFAULT_EPISODIC_COMPRESS_THRESHOLD,
+        f_cap: int | None = None,
+        max_age_seconds: float = DEFAULT_EPISODIC_MAX_AGE_SECONDS,
+    ) -> None:
+        """Create the runtime around an application context."""
+        self._context = context
+        self._half_life = half_life_seconds
+        self._default_threshold = compress_threshold
+        self._explicit_f_cap = f_cap
+        self._default_max_age = max_age_seconds
+        self._scheduling_clock = _SchedulingClock(context)
+        self._engine = RotationEngine(
+            transition_port=ShapeAEpisodicTransitionPort(context.shape_a_episodic),
+            candidate_port=ShapeAEpisodicCandidatePort(
+                context.shape_a_episodic, self.score_episode
+            ),
+            event_bus=_ContextEventBus(context),
+            clock=self._scheduling_clock,
+        )
+
+    def _zone_config(self, tenant_id: str) -> Any:
+        """Return the tenant's episodic ZoneConfigEntry, or None."""
+        store = getattr(self._context, "zone_config_store", None)
+        if store is None:
+            return None
+        return store.get(tenant_id, ZoneId.EPISODIC)
+
+    def policy_for(self, tenant_id: str) -> RotationZonePolicy:
+        """Build the tenant's RotationZonePolicy from config or defaults."""
+        cfg = self._zone_config(tenant_id)
+        threshold = (
+            float(cfg.compress_threshold) if cfg is not None else self._default_threshold
+        )
+        max_age = self._default_max_age
+        if cfg is not None and getattr(cfg, "max_age_seconds", None):
+            max_age = float(cfg.max_age_seconds)
+        return RotationZonePolicy.for_zone(
+            t_half_seconds=self._half_life,
+            compress_threshold=threshold,
+            max_age_seconds=max_age,
+        )
+
+    def f_cap_for(self, tenant_id: str) -> int:
+        """Frequency cap: explicit runtime value, tenant config, else 100."""
+        if self._explicit_f_cap is not None:
+            return self._explicit_f_cap
+        cfg = self._zone_config(tenant_id)
+        if cfg is not None and getattr(cfg, "f_cap", None):
+            return int(cfg.f_cap)
+        return DEFAULT_EPISODIC_F_CAP
+
+    def _weights_for(self, tenant_id: str) -> ScoreWeights | None:
+        """Tenant scoring weights from ScoringConfigStore when attached."""
+        store = getattr(self._context, "scoring_config_store", None)
+        if store is None:
+            return None
+        cfg = store.get(tenant_id)
+        return ScoreWeights(
+            w_recency=cfg.w1,
+            w_frequency=cfg.w2,
+            w_importance=cfg.w3,
+            w_user_affinity=cfg.w4,
+            w_task_relevance=cfg.w5,
+            w_provenance_confidence=cfg.w6,
+        )
+
+    def score_episode(self, tenant_id: str, episode: Any) -> Any:
+        """Compute one episode's MemoryScore from live store state."""
+        provenance = self._context.shape_a_provenance_conflict
+        record = provenance.find_latest_by_item_id(tenant_id, episode.episode_id)
+        confidence = float(record.confidence) if record is not None else 0.5
+        lookup = getattr(self._context.shape_a_episodic, "access_count", None)
+        accesses = (
+            max(1, int(lookup(tenant_id, episode.episode_id))) if lookup is not None else 1
+        )
+        inputs = ScoreInputs(
+            dt_seconds=(self._context.clock.now() - episode.occurred_at).total_seconds(),
+            half_life_seconds=self._half_life,
+            access_count=accesses,
+            f_cap=self.f_cap_for(tenant_id),
+            importance_tag=None,
+            provenance_confidence=confidence,
+            user_cosine=None,
+            task_cosine=None,
+            cos_min=0.0,
+            cos_max=1.0,
+        )
+        return MemoryScoreEngine().score(inputs, self._weights_for(tenant_id))
+
+    def schedule_episode(self, episode: Any) -> RotationScheduleOutcome:
+        """Schedule one episode's deadline from its write instant on the wheel."""
+        tenant_id = episode.tenant_id
+        policy = self.policy_for(tenant_id)
+        score = self.score_episode(tenant_id, episode)
+        terms = score.terms
+        weights = score.weights
+        c_weighted = weighted_non_recency_sum(
+            w_frequency=weights.w_frequency,
+            frequency=terms.frequency,
+            w_importance=weights.w_importance,
+            importance=terms.importance,
+            w_user_affinity=weights.w_user_affinity,
+            user_affinity=terms.user_affinity,
+            w_task_relevance=weights.w_task_relevance,
+            task_relevance=terms.task_relevance,
+            w_provenance_confidence=weights.w_provenance_confidence,
+            provenance_confidence=terms.provenance_confidence,
+        )
+        self._scheduling_clock.override = episode.occurred_at
+        try:
+            outcome = self._engine.schedule_or_pin(
+                ZoneId.EPISODIC,
+                episode.episode_id,
+                policy,
+                weights.w_recency,
+                c_weighted,
+                max(1.0, policy.max_age_seconds),
+                0.0,
+            )
+        finally:
+            self._scheduling_clock.override = None
+        return outcome
+
+    def run_sweep(self, tenant_id: str) -> RotationSweepResult:
+        """Run one engine sweep for the tenant against its current policy."""
+        return self._engine.run_sweep(tenant_id, ZoneId.EPISODIC, self.policy_for(tenant_id))

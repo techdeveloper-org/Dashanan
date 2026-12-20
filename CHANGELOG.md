@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.3] - 2026-12-20
+
+### Remaining notes closed
+
+- **Working Memory durable in Shape A**: `SqliteWorkingMemoryRepository` writes the Zone 1 LRU
+  sessions through to the shared SQLite file (`working_items` table); a restart restores items
+  and LRU order, evictions and deletes persist.
+- **L2 assembled-context cache (HLD 12E)**: tenant-prefixed SHA-256 keys over the request
+  fields, TTL 5 s with +-10% jitter, LRU 1024, only non-degraded assemblies cached; wired into
+  `POST /context/assemble`.
+- **Write-path rotation scheduling**: shared `ShapeARotationRuntime` on the AppContext; API
+  episodic writes and MCP `memory_remember` schedule the engine deadline immediately after the
+  provenance record is written; the lifecycle sweep re-schedules live items and runs the wheel.
+- **Operator configuration**: zone config gains `f_cap` (GET/PUT `/zones/{zone}/config`); the
+  runtime reads per-tenant `compress_threshold`, `max_age_seconds`, `f_cap`; write-time
+  MemoryScore and `score:explain` use the tenant's ScoringConfigStore weights (AC-017).
+- **Flaky MCP HTTP 413 fixed**: oversized declared bodies are drained in chunks before the 413
+  response, removing the Windows connection-reset race that intermittently failed the test.
+- **Full suite (Docker up)**: 2034 passed, 0 skipped, 0 failed in 311.74 s; mypy strict 0
+  issues (115 files); ruff clean. Version 0.4.3.
+
 ## [0.4.2] - 2026-12-20
 
 ### Final gap closure

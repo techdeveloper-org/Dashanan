@@ -244,6 +244,10 @@ class AppContext:
     shape_a_manifest: InMemoryManifestRepository
     shape_a_retrieval_index: HybridRetrievalIndexRepository
     embedding_provider: EmbeddingProvider | None
+    episodic_rotation_runtime: Any = None
+    assembled_context_cache: Any = None
+    zone_config_store: Any = None
+    scoring_config_store: Any = None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -341,8 +345,10 @@ def build_app_context(
             SqliteEpisodicRepository,
             SqliteProvenanceRepository,
             SqliteSemanticRepository,
+            SqliteWorkingMemoryRepository,
         )
 
+        working_repository = SqliteWorkingMemoryRepository(_shape_a_db_path, clock=clock)
         shape_a_episodic = SqliteEpisodicRepository(_shape_a_db_path, clock=clock)
         shape_a_semantic = SqliteSemanticRepository(_shape_a_db_path)
         shape_a_provenance = SqliteProvenanceRepository(_shape_a_db_path)
@@ -410,7 +416,7 @@ def build_app_context(
     else:
         resolved_provider = embedding_provider  # type: ignore[assignment]
 
-    return AppContext(
+    ctx = AppContext(
         clock=clock,
         event_bus=event_bus,
         tenant_credential_signing_key=tenant_credential_signing_key,
@@ -439,6 +445,13 @@ def build_app_context(
         shape_a_retrieval_index=shape_a_retrieval_index,
         embedding_provider=resolved_provider,
     )
+
+    from dashanan.application.assembled_context_cache import AssembledContextCache
+    from dashanan.application.shape_a_rotation import ShapeARotationRuntime
+
+    ctx.assembled_context_cache = AssembledContextCache()
+    ctx.episodic_rotation_runtime = ShapeARotationRuntime(ctx)
+    return ctx
 
 
 def make_pooled_connection_dependency(

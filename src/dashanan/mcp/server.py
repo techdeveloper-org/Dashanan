@@ -24,6 +24,7 @@ Protocol rules pinned from the MCP engineering guidance:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -47,7 +48,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.2"
+SERVER_VERSION = "0.4.3"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -384,6 +385,7 @@ class DashananMCPServer:
                 return self._ok(replay)
         timestamp = self._ctx.clock.now()
         token_count = max(1, len(text.split()))
+        created_episode = None
         if zone_hint in ("2-episodic", "episodic"):
             page = self._ctx.shape_a_episodic.fetch_page(self._tenant_id, session_id, 1)
             seq = (page.items[0].seq + 1) if page.items else 0
@@ -401,6 +403,7 @@ class DashananMCPServer:
                 state=EpisodeState.ACTIVE,
             )
             self._ctx.shape_a_episodic.append(episode)
+            created_episode = episode
             source_zone = ZoneId.EPISODIC
         else:
             item_id = str(uuid.uuid4())
@@ -420,6 +423,11 @@ class DashananMCPServer:
             retrieval_context_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
         self._record_provenance(record)
+        if created_episode is not None:
+            rotation_runtime = getattr(self._ctx, "episodic_rotation_runtime", None)
+            if rotation_runtime is not None:
+                with contextlib.suppress(Exception):
+                    rotation_runtime.schedule_episode(created_episode)
         indexed = False
         provider = self._ctx.embedding_provider
         if (

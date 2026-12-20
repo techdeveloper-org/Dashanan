@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from datetime import UTC, datetime
@@ -22,7 +23,8 @@ from typing import Any
 
 from dashanan.domain.consolidated_blob import ByteRange, ManifestEntry
 from dashanan.domain.episode import Episode, EpisodeState
-from dashanan.domain.ports import Clock
+from dashanan.domain.memory_item import MemoryItem
+from dashanan.domain.ports import Clock, ZoneQuery
 from dashanan.domain.provenance_record import (
     ConflictStatus,
     ProvenanceRecord,
@@ -30,12 +32,16 @@ from dashanan.domain.provenance_record import (
     SourceType,
 )
 from dashanan.domain.semantic_memory import GeneralFact, SemanticEdge, SemanticState
+from dashanan.domain.working_item import WorkingItem
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.in_memory_shape_a_repositories import (
     InMemoryEpisodicRepository,
     InMemoryManifestRepository,
     InMemoryProvenanceRepository,
     InMemorySemanticRepository,
+)
+from dashanan.infrastructure.working_memory_lru_repository import (
+    WorkingMemoryLRURepository,
 )
 
 _TYPE_REGISTRY: dict[str, Any] = {
@@ -53,6 +59,7 @@ _TYPE_REGISTRY: dict[str, Any] = {
         ManifestEntry,
         ByteRange,
         ZoneId,
+        WorkingItem,
     )
 }
 
@@ -144,6 +151,11 @@ class _SqliteDatabase:
                 "CREATE TABLE IF NOT EXISTS manifest ("
                 "tenant_id TEXT NOT NULL, item_id TEXT NOT NULL, data TEXT NOT NULL, "
                 "PRIMARY KEY (tenant_id, item_id))"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS working_items ("
+                "tenant_id TEXT NOT NULL, session_id TEXT NOT NULL, item_id TEXT NOT NULL, "
+                "data TEXT NOT NULL, PRIMARY KEY (tenant_id, session_id, item_id))"
             )
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS episode_access ("
@@ -341,3 +353,112 @@ class SqliteManifestRepository(InMemoryManifestRepository):
                     json.dumps(encode_value(entry)),
                 ),
             )
+
+
+class SqliteWorkingMemoryRepository(WorkingMemoryLRURepository):
+    """Durable Zone 1 Working Memory backed by the same SQLite file."""
+
+    def __init__(
+        self,
+        path: str | Path,
+        clock: Clock,
+        capacity_per_session: int = 200,
+        idle_ttl_seconds: float = 1800.0,
+    ) -> None:
+        """Open the database and reload live items ordered by last access."""
+        WorkingMemoryLRURepository.__init__(
+            self,
+            clock=clock,
+            capacity_per_session=capacity_per_session,
+            idle_ttl_seconds=idle_ttl_seconds,
+        )
+        self._db = _SqliteDatabase(path)
+        self._loading = True
+        rows = self._db.query("SELECT data FROM working_items")
+        loaded = [decode_value(json.loads(raw)) for (raw,) in rows]
+        loaded.sort(key=lambda item: (item.last_access_at, item.item_id))
+        for item in loaded:
+            session_items = self._sessions.setdefault(
+                (item.tenant_id, item.session_id), OrderedDict()
+            )
+            session_items[item.item_id] = item
+        self._loading = False
+
+    def _flush(self) -> None:
+        """Rewrite the working_items table from the in-memory sessions."""
+        if self._loading:
+            return
+        with self._sessions_guard:
+            snapshot = [
+                item
+                for session_items in self._sessions.values()
+                for item in session_items.values()
+            ]
+        self._db.execute("DELETE FROM working_items")
+        for item in snapshot:
+            self._db.execute(
+                "INSERT OR REPLACE INTO working_items(tenant_id, session_id, item_id, data) "
+                "VALUES (?, ?, ?, ?)",
+                (
+                    item.tenant_id,
+                    item.session_id,
+                    item.item_id,
+                    json.dumps(encode_value(item)),
+                ),
+            )
+
+    def put(
+        self,
+        tenant_id: str,
+        session_id: str,
+        item_id: str,
+        payload: str,
+        token_count: int,
+        score_terms: dict[str, float] | None = None,
+    ) -> WorkingItem:
+        """Write one item (inherited semantics) then flush to SQLite."""
+        item = WorkingMemoryLRURepository.put(
+            self, tenant_id, session_id, item_id, payload, token_count, score_terms
+        )
+        self._flush()
+        return item
+
+    def get(self, tenant_id: str, session_id: str, item_id: str) -> WorkingItem | None:
+        """Read one item (refreshing access recency) and flush the idle sweep."""
+        item = WorkingMemoryLRURepository.get(self, tenant_id, session_id, item_id)
+        self._flush()
+        return item
+
+    def evict_expired(self, tenant_id: str, session_id: str) -> list[str]:
+        """Force the idle sweep and persist removals."""
+        evicted = WorkingMemoryLRURepository.evict_expired(self, tenant_id, session_id)
+        self._flush()
+        return evicted
+
+    def delete_item(self, tenant_id: str, item_id: str) -> bool:
+        """Delete one item and persist the removal."""
+        removed = WorkingMemoryLRURepository.delete_item(self, tenant_id, item_id)
+        self._flush()
+        return removed
+
+    def session_item_count(self, tenant_id: str, session_id: str) -> int:
+        """Count live items after a lazy sweep, persisting any expiry."""
+        count = WorkingMemoryLRURepository.session_item_count(self, tenant_id, session_id)
+        self._flush()
+        return count
+
+    def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
+        """Serve fetch after flushing any lazy expiry sweeps."""
+        items = WorkingMemoryLRURepository.fetch(self, query)
+        self._flush()
+        return items
+
+    def items_for_session(
+        self, tenant_id: str, session_id: str, *, sweep_expired: bool = True
+    ) -> list[WorkingItem]:
+        """Snapshot one session's items after flushing any expiry sweep."""
+        items = WorkingMemoryLRURepository.items_for_session(
+            self, tenant_id, session_id, sweep_expired=sweep_expired
+        )
+        self._flush()
+        return items

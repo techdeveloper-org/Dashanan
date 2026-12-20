@@ -254,3 +254,25 @@ def test_sqlite_delete_removes_access_and_generation_rows(tmp_path: Path) -> Non
     finally:
         conn.close()
     assert access_rows == 0 and generation_rows == 0
+
+
+def test_working_memory_persists_across_restart_and_respects_eviction(tmp_path: Path) -> None:
+    """Zone 1 working items survive a restart; evicted items stay gone."""
+    from dashanan.infrastructure.sqlite_shape_a import SqliteWorkingMemoryRepository
+
+    db_path = tmp_path / "working.db"
+    repo = SqliteWorkingMemoryRepository(db_path, clock=_FixedClock(), idle_ttl_seconds=10)
+    repo.put("t1", "s1", "item-a", "alpha payload", 3, score_terms={"recency": 0.4})
+    repo.put("t1", "s1", "item-b", "beta payload", 2)
+    repo.put("t2", "s1", "item-other", "tenant b payload", 2)
+    repo.get("t1", "s1", "item-a")
+    reopened = SqliteWorkingMemoryRepository(db_path, clock=_FixedClock(), idle_ttl_seconds=10)
+    session_items = reopened.items_for_session("t1", "s1")
+    assert sorted(item.item_id for item in session_items) == ["item-a", "item-b"]
+    item_a = next(item for item in session_items if item.item_id == "item-a")
+    assert item_a.payload == "alpha payload"
+    assert item_a.score_terms == {"recency": 0.4}
+    assert [i.item_id for i in reopened.items_for_session("t2", "s1")] == ["item-other"]
+    assert reopened.delete_item("t1", "item-b") is True
+    reopened_final = SqliteWorkingMemoryRepository(db_path, clock=_FixedClock(), idle_ttl_seconds=10)
+    assert [i.item_id for i in reopened_final.items_for_session("t1", "s1")] == ["item-a"]
