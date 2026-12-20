@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [UNRELEASED]
 
 ### Added
+- **README quick start for the offline local AI stack (Shape A)**: start intel-arc, run
+  `python -m dashanan.mcp`, attach to Claude Code via `.mcp.json`, optional HTTP API with
+  lifecycle workers, plus an at-a-glance measured evidence list.
 - **Full suite green with Docker Desktop running**: `python -m pytest tests -q` ->
   **1939 passed, 0 skipped** (255.8 s); `tests/integration` = 171 passed. The 34 tests that
   previously skipped while the Docker daemon was down now execute and pass.

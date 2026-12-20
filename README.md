@@ -35,6 +35,80 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 > `AR1-S3-G3` — the API host shares one `psycopg.Connection` across zones, not safe for concurrent
 > writes without real pooling (FR-015 follow-up, not started).
 
+## Quick start — offline local AI (Shape A)
+
+Shape A runs entirely on your machine: no Postgres, no Docker, no cloud. It gives
+Claude Code (or any MCP client) memory backed by a local intel-arc model runner
+(LLM + `all-minilm-l6-v2` embeddings).
+
+### 1. Start the local model runner (intel-arc)
+
+```bash
+setx ARC_RUNNER_MODELS_DIR C:\ai-models\arc-runner          # hot models on fast disk
+arc-runner serve --host 127.0.0.1 --port 11434 --default-model qwen-2.5-coder-3b
+```
+
+`POST http://127.0.0.1:11434/v1/embeddings` with model `all-minilm-l6-v2` is what
+Dashanan uses for local embeddings (384-d).
+
+### 2. Run Dashanan as an MCP server (stdio)
+
+```bash
+cd Dashanan
+export PYTHONPATH=src
+export DASHANAN_EMBEDDING_URL=http://127.0.0.1:11434   # omit for lexical-only retrieval
+python -m dashanan.mcp
+```
+
+Tools exposed: `memory_remember`, `memory_recall`, `memory_stats` — details in
+[`docs/mcp-server.md`](docs/mcp-server.md).
+
+### 3. Attach it to Claude Code
+
+`.mcp.json` in your project directory:
+
+```json
+{
+  "mcpServers": {
+    "dashanan-memory": {
+      "command": "python",
+      "args": ["-m", "dashanan.mcp"],
+      "env": {
+        "PYTHONPATH": "C:/path/to/Dashanan/src",
+        "DASHANAN_EMBEDDING_URL": "http://127.0.0.1:11434"
+      }
+    }
+  }
+}
+```
+
+Or from the CLI: `claude mcp add dashanan-memory python -m dashanan.mcp`.
+
+### 4. Optional: HTTP API and lifecycle workers
+
+```bash
+export DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY=<hex, at least 32 bytes>
+export DASHANAN_JWT_SIGNING_KEY=<hex, at least 32 bytes>
+export DASHANAN_API_HOST=127.0.0.1 DASHANAN_API_PORT=8000
+export DASHANAN_LIFECYCLE_INTERVAL=30        # in-process TTL sweep + rotation + backstop
+python -m dashanan.api.main
+```
+
+Other Shape A knobs: `DASHANAN_MAX_BODY_BYTES` (HTTP body cap, default 1048576 → 413),
+`DASHANAN_DISABLE_NUMPY=1` (force the pure-Python cosine path),
+`DASHANAN_LIFECYCLE_EPISODIC_CAPACITY` / `DASHANAN_LIFECYCLE_EPISODIC_MAX_AGE`
+(see [`docs/lifecycle-workers.md`](docs/lifecycle-workers.md)).
+
+### Current evidence at a glance
+
+- Full test suite with Docker running: **1939 passed, 0 skipped** (`python -m pytest tests -q`).
+- Live MCP stdio + intel-arc `all-minilm-l6-v2`: remember → indexed, recall → `degraded=false`.
+- Vector index with numpy fast path: p50 2.240 ms vs 382.324 ms reference at n=10,000
+  (`scripts/bench_vector_index.py`).
+- HTTP API over loopback: `/readyz` p50 1.046 ms, `/memory/write` p50 9.963 ms with embeddings
+  (`scripts/bench_api.py`).
+- Acceptance-criteria evidence matrix: [`docs/elite/ac-evidence-matrix.md`](docs/elite/ac-evidence-matrix.md).
+
 ## What problem does this solve?
 
 Every AI/LLM application eventually hits the same wall: the model's context window is finite, but real conversations, agents, and long-running tasks generate context that keeps growing — conversation history, retrieved documents, tool outputs, intermediate reasoning, user preferences, long-term facts. Naive approaches either:
