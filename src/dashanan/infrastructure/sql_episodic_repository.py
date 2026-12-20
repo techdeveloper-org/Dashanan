@@ -193,7 +193,7 @@ class SqlEpisodicRepository:
                 _FETCH_RECENCY_SQL,
                 (query.tenant_id, as_of, as_of, query.max_items),
             )
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.EPISODIC.value, reason=str(exc)
             ) from exc
@@ -262,7 +262,7 @@ class SqlEpisodicRepository:
                         limit,
                     ),
                 )
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.EPISODIC.value, reason=str(exc)
             ) from exc
@@ -318,7 +318,7 @@ class SqlEpisodicRepository:
 
         try:
             rows = self._execute(_LOCATE_BY_PK_SQL, (tenant_id, session_id, seq))
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.EPISODIC.value, reason=str(exc)
             ) from exc
@@ -377,7 +377,7 @@ class SqlEpisodicRepository:
             commit = getattr(self._connection, "commit", None)
             if commit is not None:
                 commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.EPISODIC.value, reason=str(exc)
             ) from exc

@@ -172,7 +172,7 @@ class SqlManifestRepository:
                     ),
                 )
             self._connection.commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone8StorePortError(
                 f"SqlManifestRepository.insert_batch failed: {exc}"
             ) from exc
@@ -190,7 +190,7 @@ class SqlManifestRepository:
             cursor = self._connection.cursor()
             cursor.execute(sql, params)
             return cursor.fetchone()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone8StorePortError(
                 f"SqlManifestRepository query failed: {exc}"
             ) from exc

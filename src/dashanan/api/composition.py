@@ -1,3 +1,4 @@
+
 """AppContext: the composition root's real caller (AC-023-2, closing DSHN-60).
 
 `CompositionRootConfigurationError`'s own attempt-3 remediation named the
@@ -64,6 +65,7 @@ import time
 from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import psycopg
 from fastapi import Depends
@@ -77,8 +79,35 @@ from dashanan.application.conflict_detection_sweep import (
     ConflictDetectingProvenanceRepository,
     ProvenanceRepositoryPort,
 )
-from dashanan.infrastructure.hybrid_retrieval_index_repository import HybridRetrievalIndexRepository
+from dashanan.application.memory_orchestrator import MemoryOrchestrator
+from dashanan.application.subject_erasure_cascade import SubjectErasureCascadeService
+from dashanan.application.unified_subject_erasure_orchestrator import (
+    UnifiedSubjectErasureOrchestrator,
+)
+from dashanan.application.zone8_consolidation_store import Zone8ConsolidationStore
+from dashanan.application.zone8_crypto_shredding_store import Zone8SubjectKeyedArchiver
+from dashanan.application.zone8_erasure_durability import (
+    DurableZone8ErasureCoordinator,
+    InMemoryErasureMarkerStore,
+    SqlErasureMarkerStore,
+)
+from dashanan.domain.embedding_provider import EmbeddingProvider
+from dashanan.domain.ports import Clock, EventBus
+from dashanan.domain.zone import ZoneId
+from dashanan.infrastructure import composition_root
+from dashanan.infrastructure.arc_embedding_provider import (
+    DEFAULT_ARC_EMBEDDING_MODEL,
+    ArcEmbeddingProvider,
+)
+from dashanan.infrastructure.circuit_breaker import CircuitBreaker
+from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
+from dashanan.infrastructure.hybrid_retrieval_index_repository import (
+    HybridRetrievalIndexRepository,
+)
 from dashanan.infrastructure.in_memory_lexical_index import InMemoryLexicalIndex
+from dashanan.infrastructure.in_memory_procedural_memory_repository import (
+    InMemoryProceduralMemoryRepository,
+)
 from dashanan.infrastructure.in_memory_shape_a_repositories import (
     InMemoryConsolidationZoneRepository,
     InMemoryEpisodicRepository,
@@ -86,37 +115,13 @@ from dashanan.infrastructure.in_memory_shape_a_repositories import (
     InMemoryProvenanceRepository,
     InMemorySemanticRepository,
 )
-from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
-from dashanan.application.memory_orchestrator import MemoryOrchestrator
-from dashanan.application.subject_erasure_cascade import SubjectErasureCascadeService
-from dashanan.application.unified_subject_erasure_orchestrator import (
-    UnifiedSubjectErasureOrchestrator,
-)
-from dashanan.application.zone8_crypto_shredding_store import Zone8SubjectKeyedArchiver
-from dashanan.application.zone8_consolidation_store import Zone8ConsolidationStore
-from dashanan.application.zone8_erasure_durability import (
-    DurableZone8ErasureCoordinator,
-    InMemoryErasureMarkerStore,
-    SqlErasureMarkerStore,
-)
-from dashanan.domain.ports import Clock, EventBus
-from dashanan.domain.embedding_provider import EmbeddingProvider
-from dashanan.infrastructure.arc_embedding_provider import (
-    DEFAULT_ARC_EMBEDDING_MODEL,
-    ArcEmbeddingProvider,
-)
-from dashanan.domain.zone import ZoneId
-from dashanan.infrastructure import composition_root
-from dashanan.infrastructure.circuit_breaker import CircuitBreaker
-from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
-from dashanan.infrastructure.in_memory_procedural_memory_repository import (
-    InMemoryProceduralMemoryRepository,
-)
 from dashanan.infrastructure.in_memory_subject_erasure_job_store import (
     InMemorySubjectErasureJobStore,
 )
 from dashanan.infrastructure.in_memory_subject_key_store import InMemorySubjectKeyStore
-from dashanan.infrastructure.in_memory_zone8_subject_index import InMemoryZone8SubjectIndex
+from dashanan.infrastructure.in_memory_zone8_subject_index import (
+    InMemoryZone8SubjectIndex,
+)
 from dashanan.infrastructure.local_object_store import LocalObjectStore
 from dashanan.infrastructure.noop_event_bus import NoOpEventBus
 from dashanan.infrastructure.settings import SettingsConfigurationError
@@ -126,7 +131,9 @@ from dashanan.infrastructure.sql_subject_to_item_index_repository import (
     SqlSubjectToItemIndexRepository,
 )
 from dashanan.infrastructure.system_clock import SystemClock
-from dashanan.infrastructure.working_memory_lru_repository import WorkingMemoryLRURepository
+from dashanan.infrastructure.working_memory_lru_repository import (
+    WorkingMemoryLRURepository,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -231,11 +238,12 @@ class AppContext:
     shape_a_semantic: InMemorySemanticRepository
     shape_a_provenance: InMemoryProvenanceRepository
     shape_a_provenance_conflict: ConflictDetectingProvenanceRepository
+    provenance_outbox_relay: object
     shape_a_semantic_aware: ConflictAwareSemanticRepository
     shape_a_entity_aware: ConflictAwareEntityMemoryRepository
     shape_a_manifest: InMemoryManifestRepository
     shape_a_retrieval_index: HybridRetrievalIndexRepository
-    embedding_provider: Optional[EmbeddingProvider]
+    embedding_provider: EmbeddingProvider | None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -271,7 +279,7 @@ def build_app_context(
     tenant_credential_signing_key: bytes,
     jwt_signing_key: bytes,
     zone8_object_store_dir: Path | None = None,
-    postgres_pool: ConnectionPool | None | object = _try_build_postgres_pool,
+    postgres_pool: ConnectionPool | object | None = _try_build_postgres_pool,
     embedding_provider: object = _EMBEDDING_PROVIDER_UNSET,
 ) -> AppContext:
     """Build the one `AppContext` this host's `app.py` depends on (AC-023-2, AC-023-3).
@@ -315,8 +323,8 @@ def build_app_context(
     clock = SystemClock()
     event_bus = NoOpEventBus()
 
-    resolved_pool = postgres_pool() if callable(postgres_pool) else postgres_pool  # type: ignore[operator,misc]
-    pool: ConnectionPool | None = resolved_pool  # type: ignore[assignment]
+    resolved_pool = postgres_pool() if callable(postgres_pool) else postgres_pool
+    pool: Any = resolved_pool
     postgres_available = pool is not None
     breaker = composition_root.build_postgres_circuit_breaker(clock) if postgres_available else None
 
@@ -327,11 +335,25 @@ def build_app_context(
     shape_a_episodic = InMemoryEpisodicRepository(clock=clock)
     shape_a_semantic = InMemorySemanticRepository()
     shape_a_provenance = InMemoryProvenanceRepository()
+    _shape_a_db_path = os.environ.get("DASHANAN_SHAPE_A_DB", "").strip()
+    if _shape_a_db_path:
+        from dashanan.infrastructure.sqlite_shape_a import (
+            SqliteEpisodicRepository,
+            SqliteProvenanceRepository,
+            SqliteSemanticRepository,
+        )
+
+        shape_a_episodic = SqliteEpisodicRepository(_shape_a_db_path, clock=clock)
+        shape_a_semantic = SqliteSemanticRepository(_shape_a_db_path)
+        shape_a_provenance = SqliteProvenanceRepository(_shape_a_db_path)
     shape_a_provenance_conflict = ConflictDetectingProvenanceRepository(
         wrapped=shape_a_provenance, clock=clock
     )
+    from dashanan.application.provenance_outbox import ProvenanceOutboxRelay
+
+    provenance_outbox_relay = ProvenanceOutboxRelay(sink=shape_a_provenance_conflict)
     shape_a_semantic_aware = ConflictAwareSemanticRepository(
-        semantic_repository=shape_a_semantic,
+        semantic_repository=shape_a_semantic,  # type: ignore
         provenance_repository=shape_a_provenance_conflict,
         clock=clock,
     )
@@ -341,16 +363,23 @@ def build_app_context(
         clock=clock,
     )
     shape_a_manifest = InMemoryManifestRepository()
+    if _shape_a_db_path:
+        from dashanan.infrastructure.sqlite_shape_a import SqliteManifestRepository
+
+        shape_a_manifest = SqliteManifestRepository(_shape_a_db_path)
     object_store_dir = zone8_object_store_dir or Path(tempfile.mkdtemp(prefix="dashanan-zone8-"))
     object_store = LocalObjectStore(object_store_dir)
+    from dashanan.infrastructure.hnsw_vector_index import build_vector_index
+
     shape_a_retrieval_index = HybridRetrievalIndexRepository(
-        vector_index=InMemoryVectorIndex(), lexical_index=InMemoryLexicalIndex()
+        vector_index=build_vector_index(os.environ.get("DASHANAN_VECTOR_BACKEND")),
+        lexical_index=InMemoryLexicalIndex(),
     )
     shape_a_consolidation = InMemoryConsolidationZoneRepository(
         manifest=shape_a_manifest, read_range=object_store.get_range
     )
 
-    zone_repositories: dict[ZoneId, object] = {
+    zone_repositories: dict[ZoneId, Any] = {
         ZoneId.WORKING: working_repository,
         ZoneId.PROCEDURAL: procedural_repository,
         ZoneId.ENTITY: entity_memory_repository,
@@ -370,7 +399,7 @@ def build_app_context(
 
     if embedding_provider is _EMBEDDING_PROVIDER_UNSET:
         configured_url = os.environ.get("DASHANAN_EMBEDDING_URL", "").strip()
-        resolved_provider: Optional[EmbeddingProvider] = (
+        resolved_provider: EmbeddingProvider | None = (
             ArcEmbeddingProvider(
                 base_url=configured_url,
                 model=os.environ.get("DASHANAN_EMBEDDING_MODEL", DEFAULT_ARC_EMBEDDING_MODEL),
@@ -403,6 +432,7 @@ def build_app_context(
         shape_a_semantic=shape_a_semantic,
         shape_a_provenance=shape_a_provenance,
         shape_a_provenance_conflict=shape_a_provenance_conflict,
+        provenance_outbox_relay=provenance_outbox_relay,
         shape_a_semantic_aware=shape_a_semantic_aware,
         shape_a_entity_aware=shape_a_entity_aware,
         shape_a_manifest=shape_a_manifest,
@@ -502,7 +532,7 @@ def make_provenance_repository_dependency(
 def make_episodic_repository_dependency(
     get_pooled_connection: Callable[[], Generator[psycopg.Connection | None, None, None]],
     ctx: AppContext,
-) -> Callable[..., composition_root.SqlEpisodicRepository | None]:
+) -> Callable[..., Any]:
     """Build the `get_episodic_repository` dependency (Zone 2).
 
     Matches the pre-existing `ctx.episodic_repository` construction
@@ -512,9 +542,9 @@ def make_episodic_repository_dependency(
 
     def get_episodic_repository(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
-    ) -> composition_root.SqlEpisodicRepository | None:
+    ) -> Any:
         if connection is None:
-            return ctx.shape_a_episodic  # type: ignore[return-value]
+            return ctx.shape_a_episodic
         return composition_root.build_episodic_repository(connection, ctx.clock)
 
     return get_episodic_repository
@@ -581,9 +611,9 @@ def make_manifest_repository_dependency(
 
     def get_manifest_repository(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
-    ) -> SqlManifestRepository | None:
+    ) -> Any:
         if connection is None:
-            return ctx.shape_a_manifest  # type: ignore[return-value]
+            return ctx.shape_a_manifest
         return SqlManifestRepository(connection=connection)
 
     return get_manifest_repository

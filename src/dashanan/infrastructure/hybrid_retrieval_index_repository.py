@@ -44,6 +44,9 @@ and must be re-validated if that server image tag ever changes.
 
 from __future__ import annotations
 
+from datetime import datetime
+from typing import Any
+
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.lexical_doc import LexicalDoc
 from dashanan.domain.memory_item import MemoryItem
@@ -103,6 +106,7 @@ class HybridRetrievalIndexRepository:
         self._lexical_index = lexical_index
         self._candidate_k = candidate_k
         self._catalog: dict[str, LexicalDoc] = {}
+        self._models: dict[str, str] = {}
 
     def index_item(
         self,
@@ -113,6 +117,7 @@ class HybridRetrievalIndexRepository:
         vector: tuple[float, ...],
         model_id: str,
         quantization: VectorQuantization = VectorQuantization.FLOAT32,
+        updated_at: datetime | None = None,
     ) -> None:
         """Project one item from an owning zone into both Zone 6 surfaces (HLD 3.7).
 
@@ -148,16 +153,20 @@ class HybridRetrievalIndexRepository:
             vector=vector,
             model_id=model_id,
             quantization=quantization,
+            updated_at=updated_at,
         )
         lexical_doc = LexicalDoc(
             tenant_id=tenant_id,
             item_id=item_id,
             source_zone=source_zone,
             text=text,
+            updated_at=updated_at,
         )
         self._vector_index.upsert(vector_entry)
         self._lexical_index.upsert(lexical_doc)
-        self._catalog[self._catalog_key(tenant_id, item_id)] = lexical_doc
+        catalog_key = self._catalog_key(tenant_id, item_id)
+        self._catalog[catalog_key] = lexical_doc
+        self._models[catalog_key] = model_id
 
     def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
         """Serve the `ZoneRepository` read contract for Zone 6 (AC-006).
@@ -217,8 +226,19 @@ class HybridRetrievalIndexRepository:
 
         fused = reciprocal_rank_fusion([vector_ranking, lexical_ranking])
         normalized = min_max_normalize_fused(fused)
+        def _catalog_timestamp(item_id: str) -> float:
+            entry = self._catalog.get(self._catalog_key(query.tenant_id, item_id))
+            if entry is None or entry.updated_at is None:
+                return 0.0
+            return entry.updated_at.timestamp()
+
         ranked_item_ids = sorted(
-            normalized, key=lambda item_id: (-normalized[item_id], item_id)
+            normalized,
+            key=lambda item_id: (
+                -normalized[item_id],
+                -_catalog_timestamp(item_id),
+                item_id,
+            ),
         )
 
         items: list[MemoryItem] = []
@@ -265,7 +285,39 @@ class HybridRetrievalIndexRepository:
             raise ValueError("delete_item requires a non-blank tenant_id (AC-014)")
         self._vector_index.delete(tenant_id, item_id)
         self._lexical_index.delete(tenant_id, item_id)
-        self._catalog.pop(self._catalog_key(tenant_id, item_id), None)
+        catalog_key = self._catalog_key(tenant_id, item_id)
+        self._catalog.pop(catalog_key, None)
+        self._models.pop(catalog_key, None)
+
+    def catalog_snapshot(self, tenant_id: str) -> list[dict[str, Any]]:
+        """Return the tenant's indexed items with model id and text for rebuilds.
+
+        Args:
+            tenant_id: Tenant whose catalog entries are listed.
+
+        Returns:
+            list[dict[str, Any]]: Entries with item_id, source_zone, text,
+            model_id and updated_at.
+
+        Raises:
+            ValueError: If ``tenant_id`` is blank.
+        """
+        if not tenant_id.strip():
+            raise ValueError("catalog_snapshot requires a non-blank tenant_id")
+        snapshot: list[dict[str, Any]] = []
+        for key, doc in self._catalog.items():
+            if doc.tenant_id != tenant_id:
+                continue
+            snapshot.append(
+                {
+                    "item_id": doc.item_id,
+                    "source_zone": doc.source_zone,
+                    "text": doc.text,
+                    "model_id": self._models.get(key),
+                    "updated_at": doc.updated_at,
+                }
+            )
+        return snapshot
 
     @staticmethod
     def _escape_catalog_key_component(value: str) -> str:

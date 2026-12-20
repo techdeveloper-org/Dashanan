@@ -694,11 +694,10 @@ class ArchiveEngine:
         try:
             snapshot = self._candidate_port.current_state(tenant_id, zone_id, item_id)
         except ArchiveEnginePortError as exc:
-            logger.error(
+            logger.exception(
                 "archive engine failed to re-score one candidate",
                 extra={"tenant_id": tenant_id, "zone": zone_id.value, "item_id": item_id},
-                exc_info=True,
-            )
+)
             return ArchiveFailure(item_id=item_id, error=str(exc))
 
         if not is_archive_eligible(snapshot.memory_score):
@@ -718,11 +717,10 @@ class ArchiveEngine:
         try:
             mark_result = self._transition_port.mark_archived(tenant_id, zone_id, item_id)
         except ArchiveEnginePortError as exc:
-            logger.error(
+            logger.exception(
                 "archive engine failed to persist a transition",
                 extra={"tenant_id": tenant_id, "zone": zone_id.value, "item_id": item_id},
-                exc_info=True,
-            )
+)
             return ArchiveFailure(item_id=item_id, error=str(exc))
 
         return _MarkedCandidate(mark_result=mark_result, subject_id=snapshot.subject_id)
@@ -745,13 +743,12 @@ class ArchiveEngine:
         try:
             self._subject_index.record_item(tenant_id, subject_id, item_id)
         except Zone8CryptoShreddingStoreError:
-            logger.error(
+            logger.exception(
                 "archive engine failed to register item in the Zone 8 "
                 "subject index -- a later DPDP erase_subject call for "
                 "this subject will not find this item",
                 extra={"tenant_id": tenant_id, "item_id": item_id},
-                exc_info=True,
-            )
+)
 
     def _publish_archived(
         self, tenant_id: str, zone_id: ZoneId, item_id: str, generation: int

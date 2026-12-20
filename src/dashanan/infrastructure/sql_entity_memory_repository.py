@@ -514,7 +514,7 @@ class SqlEntityMemoryRepository:
             cursor = self._connection.cursor()
             cursor.execute(sql, params)
             return cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             logger.warning(
                 "Zone 5 (Entity) query failed",
                 extra={
@@ -545,7 +545,7 @@ class SqlEntityMemoryRepository:
             commit = getattr(self._connection, "commit", None)
             if commit is not None:
                 commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             logger.warning(
                 "Zone 5 (Entity) write failed",
                 extra={
@@ -577,7 +577,7 @@ class SqlEntityMemoryRepository:
             if commit is not None:
                 commit()
             return rows
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             logger.warning(
                 "Zone 5 (Entity) erasure delete failed",
                 extra={

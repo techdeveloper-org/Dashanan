@@ -118,7 +118,7 @@ def _subject_associated_data(tenant_id: str, item_id: str) -> bytes:
         raise Zone8CryptoShreddingError("tenant_id must not be blank")
     if not item_id.strip():
         raise Zone8CryptoShreddingError("item_id must not be blank")
-    return f"{tenant_id}:{item_id}".encode("utf-8")
+    return f"{tenant_id}:{item_id}".encode()
 
 
 @dataclass(frozen=True, slots=True)

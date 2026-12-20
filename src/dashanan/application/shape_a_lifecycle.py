@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
-from typing import Any, Callable, Optional
+from typing import Any, Protocol
 
-from dashanan.api.composition import AppContext
 from dashanan.application.lifecycle_worker import LifecycleWorker
 from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
+from dashanan.application.residency_gate import embedding_allowed
 from dashanan.domain.episode import EpisodeState
 from dashanan.domain.rotation_state import (
     RotationState,
@@ -29,14 +30,26 @@ from dashanan.domain.rotation_state import (
 
 logger = logging.getLogger(__name__)
 
+class ShapeAContextPort(Protocol):
+    """Minimal view of the Shape A application context the jobs rely on."""
+
+    clock: Any
+    working_repository: Any
+    shape_a_episodic: Any
+    shape_a_retrieval_index: Any
+    shape_a_provenance_conflict: Any
+
+
 DEFAULT_EPISODIC_CAPACITY_PER_TENANT = 100_000
 EPISODIC_HALF_LIFE_SECONDS = 172_800.0
 EPISODIC_COMPRESS_THRESHOLD = 0.35
 EPISODIC_F_CAP = 100
+EPISODIC_FAST_TRACK_TOKEN_THRESHOLD = 64
+EPISODIC_FAST_TRACK_MAX_AGE_SECONDS = 3600.0
 
 
 def make_evict_expired_working_job(
-    context: AppContext,
+    context: ShapeAContextPort,
 ) -> Callable[[], dict[str, Any]]:
     """Build a job sweeping idle-TTL expiry for every known working session.
 
@@ -58,10 +71,10 @@ def make_evict_expired_working_job(
 
 
 def make_episodic_backstop_job(
-    context: AppContext,
+    context: ShapeAContextPort,
     *,
     capacity_per_tenant: int = DEFAULT_EPISODIC_CAPACITY_PER_TENANT,
-    max_age_seconds: Optional[float] = None,
+    max_age_seconds: float | None = None,
 ) -> Callable[[], dict[str, Any]]:
     """Build the OAQ-4 episodic forced-archive backstop job.
 
@@ -127,7 +140,7 @@ def make_episodic_backstop_job(
 
 
 def make_episodic_rotation_sweep_job(
-    context: AppContext,
+    context: ShapeAContextPort,
     *,
     half_life_seconds: float = EPISODIC_HALF_LIFE_SECONDS,
     compress_threshold: float = EPISODIC_COMPRESS_THRESHOLD,
@@ -222,12 +235,152 @@ def make_episodic_rotation_sweep_job(
     return job
 
 
+def make_episodic_fast_track_job(
+    context: ShapeAContextPort,
+    *,
+    token_threshold: int = EPISODIC_FAST_TRACK_TOKEN_THRESHOLD,
+    max_age_seconds: float = EPISODIC_FAST_TRACK_MAX_AGE_SECONDS,
+) -> Callable[[], dict[str, Any]]:
+    """Build the OAQ-12 fast-track archive job (payload_tokens < 64).
+
+    An ACTIVE episode whose token count is below ``token_threshold`` and whose
+    age is at least ``max_age_seconds`` goes straight to ARCHIVED and leaves
+    the Zone 6 index, skipping the intermediate COMPRESSED state.
+
+    Args:
+        context: Shape A application context.
+        token_threshold: Token cap for eligibility (HLD OAQ-12: 64).
+        max_age_seconds: Minimum age before fast-track archival.
+
+    Returns:
+        Callable[[], dict[str, Any]]: Job returning archived count.
+    """
+    if token_threshold <= 0:
+        raise ValueError(f"token_threshold must be positive, got {token_threshold}")
+    if max_age_seconds <= 0:
+        raise ValueError(f"max_age_seconds must be positive, got {max_age_seconds}")
+
+    def job() -> dict[str, Any]:
+        episodic = context.shape_a_episodic
+        index = context.shape_a_retrieval_index
+        now = context.clock.now()
+        archived = 0
+        tenants = episodic.tenants()
+        for tenant_id in tenants:
+            for episode in episodic.all_episodes(tenant_id):
+                if episode.state is not EpisodeState.ACTIVE:
+                    continue
+                if episode.token_count >= token_threshold:
+                    continue
+                if (now - episode.occurred_at).total_seconds() < max_age_seconds:
+                    continue
+                episodic.replace_episode(replace(episode, state=EpisodeState.ARCHIVED))
+                archived += 1
+                try:
+                    index.delete_item(tenant_id, episode.episode_id)
+                except Exception as exc:  # noqa: BLE001 -- derived projection
+                    logger.warning(
+                        "fast-track index delete failed",
+                        extra={"tenant_id": tenant_id, "episode_id": episode.episode_id, "reason": str(exc)},
+                    )
+        return {"tenants": len(tenants), "fast_track_archived": archived}
+
+    return job
+
+
+def make_provenance_outbox_relay_job(
+    context: ShapeAContextPort,
+    *,
+    batch_size: int = 100,
+) -> Callable[[], dict[str, Any]]:
+    """Build the job draining the provenance outbox into Zone 7 (ADR-010).
+
+    Args:
+        context: Shape A application context exposing ``provenance_outbox_relay``.
+        batch_size: Maximum records relayed per run.
+
+    Returns:
+        Callable[[], dict[str, Any]]: Job returning relayed/remaining counts.
+    """
+    if batch_size <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
+
+    def job() -> dict[str, Any]:
+        relay = getattr(context, "provenance_outbox_relay", None)
+        if relay is None:
+            return {"relayed": 0, "remaining": 0}
+        return dict(relay.drain_once(batch_size=batch_size))
+
+    return job
+
+
+def make_index_maintenance_job(context: ShapeAContextPort) -> Callable[[], dict[str, Any]]:
+    """Build the Zone 6 maintenance job: rebuild on model change, drop archived.
+
+    Re-embeds indexed items whose recorded ``model_id`` differs from the
+    configured embedding provider (embedding model change = full Zone 6
+    rebuild) and removes index entries whose source episode is archived or no
+    longer present. Gated by the residency gate; skipped when no provider is
+    bound.
+
+    Args:
+        context: Shape A application context.
+
+    Returns:
+        Callable[[], dict[str, Any]]: Job returning reindexed/dropped counts.
+    """
+
+    def job() -> dict[str, Any]:
+        provider = getattr(context, "embedding_provider", None)
+        index = context.shape_a_retrieval_index
+        episodic = context.shape_a_episodic
+        tenants = episodic.tenants()
+        if provider is None or not embedding_allowed(provider=provider, embedding_residency=None):
+            return {"reindexed": 0, "dropped": 0}
+        model_id = getattr(provider, "model_id", None)
+        reindexed = 0
+        dropped = 0
+        for tenant_id in tenants:
+            snapshot = index.catalog_snapshot(tenant_id)
+            if not snapshot:
+                continue
+            episodes = {episode.episode_id: episode for episode in episodic.all_episodes(tenant_id)}
+            for entry in snapshot:
+                episode = episodes.get(entry["item_id"])
+                if episode is None or episode.state is EpisodeState.ARCHIVED:
+                    index.delete_item(tenant_id, entry["item_id"])
+                    dropped += 1
+                    continue
+                if entry["model_id"] == model_id:
+                    continue
+                try:
+                    vector = tuple(provider.embed_text(entry["text"]))
+                    index.index_item(
+                        tenant_id=tenant_id,
+                        item_id=entry["item_id"],
+                        source_zone=entry["source_zone"],
+                        text=entry["text"],
+                        vector=vector,
+                        model_id=str(model_id),
+                        updated_at=entry["updated_at"],
+                    )
+                    reindexed += 1
+                except Exception as exc:  # noqa: BLE001 -- keep serving old vectors
+                    logger.warning(
+                        "index maintenance re-embed failed",
+                        extra={"tenant_id": tenant_id, "item_id": entry["item_id"], "reason": str(exc)},
+                    )
+        return {"reindexed": reindexed, "dropped": dropped}
+
+    return job
+
+
 def build_shape_a_lifecycle_worker(
-    context: AppContext,
+    context: ShapeAContextPort,
     *,
     interval_seconds: float = 30.0,
     capacity_per_tenant: int = DEFAULT_EPISODIC_CAPACITY_PER_TENANT,
-    max_age_seconds: Optional[float] = None,
+    max_age_seconds: float | None = None,
 ) -> LifecycleWorker:
     """Build a worker with the Shape A lifecycle jobs registered.
 
@@ -244,17 +397,20 @@ def build_shape_a_lifecycle_worker(
         {
             "evict_expired_working": make_evict_expired_working_job(context),
             "episodic_rotation_sweep": make_episodic_rotation_sweep_job(context),
+            "episodic_fast_track": make_episodic_fast_track_job(context),
             "episodic_backstop": make_episodic_backstop_job(
                 context,
                 capacity_per_tenant=capacity_per_tenant,
                 max_age_seconds=max_age_seconds,
             ),
+            "provenance_outbox_relay": make_provenance_outbox_relay_job(context),
+            "index_maintenance": make_index_maintenance_job(context),
         },
         interval_seconds=interval_seconds,
     )
 
 
-def worker_from_env(context: AppContext) -> Optional[LifecycleWorker]:
+def worker_from_env(context: ShapeAContextPort) -> LifecycleWorker | None:
     """Build a worker from ``DASHANAN_LIFECYCLE_*`` environment variables.
 
     Environment:

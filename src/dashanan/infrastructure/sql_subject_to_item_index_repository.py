@@ -32,7 +32,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol, runtime_checkable
 
-from dashanan.application.zone8_crypto_shredding_store import Zone8CryptoShreddingStoreError
+from dashanan.application.zone8_crypto_shredding_store import (
+    Zone8CryptoShreddingStoreError,
+)
 
 _ZONE2_6_LEG_ZONES: tuple[str, ...] = ("zone2", "zone6")
 """The zones `items_for_subject` resolves for -- the orchestrator's own Zone 2/6 leg scope."""
@@ -122,7 +124,7 @@ class SqlSubjectToItemIndexRepository:
                 _ITEMS_FOR_SUBJECT_SQL, (tenant_id, subject_id, list(_ZONE2_6_LEG_ZONES))
             )
             rows = cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise SubjectToItemIndexError(
                 f"SqlSubjectToItemIndexRepository.items_for_subject failed: {exc}"
             ) from exc
@@ -149,7 +151,7 @@ class SqlSubjectToItemIndexRepository:
             cursor = self._connection.cursor()
             cursor.execute(_RECORD_ITEM_SQL, (tenant_id, subject_id, zone, item_id))
             self._connection.commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise SubjectToItemIndexError(
                 f"SqlSubjectToItemIndexRepository.record_item failed: {exc}"
             ) from exc
@@ -175,7 +177,7 @@ class SqlSubjectToItemIndexRepository:
             cursor = self._connection.cursor()
             cursor.execute(_DELETE_FOR_SUBJECT_AND_ZONE_SQL, (tenant_id, subject_id, zone))
             self._connection.commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise SubjectToItemIndexError(
                 f"SqlSubjectToItemIndexRepository.delete_for_subject_and_zone failed: {exc}"
             ) from exc

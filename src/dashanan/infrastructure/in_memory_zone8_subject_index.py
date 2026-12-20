@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from dashanan.application.zone8_crypto_shredding_store import Zone8CryptoShreddingStoreError
+from dashanan.application.zone8_crypto_shredding_store import (
+    Zone8CryptoShreddingStoreError,
+)
 
 
 class InMemoryZone8SubjectIndex:

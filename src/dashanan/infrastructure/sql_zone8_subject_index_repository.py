@@ -43,7 +43,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol, runtime_checkable
 
-from dashanan.application.zone8_crypto_shredding_store import Zone8CryptoShreddingStoreError
+from dashanan.application.zone8_crypto_shredding_store import (
+    Zone8CryptoShreddingStoreError,
+)
 
 _FIND_ITEM_IDS_SQL = """
 SELECT item_id
@@ -133,7 +135,7 @@ class SqlZone8SubjectIndexRepository:
             cursor = self._connection.cursor()
             cursor.execute(_FIND_ITEM_IDS_SQL, (tenant_id, subject_id))
             rows = cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone8CryptoShreddingStoreError(
                 f"SqlZone8SubjectIndexRepository.find_item_ids failed: {exc}"
             ) from exc

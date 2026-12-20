@@ -245,6 +245,22 @@ class WorkingMemoryLRURepository(ZoneRepository):
             session_items.move_to_end(item_id)
             return refreshed
 
+    def delete_item(self, tenant_id: str, item_id: str) -> bool:
+        """Remove one working item from whichever of the tenant's sessions holds it."""
+        self._require_non_blank("tenant_id", tenant_id)
+        self._require_non_blank("item_id", item_id)
+        with self._sessions_guard:
+            keys = [key for key in self._sessions if key[0] == tenant_id]
+        removed = False
+        for key in keys:
+            with self._lock_for_session(key[0], key[1]):
+                with self._sessions_guard:
+                    session_items = self._sessions.get(key)
+                if session_items is not None and item_id in session_items:
+                    del session_items[item_id]
+                    removed = True
+        return removed
+
     def sessions(self) -> list[tuple[str, str]]:
         """Return every (tenant_id, session_id) pair known to this repository."""
         with self._sessions_guard:

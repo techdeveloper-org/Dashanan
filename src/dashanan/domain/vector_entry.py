@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 
 from dashanan.domain.zone import ZoneId
@@ -86,6 +87,7 @@ class VectorEntry:
     vector: tuple[float, ...]
     model_id: str
     quantization: VectorQuantization = VectorQuantization.FLOAT32
+    updated_at: datetime | None = None
 
     def __post_init__(self) -> None:
         """Enforce the invariants ADR-007/HLD 3.7 place on a Zone 6 vector row.
@@ -148,7 +150,7 @@ def cosine_similarity(a: tuple[float, ...], b: tuple[float, ...]) -> float:
         raise ValueError(
             f"cosine_similarity requires equal-length vectors, got {len(a)} and {len(b)}"
         )
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     norm_a = math.sqrt(sum(x * x for x in a))
     norm_b = math.sqrt(sum(y * y for y in b))
     if norm_a == 0.0 or norm_b == 0.0:

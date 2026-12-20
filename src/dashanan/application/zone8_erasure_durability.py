@@ -307,7 +307,7 @@ class SqlErasureMarkerStore:
                 ),
             )
             self._connection.commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone8ErasureDurabilityError(
                 f"SqlErasureMarkerStore.append failed for marker_id={marker.marker_id!r}: {exc}"
             ) from exc
@@ -322,7 +322,7 @@ class SqlErasureMarkerStore:
             cursor = self._connection.cursor()
             cursor.execute(_GET_MARKER_SQL, (marker_id,))
             row = cursor.fetchone()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone8ErasureDurabilityError(
                 f"SqlErasureMarkerStore.get failed for marker_id={marker_id!r}: {exc}"
             ) from exc
@@ -338,7 +338,7 @@ class SqlErasureMarkerStore:
             cursor = self._connection.cursor()
             cursor.execute(_LIST_UNFINALIZED_SQL, ())
             rows = cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone8ErasureDurabilityError(
                 f"SqlErasureMarkerStore.list_unfinalized failed: {exc}"
             ) from exc
@@ -498,7 +498,7 @@ def _finalize(marker: ErasureMarker, connection: SqlConnection) -> None:
             _DELETE_ZONE8_INDEX_ROWS_SQL, (marker.tenant_id, marker.subject_id)
         )
         connection.commit()
-    except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+    except Exception as exc:
         raise Zone8ErasureDurabilityError(
             f"finalize failed for marker_id={marker.marker_id!r}: {exc}"
         ) from exc
@@ -566,11 +566,10 @@ def recover_pending_erasures(
         try:
             key_still_present = key_store.get_key(marker.tenant_id, marker.subject_id) is not None
         except Zone8CryptoShreddingStoreError:
-            logger.error(
+            logger.exception(
                 "zone8 erasure recovery sweep could not query key store",
                 extra={"marker_id": marker.marker_id},
-                exc_info=True,
-            )
+)
             continue
 
         if not key_still_present:

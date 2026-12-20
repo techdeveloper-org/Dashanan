@@ -43,10 +43,10 @@ by this story (AC-026-DEV-2).
 
 import logging
 import uuid
-from dataclasses import asdict as _dataclass_asdict
 from collections.abc import Callable
+from dataclasses import asdict as _dataclass_asdict
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
@@ -54,21 +54,23 @@ from fastapi.responses import JSONResponse
 from dashanan.api import schemas as sc
 from dashanan.api import state as st
 from dashanan.api.composition import (
+    POOL_TIMEOUT_RETRY_AFTER_SECONDS,
     AppContext,
     PostgresPoolExhaustedError,
     PostgresUnavailableError,
-    POOL_TIMEOUT_RETRY_AFTER_SECONDS,
     build_app_context,
     make_conflict_aware_entity_repository_dependency,
     make_episodic_repository_dependency,
+    make_manifest_repository_dependency,
     make_pooled_connection_dependency,
     make_provenance_repository_dependency,
     make_semantic_repository_dependency,
-    make_manifest_repository_dependency,
     make_subject_erasure_service_dependency,
     make_unified_subject_erasure_orchestrator_dependency,
     make_zone8_consolidation_store_dependency,
 )
+from dashanan.api.middleware import BodySizeLimitMiddleware, max_body_bytes_from_env
+from dashanan.api.rate_limit import WriteRateLimiter, write_rate_config_from_env
 from dashanan.api.security import (
     AuthenticatedCaller,
     TenantAuthenticationError,
@@ -76,14 +78,13 @@ from dashanan.api.security import (
     load_jwt_signing_key_from_env,
     verify_bearer_token,
 )
-from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.application.conflict_aware_zone_writes import (
     ConflictAwareEntityMemoryRepository,
     ConflictAwareSemanticRepository,
     _zone3_edge_item_id,
 )
 from dashanan.application.conflict_detection_sweep import ProvenanceRepositoryPort
-from dashanan.api.middleware import BodySizeLimitMiddleware, max_body_bytes_from_env
+from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.application.residency_gate import embedding_allowed
 from dashanan.application.shape_a_lifecycle import worker_from_env
 from dashanan.application.unified_subject_erasure_orchestrator import (
@@ -99,7 +100,6 @@ from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.provenance_record import SourceType
 from dashanan.domain.subject_erasure import SubjectErasureRequest
 from dashanan.domain.zone import ZoneId
-from dashanan.infrastructure import composition_root
 from dashanan.infrastructure.composition_root import (
     load_tenant_credential_signing_key_from_env,
 )
@@ -138,7 +138,7 @@ def _error(status_code: int, code: str, message: str) -> JSONResponse:
 # term below is derived from the one real scalar this domain object has,
 # clearly documented here rather than silently presented as independently
 # measured data.
-def _memory_item_to_model(item: object, *, include_provenance: bool) -> sc.MemoryItemModel:
+def _memory_item_to_model(item: Any, *, include_provenance: bool) -> sc.MemoryItemModel:
     score = float(getattr(item, "score", 0.0))
     return sc.MemoryItemModel(
         item_id=item.item_id,
@@ -151,11 +151,11 @@ def _memory_item_to_model(item: object, *, include_provenance: bool) -> sc.Memor
             task_relevance=score, user_affinity=score, provenance_confidence=score,
         ),
         lifecycle_state="Active",
-        provenance=None if not include_provenance else None,
+        provenance=None,
     )
 
 
-def _make_lifespan(worker: object) -> object:
+def _make_lifespan(worker: Any) -> Any:
     """Return the app lifespan that starts/stops the Shape A lifecycle worker.
 
     When no worker is configured (``DASHANAN_LIFECYCLE_INTERVAL`` unset or 0)
@@ -167,7 +167,7 @@ def _make_lifespan(worker: object) -> object:
     from contextlib import asynccontextmanager
 
     @asynccontextmanager
-    async def lifespan(_app: object):
+    async def lifespan(_app: Any) -> Any:
         worker.start()
         try:
             yield
@@ -192,6 +192,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         jwt_signing_key=load_jwt_signing_key_from_env(),
     )
     lifecycle_worker = worker_from_env(ctx)
+    write_rate_limiter = WriteRateLimiter(write_rate_config_from_env())
 
     # DASH-STORY-028-DEV: per-request Postgres dependency chain, bound to
     # this `ctx` -- mirrors `_require_scope`'s own bound-closure convention
@@ -210,7 +211,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     get_zone8_consolidation_store = make_zone8_consolidation_store_dependency(
         get_manifest_repository, ctx
     )
-    get_subject_erasure_service = make_subject_erasure_service_dependency(
+    get_subject_erasure_service = make_subject_erasure_service_dependency(  # noqa: F841 -- QA wiring contract
         get_zone8_consolidation_store, ctx
     )
     get_unified_subject_erasure_orchestrator = make_unified_subject_erasure_orchestrator_dependency(
@@ -309,8 +310,10 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 )
             else:
                 try:
-                    query_embedding = list(ctx.embedding_provider.embed_text(body.task))
-                except Exception:  # noqa: BLE001 -- degrade to lexical-only retrieval
+                    query_embedding = list(
+                        ctx.embedding_provider.embed_text(body.task, embedding_residency=residency)
+                    )
+                except Exception:
                     logger.warning("query embedding failed; assembling without a vector", exc_info=True)
                     query_embedding = None
         try:
@@ -435,12 +438,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             return JSONResponse(status_code=200, content={"item_id": item_id, "records": []})
         try:
             records = provenance_repository.find_by_item_id(caller.tenant_id, item_id)
-        except ZoneRepositoryError as exc:
-            logger.error(
+        except ZoneRepositoryError:
+            logger.exception(
                 "Zone 7 (Provenance) repository call failed",
                 extra={"tenant_id": caller.tenant_id, "item_id": item_id},
-                exc_info=True,
-            )
+)
             return _error(
                 503, "PROVENANCE_UNAVAILABLE",
                 "zone '7-provenance' is temporarily unavailable",
@@ -526,7 +528,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         """
         if body.content.entity_refs:
             return True
-        return _WIRE_TO_DOMAIN_ZONE.get(body.content.zone_hint) is ZoneId.SEMANTIC
+        return _WIRE_TO_DOMAIN_ZONE.get(body.content.zone_hint or "") is ZoneId.SEMANTIC
 
     def _do_write_zone3_5(
         caller: AuthenticatedCaller,
@@ -601,11 +603,10 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         except ValueError as exc:
             return _error(400, "INVALID_REQUEST", str(exc)), None
         except ZoneRepositoryError:
-            logger.error(
+            logger.exception(
                 "Zone 5 (Entity) write failed",
                 extra={"tenant_id": caller.tenant_id},
-                exc_info=True,
-            )
+)
             return _error(
                 503, "WRITE_REJECTED_NOT_DURABLE",
                 "zone '5-entity' is temporarily unavailable",
@@ -623,11 +624,10 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                     )
                     zone3_edges_written.append(item_id)
                 except ZoneRepositoryError:
-                    logger.error(
+                    logger.exception(
                         "Zone 3 (Semantic) edge write failed",
                         extra={"tenant_id": caller.tenant_id, "item_id": item_id},
-                        exc_info=True,
-                    )
+)
                     zone3_edges_failed.append(item_id)
         elif isinstance(routing, GeneralFactRouting):
             try:
@@ -638,11 +638,10 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                     retrieval_context_hash=retrieval_context_hash,
                 )
             except ZoneRepositoryError:
-                logger.error(
+                logger.exception(
                     "Zone 3 (Semantic) general fact write failed",
                     extra={"tenant_id": caller.tenant_id},
-                    exc_info=True,
-                )
+)
                 return _error(
                     503, "WRITE_REJECTED_NOT_DURABLE",
                     "zone '3-semantic' is temporarily unavailable",
@@ -663,7 +662,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         return JSONResponse(status_code=status_code, content=receipt.model_dump(mode="json")), write_id
 
     def _index_written_item(
-        app_ctx: object,
+        app_ctx: Any,
         tenant_id: str,
         item_id: str,
         source_zone: ZoneId,
@@ -691,7 +690,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             )
             return
         try:
-            vector = tuple(provider.embed_text(text))
+            vector = tuple(provider.embed_text(text, embedding_residency=residency))
             app_ctx.shape_a_retrieval_index.index_item(
                 tenant_id=tenant_id,
                 item_id=item_id,
@@ -699,17 +698,23 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 text=text,
                 vector=vector,
                 model_id=provider.model_id,
+                updated_at=app_ctx.clock.now(),
             )
-        except Exception:  # noqa: BLE001 -- Zone 6 is a derived projection
+        except Exception:
             logger.warning("zone 6 indexing skipped", extra={"item_id": item_id}, exc_info=True)
 
     def _do_write(
         caller: AuthenticatedCaller,
         body: sc.WriteMemoryRequest,
-        episodic_repository: composition_root.SqlEpisodicRepository | None,
+        episodic_repository: Any,
         semantic_repository: ConflictAwareSemanticRepository | None,
         conflict_aware_entity_repository: ConflictAwareEntityMemoryRepository | None,
     ) -> tuple[Response, str | None]:
+        allowed, retry_after = write_rate_limiter.check(caller.tenant_id)
+        if not allowed:
+            limited = _error(429, "RATE_LIMITED", "write rate limit exceeded for this tenant")
+            limited.headers["Retry-After"] = str(int(retry_after))
+            return limited, None
         resolved_source_type_raw = _resolve_source_type(body)
         if resolved_source_type_raw is None:
             return _error(
@@ -793,12 +798,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                     caller.tenant_id, body.session_id, item_id, text, token_count
                 )
                 source_zone = ZoneId.WORKING
-        except ZoneRepositoryError as exc:
-            logger.error(
+        except ZoneRepositoryError:
+            logger.exception(
                 "Zone repository write failed",
                 extra={"tenant_id": caller.tenant_id, "zone_hint": zone_hint},
-                exc_info=True,
-            )
+)
             return _error(
                 503, "WRITE_REJECTED_NOT_DURABLE",
                 f"zone '{zone_hint}' is temporarily unavailable",
@@ -834,7 +838,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         caller: Annotated[AuthenticatedCaller, Depends(memory_write)],
         idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
         episodic_repository: Annotated[
-            composition_root.SqlEpisodicRepository | None, Depends(get_episodic_repository)
+            Any, Depends(get_episodic_repository)
         ],
         semantic_repository: Annotated[
             ConflictAwareSemanticRepository | None, Depends(get_semantic_repository)
@@ -855,7 +859,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         caller: Annotated[AuthenticatedCaller, Depends(memory_write)],
         idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
         episodic_repository: Annotated[
-            composition_root.SqlEpisodicRepository | None, Depends(get_episodic_repository)
+            Any, Depends(get_episodic_repository)
         ],
         semantic_repository: Annotated[
             ConflictAwareSemanticRepository | None, Depends(get_semantic_repository)
@@ -867,7 +871,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     ) -> Response:
         receipts = []
         for index, item in enumerate(body.items):
-            response, write_id = _do_write(
+            _response, write_id = _do_write(
                 caller, item, episodic_repository, semantic_repository, conflict_aware_entity_repository
             )
             if write_id is not None:
@@ -889,7 +893,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         return JSONResponse(
             status_code=200,
             content=sc.WriteStatus(
-                write_id=entry.write_id, status=entry.status,
+                write_id=entry.write_id, status=entry.status,  # type: ignore[arg-type]
                 item_id=entry.item_id, failure_reason=entry.failure_reason,
             ).model_dump(mode="json"),
         )
@@ -905,7 +909,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     def list_zones(caller: Annotated[AuthenticatedCaller, Depends(admin_zones)]) -> Response:
         summaries = [
             sc.ZoneSummary(
-                zone=_DOMAIN_TO_WIRE_ZONE[z], health=_zone_health(z), item_count=0,
+                zone=_DOMAIN_TO_WIRE_ZONE[z], health=_zone_health(z), item_count=0,  # type: ignore[arg-type]
                 capacity_utilization=0.0,
                 adapter_binding=zone_config_store.get(caller.tenant_id, z).adapter_binding,
             )
@@ -925,7 +929,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             return _error(404, "NOT_FOUND", "unknown zone")
         entry = zone_config_store.get(caller.tenant_id, domain_zone)
         detail = sc.ZoneDetail(
-            zone=zone, health=_zone_health(domain_zone), item_count=0,
+            zone=zone, health=_zone_health(domain_zone), item_count=0,  # type: ignore[arg-type]
             capacity_utilization=0.0, adapter_binding=entry.adapter_binding,
         )
         return JSONResponse(status_code=200, content=detail.model_dump(mode="json"))
@@ -1015,7 +1019,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             return _error(404, "NOT_FOUND", "job_id not found")
         return JSONResponse(
             status_code=200,
-            content=sc.JobStatus(job_id=entry.job_id, status=entry.status, progress=entry.progress).model_dump(mode="json"),
+            content=sc.JobStatus(job_id=entry.job_id, status=entry.status, progress=entry.progress).model_dump(mode="json"),  # type: ignore[arg-type]
         )
 
     # ---------------------------------------------------------------- tenants
@@ -1184,7 +1188,7 @@ def _registered_item_to_model(record: st.RegisteredItem) -> sc.MemoryItemModel:
             task_relevance=record.score, user_affinity=record.score,
             provenance_confidence=record.score,
         ),
-        lifecycle_state=record.lifecycle_state,
+        lifecycle_state=record.lifecycle_state,  # type: ignore[arg-type]
     )
 
 

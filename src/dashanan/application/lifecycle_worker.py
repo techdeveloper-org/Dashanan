@@ -10,13 +10,12 @@ deterministic sweeps.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Optional
-
-import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -61,10 +60,10 @@ class LifecycleWorker:
         self._jobs = dict(jobs)
         self._interval = float(interval_seconds)
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._last_outcomes: list[JobOutcome] = []
-        self._last_run_at: Optional[float] = None
+        self._last_run_at: float | None = None
 
     @property
     def interval_seconds(self) -> float:
@@ -88,7 +87,7 @@ class LifecycleWorker:
             try:
                 summary = job() or {}
                 outcomes.append(JobOutcome(name=name, ok=True, summary=dict(summary)))
-            except Exception as exc:  # noqa: BLE001 -- isolate one job from the rest
+            except Exception as exc:
                 logger.warning(
                     "lifecycle job failed",
                     extra={"job": name, "reason": str(exc)},
@@ -116,7 +115,7 @@ class LifecycleWorker:
             extra={"jobs": list(self._jobs), "interval_seconds": self._interval},
         )
 
-    def stop(self, timeout: Optional[float] = 5.0) -> bool:
+    def stop(self, timeout: float | None = 5.0) -> bool:
         """Signal the thread to stop and join it within `timeout`.
 
         Args:

@@ -251,7 +251,7 @@ class SqlProvenanceRepository:
             commit = getattr(self._connection, "commit", None)
             if commit is not None:
                 commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.PROVENANCE.value, reason=str(exc)
             ) from exc
@@ -269,7 +269,7 @@ class SqlProvenanceRepository:
             cursor = self._connection.cursor()
             cursor.execute(sql, params)
             return cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.PROVENANCE.value, reason=str(exc)
             ) from exc

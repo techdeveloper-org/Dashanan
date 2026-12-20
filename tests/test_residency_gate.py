@@ -28,7 +28,7 @@ class _LocalProvider:
     def __init__(self) -> None:
         self.calls = 0
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, **_kwargs: object) -> Sequence[float]:
         """Count calls and return a fixed vector."""
         self.calls += 1
         return (0.5, 0.5, 0.5, 0.5)
@@ -43,7 +43,7 @@ class _RemoteProvider:
     def __init__(self) -> None:
         self.calls = 0
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, **_kwargs: object) -> Sequence[float]:
         """Count calls and return a fixed vector."""
         self.calls += 1
         return (0.5, 0.5, 0.5, 0.5)
@@ -54,7 +54,7 @@ class _UnknownLocalityProvider:
 
     model_id = "unknown-embed"
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, **_kwargs: object) -> Sequence[float]:
         """Return a fixed vector."""
         return (0.5, 0.5, 0.5, 0.5)
 
@@ -118,6 +118,8 @@ def test_mcp_remember_skips_indexing_for_remote_provider_without_registry() -> N
 
     remote = _RemoteProvider()
     server = DashananMCPServer(_ctx(remote), tenant_id="t-mcp")
+    server.handle({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}})
+    server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"})
     response = server.handle(
         {
             "jsonrpc": "2.0",
@@ -138,6 +140,8 @@ def test_mcp_remember_indexes_with_local_provider() -> None:
 
     local = _LocalProvider()
     server = DashananMCPServer(_ctx(local), tenant_id="t-mcp")
+    server.handle({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}})
+    server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"})
     response = server.handle(
         {
             "jsonrpc": "2.0",

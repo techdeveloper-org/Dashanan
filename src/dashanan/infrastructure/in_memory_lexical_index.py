@@ -87,7 +87,11 @@ class _TenantLexicalIndex:
                 )
                 scores[item_id] = scores.get(item_id, 0.0) + contribution
 
-        ranked = sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))
+        def _timestamp(item_id: str) -> float:
+            doc = self.docs.get(item_id)
+            return doc.updated_at.timestamp() if doc is not None and doc.updated_at else 0.0
+
+        ranked = sorted(scores.items(), key=lambda pair: (-pair[1], -_timestamp(pair[0]), pair[0]))
         return [item_id for item_id, _score in ranked[:top_k]]
 
     def _remove(self, item_id: str) -> None:

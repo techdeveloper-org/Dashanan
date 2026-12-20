@@ -480,15 +480,14 @@ class RotationEngine:
                     tenant_id, zone_id, entry.item_id
                 )
             except RotationEnginePortError as exc:
-                logger.error(
+                logger.exception(
                     "rotation sweep failed to re-score one item",
                     extra={
                         "tenant_id": tenant_id,
                         "zone": zone_id.value,
                         "item_id": entry.item_id,
                     },
-                    exc_info=True,
-                )
+)
                 failed.append(RotationFailure(item_id=entry.item_id, error=str(exc)))
                 continue
 
@@ -520,15 +519,14 @@ class RotationEngine:
                     tenant_id, zone_id, entry.item_id
                 )
             except RotationEnginePortError as exc:
-                logger.error(
+                logger.exception(
                     "rotation sweep failed to persist a transition",
                     extra={
                         "tenant_id": tenant_id,
                         "zone": zone_id.value,
                         "item_id": entry.item_id,
                     },
-                    exc_info=True,
-                )
+)
                 failed.append(RotationFailure(item_id=entry.item_id, error=str(exc)))
                 continue
 

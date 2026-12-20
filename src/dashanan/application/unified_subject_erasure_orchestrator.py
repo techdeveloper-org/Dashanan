@@ -68,14 +68,17 @@ from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 from dashanan.application.subject_erasure_cascade import (
+    SubjectErasureCascadeService,
     SubjectErasureJob,
     SubjectErasureJobStatus,
     SubjectErasureJobStore,
-    SubjectErasureCascadeService,
 )
 from dashanan.domain.exceptions import DashananError
 from dashanan.domain.ports import Clock
-from dashanan.domain.subject_erasure import ErasureCascadeAccepted, SubjectErasureRequest
+from dashanan.domain.subject_erasure import (
+    ErasureCascadeAccepted,
+    SubjectErasureRequest,
+)
 from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
 
 logger = logging.getLogger(__name__)
@@ -364,11 +367,10 @@ class UnifiedSubjectErasureOrchestrator:
                     status=SubjectErasureJobStatus.FAILED,
                 )
             )
-            logger.error(
+            logger.exception(
                 "unified dpdp erasure cascade job failed",
                 extra={"job_id": job_id, "tenant_id": request.tenant_id},
-                exc_info=True,
-            )
+)
             if isinstance(exc, UnifiedSubjectErasureOrchestratorError):
                 raise
             raise UnifiedSubjectErasureOrchestratorError(
@@ -424,8 +426,9 @@ class UnifiedSubjectErasureOrchestrator:
         if not candidate_item_ids or self._zone2_6_cascade is None:
             return ()
         fulfilled: list[str] = []
+        cascade = self._zone2_6_cascade
         for item_id in candidate_item_ids:
-            if self._zone2_6_cascade.fulfil_pending_erasure(request.tenant_id, item_id):
+            if cascade.fulfil_pending_erasure(request.tenant_id, item_id):  # type: ignore[attr-defined]
                 fulfilled.append(item_id)
         return tuple(fulfilled)
 

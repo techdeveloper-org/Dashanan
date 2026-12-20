@@ -34,8 +34,6 @@ lifetime, matching the other in-memory Shape A adapters already in the tree.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
-from typing import Optional
 
 from dashanan.application.zone8_consolidation_store import Zone8StorePortError
 from dashanan.domain.consolidated_blob import ByteRange, ManifestEntry
@@ -99,7 +97,7 @@ class InMemoryEpisodicRepository:
                 )
                 for episode in episodes
             ]
-        except Exception as exc:  # noqa: BLE001 -- typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.EPISODIC.value, reason=str(exc)
             ) from exc
@@ -109,7 +107,7 @@ class InMemoryEpisodicRepository:
         tenant_id: str,
         session_id: str,
         page_size: int,
-        cursor: Optional[EpisodicCursor] = None,
+        cursor: EpisodicCursor | None = None,
     ) -> EpisodicPage:
         """Keyset-paginate one session's episodes, most-recent-first.
 
@@ -159,12 +157,12 @@ class InMemoryEpisodicRepository:
             return EpisodicPage(
                 items=page_items, next_cursor=next_cursor, has_more=has_more
             )
-        except Exception as exc:  # noqa: BLE001 -- typed domain error below
+        except Exception as exc:
             raise ZoneRepositoryError(
                 zone=ZoneId.EPISODIC.value, reason=str(exc)
             ) from exc
 
-    def locate(self, tenant_id: str, episode_id: str) -> Optional[Episode]:
+    def locate(self, tenant_id: str, episode_id: str) -> Episode | None:
         """Resolve a public ``episode_id`` to its episode, cross-checking tenant.
 
         Args:
@@ -234,6 +232,16 @@ class InMemoryEpisodicRepository:
         ]
         episodes.sort(key=lambda e: (e.occurred_at, e.session_id, e.seq))
         return episodes
+
+    def delete_by_episode_id(self, tenant_id: str, episode_id: str) -> bool:
+        """Delete one episode by its public id, tenant-checked."""
+        self._require_tenant(tenant_id)
+        episode = self._by_episode_id.get(episode_id)
+        if episode is None or episode.tenant_id != tenant_id:
+            return False
+        self._by_episode_id.pop(episode_id, None)
+        self._episodes.pop((episode.tenant_id, episode.session_id, episode.seq), None)
+        return True
 
     def replace_episode(self, episode: Episode) -> None:
         """Replace an existing episode in place (rotation state transitions).
@@ -327,7 +335,7 @@ class InMemorySemanticRepository:
         rows.sort(key=lambda edge: edge.edge_id)
         return rows
 
-    def find_fact_by_id(self, tenant_id: str, fact_id: str) -> Optional[GeneralFact]:
+    def find_fact_by_id(self, tenant_id: str, fact_id: str) -> GeneralFact | None:
         """Return one general fact by primary key, or None when absent.
 
         Args:
@@ -508,7 +516,7 @@ class InMemoryProvenanceRepository:
 
     def find_latest_by_item_id(
         self, tenant_id: str, item_id: str
-    ) -> Optional[ProvenanceRecord]:
+    ) -> ProvenanceRecord | None:
         """Return the most recently written record for one fact, or None.
 
         Args:
@@ -603,7 +611,7 @@ class InMemoryManifestRepository:
         """Create an empty manifest store."""
         self._rows: dict[tuple[str, str], ManifestEntry] = {}
 
-    def find_by_item_id(self, tenant_id: str, item_id: str) -> Optional[ManifestEntry]:
+    def find_by_item_id(self, tenant_id: str, item_id: str) -> ManifestEntry | None:
         """Resolve one archived item to its manifest row.
 
         Args:
@@ -674,7 +682,7 @@ class InMemoryManifestRepository:
             raise ValueError("tenant_id is required for every Zone 8 manifest query")
 
 
-def _task_tokens(task: Optional[str]) -> frozenset[str]:
+def _task_tokens(task: str | None) -> frozenset[str]:
     """Lowercase whitespace tokens of a task string, empty when absent.
 
     Args:

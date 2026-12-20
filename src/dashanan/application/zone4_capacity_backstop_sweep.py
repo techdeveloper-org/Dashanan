@@ -354,15 +354,14 @@ class Zone4CapacityBackstopSweep:
             try:
                 self._execute_one(tenant_id, decision)
             except Zone4BackstopPortError as exc:
-                logger.error(
+                logger.exception(
                     "zone4 backstop sweep failed to evict one item",
                     extra={
                         "tenant_id": tenant_id,
                         "item_id": decision.item_id,
                         "reason": decision.reason.value,
                     },
-                    exc_info=True,
-                )
+)
                 failed.append(
                     EvictionFailure(
                         item_id=decision.item_id,

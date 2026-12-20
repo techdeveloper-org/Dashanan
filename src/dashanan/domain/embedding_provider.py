@@ -9,7 +9,8 @@ are not comparable; changing the model is a full Zone 6 rebuild).
 
 from __future__ import annotations
 
-from typing import Optional, Protocol, Sequence, runtime_checkable
+from collections.abc import Sequence
+from typing import Protocol, runtime_checkable
 
 
 class EmbeddingProviderError(Exception):
@@ -31,7 +32,7 @@ class EmbeddingProvider(Protocol):
         """Identifier of the embedding model, recorded with every vector."""
         ...
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, *, embedding_residency: str | None = None) -> Sequence[float]:
         """Return one embedding vector for `text`.
 
         Args:
@@ -46,6 +47,6 @@ class EmbeddingProvider(Protocol):
         """
         ...
 
-    def embed_texts(self, texts: Sequence[str]) -> Optional[Sequence[Sequence[float]]]:
+    def embed_texts(self, texts: Sequence[str]) -> Sequence[Sequence[float]] | None:
         """Optional batch form; adapters may fall back to `embed_text` per item."""
         ...

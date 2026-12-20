@@ -31,9 +31,11 @@ import secrets
 import sys
 import threading
 import uuid
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from dashanan.api.composition import AppContext, build_app_context
+from dashanan.application.audit_log import AuditLogger, audit_logger_from_env
 from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.application.residency_gate import embedding_allowed
 from dashanan.domain.episode import Episode, EpisodeState
@@ -44,7 +46,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "0.4.0"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -131,6 +133,30 @@ TOOL_DESCRIPTORS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "memory_forget",
+        "description": (
+            "Delete one memory item from the bound tenant's stores and retrieval index. Use this "
+            "when the user asks to forget something or when a stored fact is wrong. Idempotent: "
+            "forgetting an unknown item is a successful no-op with forgotten=false."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "item_id": {
+                    "type": "string",
+                    "description": "Identifier of the memory item to delete (as returned by memory_remember).",
+                },
+            },
+            "required": ["item_id"],
+        },
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
         "name": "memory_stats",
         "description": (
             "Report how many items the bound tenant holds per memory zone and whether the engine "
@@ -148,6 +174,14 @@ TOOL_DESCRIPTORS: list[dict[str, Any]] = [
 ]
 
 
+RESOURCE_ZONES: dict[str, Any] = {
+    "uri": "dashanan://zones",
+    "name": "Dashanan memory zones",
+    "description": "Per-zone item counts, engine shape and embedding model for the bound tenant.",
+    "mimeType": "application/json",
+}
+
+
 class _ProtocolError(Exception):
     """A JSON-RPC protocol-level failure (never a business failure)."""
 
@@ -160,23 +194,51 @@ class _ProtocolError(Exception):
 class DashananMCPServer:
     """Transport-agnostic MCP request handler over one `AppContext`."""
 
-    def __init__(self, app_context: AppContext, tenant_id: str = "mcp-default") -> None:
-        """Bind the server to one context and one tenant.
-
-        Args:
-            app_context: The composed Dashanan host context.
-            tenant_id: Tenant every tool call acts as (clients never pass it,
-                so one server instance cannot cross tenants).
-        """
+    def __init__(
+        self,
+        app_context: AppContext,
+        tenant_id: str = "mcp-default",
+        *,
+        audit_logger: AuditLogger | None = None,
+        idempotency_path: str | None = None,
+    ) -> None:
+        """Bind the server to one context and one tenant."""
         if not tenant_id.strip():
             raise ValueError("tenant_id must not be blank")
         self._ctx = app_context
         self._tenant_id = tenant_id
-        self._idempotency: dict[str, dict[str, Any]] = {}
+        self._audit = audit_logger or audit_logger_from_env()
+        self._idempotency_path = idempotency_path
+        self._idempotency: dict[str, dict[str, Any]] = self._load_idempotency()
         self._lock = threading.Lock()
+        self._request_lock = threading.Lock()
         self._initialized = False
 
-    def handle(self, message: dict[str, Any]) -> Optional[dict[str, Any]]:
+    def _load_idempotency(self) -> dict[str, dict[str, Any]]:
+        """Load persisted idempotency outcomes, ignoring an unreadable file."""
+        if not self._idempotency_path:
+            return {}
+        try:
+            with open(self._idempotency_path, encoding="utf-8") as handle:
+                data = json.load(handle)
+            return data if isinstance(data, dict) else {}
+        except FileNotFoundError:
+            return {}
+        except Exception:  # noqa: BLE001 -- corrupted cache must not stop the server
+            return {}
+
+    def _save_idempotency(self) -> None:
+        """Persist idempotency outcomes atomically (temp file + rename)."""
+        if not self._idempotency_path:
+            return
+        with self._lock:
+            payload = json.dumps(self._idempotency, ensure_ascii=True)
+        temp_path = f"{self._idempotency_path}.tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+        os.replace(temp_path, self._idempotency_path)
+
+    def handle(self, message: dict[str, Any]) -> dict[str, Any] | None:
         """Process one JSON-RPC message; return the response or None for notifications.
 
         Args:
@@ -197,6 +259,10 @@ class DashananMCPServer:
             return None
         if msg_id is None:
             return None
+        if method != "initialize" and not self._initialized:
+            return self._error(
+                msg_id, -32002, "Server not initialized: send initialize then notifications/initialized"
+            )
         try:
             if method == "initialize":
                 return self._result(msg_id, self._initialize(params))
@@ -206,6 +272,10 @@ class DashananMCPServer:
                 return self._result(msg_id, {"tools": TOOL_DESCRIPTORS})
             if method == "tools/call":
                 return self._result(msg_id, self._call_tool(params))
+            if method == "resources/list":
+                return self._result(msg_id, {"resources": [RESOURCE_ZONES]})
+            if method == "resources/read":
+                return self._result(msg_id, self._read_resource(params))
             return self._error(msg_id, -32601, f"Method not found: {method}")
         except _ProtocolError as exc:
             return self._error(msg_id, exc.code, str(exc))
@@ -217,7 +287,10 @@ class DashananMCPServer:
         requested = params.get("protocolVersion")
         return {
             "protocolVersion": requested if isinstance(requested, str) and requested else PROTOCOL_VERSION,
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {
+                "tools": {"listChanged": False},
+                "resources": {"subscribe": False, "listChanged": False},
+            },
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
         }
 
@@ -232,12 +305,37 @@ class DashananMCPServer:
         dispatch: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
             "memory_remember": self._tool_remember,
             "memory_recall": self._tool_recall,
+            "memory_forget": self._tool_forget,
             "memory_stats": self._tool_stats,
         }
         handler = dispatch.get(name)
         if handler is None:
             raise _ProtocolError(-32602, f"unknown tool: {name}")
-        return handler(arguments)
+        with self._request_lock:
+            result = handler(arguments)
+        self._audit.record(
+            route=f"mcp.tools.call.{name}",
+            actor=self._tenant_id,
+            outcome="error" if result.get("isError") else "ok",
+        )
+        return result
+
+    def _read_resource(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Serve resources/read for the dashanan://zones resource."""
+        uri = params.get("uri")
+        if uri != RESOURCE_ZONES["uri"]:
+            raise _ProtocolError(-32602, f"unknown resource uri: {uri}")
+        stats_response = self._tool_stats({})
+        stats_payload = json.loads(stats_response["content"][0]["text"])
+        return {
+            "contents": [
+                {
+                    "uri": RESOURCE_ZONES["uri"],
+                    "mimeType": "application/json",
+                    "text": json.dumps(stats_payload),
+                }
+            ]
+        }
 
     @staticmethod
     def _require_text(arguments: dict[str, Any], key: str) -> str:
@@ -319,7 +417,7 @@ class DashananMCPServer:
             change="memory_remember",
             retrieval_context_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
-        self._ctx.shape_a_provenance_conflict.append(record)
+        self._record_provenance(record)
         indexed = False
         provider = self._ctx.embedding_provider
         if (
@@ -336,6 +434,7 @@ class DashananMCPServer:
                     text=text,
                     vector=vector,
                     model_id=provider.model_id,
+                    updated_at=timestamp,
                 )
                 indexed = True
             except Exception:  # noqa: BLE001 -- Zone 6 is a derived projection
@@ -350,6 +449,7 @@ class DashananMCPServer:
         if idempotency_key:
             with self._lock:
                 self._idempotency[str(idempotency_key)] = dict(outcome)
+            self._save_idempotency()
         return self._ok(outcome)
 
     def _tool_recall(self, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -364,7 +464,7 @@ class DashananMCPServer:
             raise _ProtocolError(-32602, "token_budget must be an integer in 1..262144")
         if not isinstance(max_items, int) or isinstance(max_items, bool) or not (1 <= max_items <= 500):
             raise _ProtocolError(-32602, "max_items must be an integer in 1..500")
-        query_embedding: Optional[list[float]] = None
+        query_embedding: list[float] | None = None
         provider = self._ctx.embedding_provider
         if provider is not None and embedding_allowed(provider=provider, embedding_residency=None):
             try:
@@ -402,6 +502,50 @@ class DashananMCPServer:
         }
         return self._ok(payload)
 
+    def _record_provenance(self, record: Any) -> None:
+        """Submit a provenance record through the outbox relay when present."""
+        relay = getattr(self._ctx, "provenance_outbox_relay", None)
+        if relay is not None:
+            relay.submit(record)
+            return
+        self._ctx.shape_a_provenance_conflict.append(record)
+
+    def _tool_forget(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Delete one memory item from episodic/working stores and the retrieval index."""
+        item_id = self._require_text(arguments, "item_id")
+        if not item_id.strip():
+            return self._business_error("item_id must not be blank")
+        timestamp = self._ctx.clock.now()
+        episodic_removed = self._ctx.shape_a_episodic.delete_by_episode_id(
+            self._tenant_id, item_id
+        )
+        working_removed = False
+        try:
+            working_removed = self._ctx.working_repository.delete_item(self._tenant_id, item_id)
+        except Exception:  # noqa: BLE001 -- working zone is best-effort for forget
+            working_removed = False
+        self._ctx.shape_a_retrieval_index.delete_item(self._tenant_id, item_id)
+        record = ProvenanceRecord.create(
+            tenant_id=self._tenant_id,
+            provenance_id=str(uuid.uuid4()),
+            item_id=item_id,
+            source_zone=ZoneId.EPISODIC,
+            source_type=SourceType.USER_STATED,
+            write_timestamp=timestamp,
+            actor="dashanan-mcp",
+            change="memory_forget",
+            retrieval_context_hash=hashlib.sha256(item_id.encode("utf-8")).hexdigest(),
+        )
+        self._record_provenance(record)
+        return self._ok(
+            {
+                "item_id": item_id,
+                "forgotten": bool(episodic_removed or working_removed),
+                "removed_from_episodic": episodic_removed,
+                "removed_from_working": working_removed,
+            }
+        )
+
     def _tool_stats(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Report per-zone item counts for the bound tenant."""
         query = ZoneQuery(
@@ -411,7 +555,7 @@ class DashananMCPServer:
             max_items=500,
             min_provenance_conf=0.0,
         )
-        repositories = {
+        repositories: dict[str, Any] = {
             "working": self._ctx.working_repository,
             "episodic": self._ctx.shape_a_episodic,
             "semantic": self._ctx.shape_a_semantic,
@@ -457,7 +601,7 @@ def run_stdio(server: DashananMCPServer, stdin: Any = None, stdout: Any = None) 
         try:
             message = json.loads(stripped)
         except json.JSONDecodeError as exc:
-            response: Optional[dict[str, Any]] = {
+            response: dict[str, Any] | None = {
                 "jsonrpc": "2.0",
                 "id": None,
                 "error": {"code": -32700, "message": f"Parse error: {exc}"},
@@ -481,7 +625,17 @@ def main() -> None:
         postgres_pool=None,
     )
     tenant_id = os.environ.get("DASHANAN_MCP_TENANT", "mcp-default").strip() or "mcp-default"
-    run_stdio(DashananMCPServer(context, tenant_id=tenant_id))
+    idempotency_path = os.environ.get("DASHANAN_MCP_IDEMPOTENCY_FILE", "").strip() or None
+    server = DashananMCPServer(context, tenant_id=tenant_id, idempotency_path=idempotency_path)
+    transport = os.environ.get("DASHANAN_MCP_TRANSPORT", "stdio").strip().lower() or "stdio"
+    if transport == "http":
+        from dashanan.mcp.http_transport import serve_http
+
+        host = os.environ.get("DASHANAN_MCP_HOST", "127.0.0.1").strip() or "127.0.0.1"
+        port = int(os.environ.get("DASHANAN_MCP_PORT", "8765"))
+        serve_http(server, host=host, port=port)
+        return
+    run_stdio(server)
 
 
 if __name__ == "__main__":

@@ -166,7 +166,7 @@ class RetrievalIndexEviction:
             self._lexical_index.delete(tenant_id, item_id)
         except Zone2BackstopPortError:
             raise
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone2BackstopPortError(
                 f"Zone 6 retrieval-index removal failed for tenant={tenant_id!r} "
                 f"item={item_id!r}: {exc}"
@@ -231,7 +231,7 @@ class CrossZoneDpdpErasureCascade:
             self._zone2_eviction.evict(tenant_id, item_id)
         except Zone2BackstopPortError:
             raise
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone2BackstopPortError(
                 f"DPDP erasure cascade failed for tenant={tenant_id!r} item={item_id!r}: {exc}"
             ) from exc

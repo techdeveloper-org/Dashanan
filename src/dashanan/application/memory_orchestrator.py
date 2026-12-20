@@ -238,14 +238,13 @@ class MemoryOrchestrator:
         try:
             candidates = repository.fetch(zone_query)
         except ZoneRepositoryError:
-            logger.error(
+            logger.exception(
                 "zone repository fetch failed",
-                exc_info=True,
                 extra={
                     "zone": zone.value,
                     "assembly_id": assembly_id,
                     "trace_id": trace_id,
-                },
+                }
             )
             builder.mark_zone_unavailable(zone)
             return

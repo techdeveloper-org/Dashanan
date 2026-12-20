@@ -19,7 +19,7 @@ class _FakeProvider:
     model_id = "fake-embed-v1"
     is_local = True
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, **_kwargs: object) -> Sequence[float]:
         """Return a fixed 4-d vector."""
         return (0.25, 0.5, 0.75, 1.0)
 
@@ -32,7 +32,10 @@ def _server(provider: object = None, tenant_id: str = "mcp-tenant") -> DashananM
         postgres_pool=None,
         embedding_provider=provider,
     )
-    return DashananMCPServer(ctx, tenant_id=tenant_id)
+    server = DashananMCPServer(ctx, tenant_id=tenant_id)
+    server.handle({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
+    server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"})
+    return server
 
 
 def _call(server: DashananMCPServer, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -53,7 +56,12 @@ def _tool_payload(response: dict[str, Any]) -> dict[str, Any]:
 
 def test_initialize_handshake_advertises_tools_capability() -> None:
     """initialize answers protocolVersion, capabilities and serverInfo."""
-    server = _server()
+    ctx = build_app_context(
+        tenant_credential_signing_key=_TENANT_CREDENTIAL_KEY,
+        jwt_signing_key=_JWT_KEY,
+        postgres_pool=None,
+    )
+    server = DashananMCPServer(ctx, tenant_id="mcp-tenant")
     response = server.handle(
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}
     )
@@ -61,6 +69,7 @@ def test_initialize_handshake_advertises_tools_capability() -> None:
     result = response["result"]
     assert result["protocolVersion"] == "2025-03-26"
     assert "tools" in result["capabilities"]
+    assert "resources" in result["capabilities"]
     assert result["serverInfo"]["name"] == "dashanan-memory"
 
 
@@ -83,7 +92,12 @@ def test_tools_list_carries_descriptions_and_annotations() -> None:
     response = server.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     assert response is not None
     tools = response["result"]["tools"]
-    assert [tool["name"] for tool in tools] == ["memory_remember", "memory_recall", "memory_stats"]
+    assert [tool["name"] for tool in tools] == [
+        "memory_remember",
+        "memory_recall",
+        "memory_forget",
+        "memory_stats",
+    ]
     by_name = {tool["name"]: tool for tool in tools}
     for tool in tools:
         assert tool["description"]

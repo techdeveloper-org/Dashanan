@@ -48,7 +48,7 @@ class _FakeProvider:
     model_id = "fake-embed-v1"
     is_local = True
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, **_kwargs: object) -> Sequence[float]:
         """Return a fixed 4-d vector; text length steers one coordinate."""
         return (1.0, 0.0, 0.5, float(len(text) % 7))
 
@@ -58,7 +58,7 @@ class _FailingProvider:
 
     model_id = "fake-embed-v1"
 
-    def embed_text(self, text: str) -> Sequence[float]:
+    def embed_text(self, text: str, **_kwargs: object) -> Sequence[float]:
         """Raise the adapter's typed failure."""
         raise EmbeddingProviderError("endpoint down")
 

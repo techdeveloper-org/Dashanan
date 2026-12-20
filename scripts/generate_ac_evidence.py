@@ -20,7 +20,7 @@ TEST_RE = re.compile(r"^\s*def (test_\w+)")
 ac_files: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 ac_tests: dict[str, list[str]] = defaultdict(list)
 
-for path in sorted(TESTS.glob("*.py")):
+for path in sorted(TESTS.rglob("*.py")):
     text = path.read_text(encoding="utf-8", errors="replace")
     for line_no, line in enumerate(text.splitlines(), 1):
         for ac in AC_RE.findall(line):
@@ -58,9 +58,8 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result: **1939 passed, 0 skipped** in 255.8 s
-  (`tests/integration`: 171 passed; the 34 tests that previously skipped
-  with the Docker daemon down now execute and pass).
+- Last recorded result (v0.4.0): **1995 passed, 1 skipped, 0 failed** in 364.42 s.
+  The 1 skip is the optional hnswlib parity test (`hnswlib` is not installed).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -70,7 +69,14 @@ listed as a gap at the bottom.
 |:--|:--|
 | Shape A offline zones (8/8 ready) | `src/dashanan/infrastructure/in_memory_shape_a_repositories.py`, `tests/test_in_memory_shape_a_repositories.py` (27), `tests/test_shape_a_wire_e2e.py` (3) |
 | Local embeddings via intel-arc | `src/dashanan/domain/embedding_provider.py`, `src/dashanan/infrastructure/arc_embedding_provider.py`, `tests/test_arc_embedding_provider.py` (6), `tests/test_shape_a_embedding_wiring.py` (3) |
-| MCP server (stdio JSON-RPC 2.0) | `src/dashanan/mcp/server.py`, `tests/test_dashanan_mcp.py` (11), `docs/mcp-server.md` |
+| MCP server (stdio + Streamable HTTP JSON-RPC 2.0) | `src/dashanan/mcp/server.py`, `src/dashanan/mcp/http_transport.py`, `tests/test_dashanan_mcp.py`, `tests/test_dashanan_mcp_elite.py` (8), `tests/test_dashanan_mcp_http.py` (5), `docs/mcp-server.md` |
+| SQLite Shape A persistence (WAL, idempotent migrations) | `src/dashanan/infrastructure/sqlite_shape_a.py`, `tests/test_sqlite_shape_a.py` (6) |
+| Lifecycle completion (OAQ-12 fast-track, outbox relay, index maintenance) | `tests/test_lifecycle_elite.py` (6) |
+| Embedding resilience (retry, circuit breaker, per-call residency gate) | `tests/test_arc_embedding_provider_resilience.py` (7) |
+| AC-023 tie-break + optional hnswlib backend + pytest-benchmark | `tests/test_retrieval_tiebreak_ac023.py` (4), `tests/test_hnsw_optional.py`, `tests/test_bench_retrieval.py` |
+| API hardening (429 + Retry-After, deep JSON 400, BOLA/BOPLA) | `tests/test_api_security_elite.py` (5) |
+| Layering fitness + Hypothesis properties | `tests/test_layering_fitness.py` (2), `tests/test_properties_elite.py` (4) |
+| Acceptance tests + live LLM-answer e2e | `tests/acceptance/test_acceptance_matrix.py` (5), `scripts/e2e_offline_demo.py` (verified live: answer "The launch code is cobalt.") |
 | Candidate dedupe (owning zone + Zone 6 projection) | `tests/test_memory_orchestrator.py::TestCandidateDeduplication` |
 | Lifecycle workers (working TTL, score-driven episodic rotation sweep, OAQ-4 backstop) | `src/dashanan/application/lifecycle_worker.py`, `src/dashanan/application/shape_a_lifecycle.py`, `tests/test_lifecycle_worker.py` (7), `tests/test_shape_a_lifecycle_jobs.py` (13), `docs/lifecycle-workers.md` |
 | HTTP 413 body cap | `src/dashanan/api/middleware.py`, `tests/test_api_body_size_limit.py` (9) |

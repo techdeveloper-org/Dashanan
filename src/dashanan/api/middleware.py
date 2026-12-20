@@ -12,8 +12,9 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 DEFAULT_MAX_BODY_BYTES = 1_048_576
 ENV_MAX_BODY_BYTES = "DASHANAN_MAX_BODY_BYTES"
@@ -109,15 +110,52 @@ class BodySizeLimitMiddleware:
                 return {"type": "http.request", "body": body, "more_body": False}
             return await receive()
 
-        await self.app(scope, replay_receive, send)
+        started = False
+        original_send = send
+
+        async def tracking_send(message: dict[str, Any]) -> None:
+            nonlocal started
+            if message.get("type") == "http.response.start":
+                started = True
+            await original_send(message)
+
+        try:
+            await self.app(scope, replay_receive, tracking_send)
+        except RecursionError:
+            if not started:
+                await self._send_error(
+                    original_send,
+                    400,
+                    "INVALID_JSON",
+                    "request JSON nesting exceeds the maximum supported depth",
+                )
 
     async def _send_413(self, send: Callable[[dict[str, Any]], Awaitable[None]]) -> None:
         """Emit the 413 JSON response without touching the wrapped app."""
-        body = _payload_too_large_body(self.max_body_bytes)
+        await self._send_error(
+            send,
+            413,
+            "PAYLOAD_TOO_LARGE",
+            f"request body exceeds the {self.max_body_bytes}-byte limit",
+        )
+
+    async def _send_error(
+        self,
+        send: Callable[[dict[str, Any]], Awaitable[None]],
+        status: int,
+        code: str,
+        message: str,
+    ) -> None:
+        """Emit a JSON error envelope on the raw ASGI send callable."""
+        envelope = {
+            "error": {"code": code, "message": message, "trace_id": str(uuid.uuid4())},
+            "timestamp": datetime.now(UTC).isoformat(),
+        }
+        body = json.dumps(envelope).encode("utf-8")
         await send(
             {
                 "type": "http.response.start",
-                "status": 413,
+                "status": status,
                 "headers": [
                     (b"content-type", b"application/json"),
                     (b"content-length", str(len(body)).encode("ascii")),

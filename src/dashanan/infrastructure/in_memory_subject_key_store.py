@@ -19,7 +19,9 @@ signing key, held as an ordinary `bytes` object).
 
 from __future__ import annotations
 
-from dashanan.application.zone8_crypto_shredding_store import Zone8CryptoShreddingStoreError
+from dashanan.application.zone8_crypto_shredding_store import (
+    Zone8CryptoShreddingStoreError,
+)
 from dashanan.domain.zone8_crypto_shredding import generate_subject_key
 
 

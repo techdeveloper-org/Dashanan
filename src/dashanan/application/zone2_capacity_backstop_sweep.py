@@ -441,15 +441,14 @@ class Zone2CapacityBackstopSweep:
             try:
                 via_dpdp_cascade = self._execute_one(tenant_id, decision)
             except Zone2BackstopPortError as exc:
-                logger.error(
+                logger.exception(
                     "zone2 backstop sweep failed to evict one item",
                     extra={
                         "tenant_id": tenant_id,
                         "item_id": decision.item_id,
                         "reason": decision.reason.value,
                     },
-                    exc_info=True,
-                )
+)
                 failed.append(
                     EvictionFailure(
                         item_id=decision.item_id,

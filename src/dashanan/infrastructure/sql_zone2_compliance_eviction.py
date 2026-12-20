@@ -107,7 +107,7 @@ class SqlZone2ComplianceEviction:
             cursor = self._connection.cursor()
             cursor.execute(_DELETE_BY_EPISODE_ID_SQL, (tenant_id, item_id))
             self._connection.commit()
-        except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+        except Exception as exc:
             raise Zone2BackstopPortError(
                 f"SqlZone2ComplianceEviction.evict failed for tenant={tenant_id!r} "
                 f"item={item_id!r}: {exc}"

@@ -180,7 +180,10 @@ def test_worker_from_env_builds_worker_with_configured_jobs(monkeypatch) -> None
     assert worker.status()["jobs"] == [
         "evict_expired_working",
         "episodic_rotation_sweep",
+        "episodic_fast_track",
         "episodic_backstop",
+        "provenance_outbox_relay",
+        "index_maintenance",
     ]
 
 
@@ -191,7 +194,10 @@ def test_build_shape_a_lifecycle_worker_registers_both_jobs() -> None:
     assert [o.name for o in outcomes] == [
         "evict_expired_working",
         "episodic_rotation_sweep",
+        "episodic_fast_track",
         "episodic_backstop",
+        "provenance_outbox_relay",
+        "index_maintenance",
     ]
     assert all(o.ok for o in outcomes)
 

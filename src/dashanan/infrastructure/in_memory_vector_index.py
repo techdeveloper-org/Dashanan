@@ -25,13 +25,15 @@ simply has zero candidates, never another tenant's.
 from __future__ import annotations
 
 import os
+from typing import Any
 
 from dashanan.domain.vector_entry import VectorEntry, cosine_similarity
 
+_np: Any
 try:  # optional acceleration; pure-Python reference path always remains
     import numpy as _np
-except Exception:  # pragma: no cover - numpy is present in the target env
-    _np = None  # type: ignore[assignment]
+except Exception:  # noqa: BLE001  # pragma: no cover - optional dependency
+    _np = None
 
 
 def _numpy_enabled() -> bool:
@@ -47,7 +49,7 @@ class InMemoryVectorIndex:
     def __init__(self) -> None:
         self._collections: dict[str, dict[str, VectorEntry]] = {}
         self._generations: dict[str, int] = {}
-        self._matrix_cache: dict[str, tuple[int, list[str], object, object]] = {}
+        self._matrix_cache: dict[str, tuple[int, list[str], Any, Any, Any]] = {}
 
     def upsert(self, entry: VectorEntry) -> None:
         """Index or re-index one vector entry into its own tenant's collection."""
@@ -87,11 +89,15 @@ class InMemoryVectorIndex:
             if accelerated is not None:
                 return accelerated
         scored = [
-            (cosine_similarity(query_vector, entry.vector), item_id)
+            (
+                cosine_similarity(query_vector, entry.vector),
+                -(entry.updated_at.timestamp() if entry.updated_at else 0.0),
+                item_id,
+            )
             for item_id, entry in collection.items()
         ]
-        scored.sort(key=lambda pair: (-pair[0], pair[1]))
-        return [item_id for _score, item_id in scored[:top_k]]
+        scored.sort(key=lambda triple: (-triple[0], triple[1], triple[2]))
+        return [item_id for _score, _ts, item_id in scored[:top_k]]
 
     def _search_numpy(
         self,
@@ -120,9 +126,14 @@ class InMemoryVectorIndex:
             except (TypeError, ValueError):
                 return None
             norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix))
-            cached = (generation, ids, matrix, norms)
+            timestamp_values = []
+            for item_id in ids:
+                updated_at = collection[item_id].updated_at
+                timestamp_values.append(updated_at.timestamp() if updated_at is not None else 0.0)
+            timestamps = _np.asarray(timestamp_values, dtype=_np.float64)
+            cached = (generation, ids, matrix, norms, timestamps)
             self._matrix_cache[tenant_id] = cached
-        _generation, ids, matrix, norms = cached
+        _generation, ids, matrix, norms, timestamps = cached
         try:
             query = _np.asarray(tuple(query_vector), dtype=_np.float64)
         except (TypeError, ValueError):
@@ -137,7 +148,7 @@ class InMemoryVectorIndex:
             dots = matrix @ query
             with _np.errstate(divide="ignore", invalid="ignore"):
                 similarities = _np.where(denominators == 0.0, 0.0, dots / denominators)
-        order = _np.lexsort((_np.asarray(ids), -similarities))
+        order = _np.lexsort((_np.asarray(ids), -timestamps, -similarities))
         return [ids[int(index)] for index in order[:top_k]]
 
     def delete(self, tenant_id: str, item_id: str) -> None:

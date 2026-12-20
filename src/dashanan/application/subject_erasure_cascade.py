@@ -54,7 +54,10 @@ from dashanan.application.zone8_crypto_shredding_store import (
 )
 from dashanan.domain.exceptions import DashananError
 from dashanan.domain.ports import Clock
-from dashanan.domain.subject_erasure import ErasureCascadeAccepted, SubjectErasureRequest
+from dashanan.domain.subject_erasure import (
+    ErasureCascadeAccepted,
+    SubjectErasureRequest,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -197,11 +200,10 @@ class SubjectErasureCascadeService:
                     status=SubjectErasureJobStatus.FAILED,
                 )
             )
-            logger.error(
+            logger.exception(
                 "zone8 dpdp erasure cascade job failed",
                 extra={"job_id": job_id, "tenant_id": request.tenant_id},
-                exc_info=True,
-            )
+)
             raise
 
         self._job_store.save(

@@ -4,7 +4,47 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [UNRELEASED]
+## [0.4.0] - 2026-12-20
+
+### Elite completion follow-up (verified against `docs/elite/elite-completion-prompt.md`)
+
+- **Layering + property tests**: AST fitness test (`tests/test_layering_fitness.py`) enforcing
+  domain never imports infrastructure/api/mcp; Hypothesis property tests
+  (`tests/test_properties_elite.py`) for score range, cosine bounds/symmetry, rotation invariants
+  and tenant isolation. `shape_a_lifecycle` no longer imports `api.composition` at runtime.
+- **SQLite Shape A persistence** (`src/dashanan/infrastructure/sqlite_shape_a.py`): WAL mode,
+  idempotent migrations, write-through subclasses for episodic/semantic/provenance/manifest,
+  enabled by `DASHANAN_SHAPE_A_DB`; restart persistence, parity, isolation and migration tests
+  (`tests/test_sqlite_shape_a.py`, 6).
+- **MCP completion**: `memory_forget` (destructive), resource `dashanan://zones`
+  (resources/list + resources/read), bounded Streamable HTTP transport (`dashanan.mcp.http_transport`,
+  POST /mcp, 202 for notifications, 405 on GET), strict initialize-before-anything gate (-32002),
+  hashed-actor audit log (`application/audit_log.py`, JSONL via `DASHANAN_AUDIT_LOG`), persisted
+  idempotency outcomes via `DASHANAN_MCP_IDEMPOTENCY_FILE`; tests in
+  `tests/test_dashanan_mcp_elite.py` (8) and `tests/test_dashanan_mcp_http.py` (5).
+- **Lifecycle completion**: OAQ-12 fast-track archive (<64 tokens and aged), provenance outbox
+  relay (`application/provenance_outbox.py`, retries until Zone 7 recovers), Zone 6 index
+  maintenance job (re-embed on embedding-model change, drop archived/missing entries); worker now
+  registers 6 jobs (`tests/test_lifecycle_elite.py`, 6).
+- **Embedding resilience**: `ArcEmbeddingProvider` retries transport/shape failures with bounded
+  backoff, opens/closes a circuit breaker, and enforces the residency gate before every call
+  (`embedding_residency` keyword; gate moved to `domain/residency_gate.py`); tests in
+  `tests/test_arc_embedding_provider_resilience.py` (7).
+- **Retrieval**: AC-023 tie-break implemented in vector, lexical and hybrid paths (newest
+  `updated_at`, then lowest `item_id`; `tests/test_retrieval_tiebreak_ac023.py`, 4); optional
+  hnswlib adapter with `DASHANAN_VECTOR_BACKEND` = flat|auto|hnsw
+  (`infrastructure/hnsw_vector_index.py`, skipped parity test while hnswlib is not installed);
+  pytest-benchmark harness (`tests/test_bench_retrieval.py`).
+- **Hardening**: API write rate limiter (429 + `Retry-After`, per-tenant token bucket wired into
+  `_do_write`; `DASHANAN_WRITE_RATE_CAPACITY`/`..._REFILL_PER_SECOND`), deep-JSON RecursionError
+  guard returning 400, BOLA/BOPLA/429/deep-JSON tests (`tests/test_api_security_elite.py`, 5).
+- **Full suite (Docker up, v0.4.0): 1995 passed, 1 skipped (hnswlib optional parity test), 0 failed.**
+- **Evidence + tooling**: `tests/acceptance/test_acceptance_matrix.py` (5 executable acceptance
+  tests incl. AC coverage gate), live e2e LLM answer script `scripts/e2e_offline_demo.py`
+  (verified: recall context -> qwen-2.5-coder-3b answered "The launch code is cobalt."),
+  `docs/elite/production-readiness.md`, `docs/elite/elite-audit-v2.md`, mypy strict clean (112
+  files), ruff clean for `src/dashanan`, version aligned to 0.4.0 across VERSION/pyproject/__init__.
+
 
 ### Added
 - **README quick start for the offline local AI stack (Shape A)**: start intel-arc, run

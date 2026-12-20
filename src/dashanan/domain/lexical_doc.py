@@ -13,8 +13,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 
-from dashanan.domain.vector_entry import INDEXABLE_ZONES, IDENTIFIER_PATTERN
+from dashanan.domain.vector_entry import IDENTIFIER_PATTERN, INDEXABLE_ZONES
 from dashanan.domain.zone import ZoneId
 
 
@@ -42,6 +43,7 @@ class LexicalDoc:
     source_zone: ZoneId
     text: str
     fields: Mapping[str, str] = field(default_factory=dict)
+    updated_at: datetime | None = None
 
     def __post_init__(self) -> None:
         """Enforce the invariants ADR-008/HLD 3.7 place on a Zone 6 lexical row.

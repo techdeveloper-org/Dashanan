@@ -155,7 +155,7 @@ class Zone3IndexProjector:
         }
         try:
             self._event_bus.publish(event_type, payload)
-        except Exception as exc:  # noqa: BLE001 -- OAQ-16: publish failure must never affect the already-durable write
+        except Exception as exc:
             logger.warning(
                 "Zone 3 retrieval-index projection publish failed; the "
                 "underlying durable write is unaffected (recall "

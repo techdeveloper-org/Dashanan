@@ -121,11 +121,11 @@ class AliasTrie:
 
     def _navigate(self, term: str) -> _AliasTrieNode | None:
         """Return the node for `term`, or `None` if no such path exists."""
-        node = self._root
+        node: _AliasTrieNode | None = self._root
         for char in term:
-            node = node.children.get(char)
             if node is None:
                 return None
+            node = node.children.get(char)
         return node
 
     def _collect(self, node: _AliasTrieNode, into: set[str]) -> None:

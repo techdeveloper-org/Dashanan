@@ -76,7 +76,7 @@ def verify_append_only_role_is_safe(
     try:
         cursor.execute(_ROLE_PRIVILEGE_SQL, (table_name,))
         rows = cursor.fetchall()
-    except Exception as exc:  # noqa: BLE001 -- converted to typed domain error below
+    except Exception as exc:
         raise ZoneRepositoryError(
             zone=zone, reason=f"append-only privilege check failed: {exc}"
         ) from exc
