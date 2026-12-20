@@ -48,7 +48,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.4"
+SERVER_VERSION = "0.4.5"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -123,6 +123,14 @@ TOOL_DESCRIPTORS: list[dict[str, Any]] = [
                 "max_items": {
                     "type": "integer",
                     "description": "Maximum number of items to return (default 20).",
+                },
+                "include_provenance": {
+                    "type": "boolean",
+                    "description": (
+                        "Include a minimized provenance block per item (source_type, confidence, "
+                        "write_timestamp, change). Default true (AC-007)."
+                    ),
+                    "default": True,
                 },
             },
             "required": ["query"],
@@ -315,11 +323,11 @@ class DashananMCPServer:
             raise _ProtocolError(-32602, f"unknown tool: {name}")
         with self._request_lock:
             result = handler(arguments)
-        self._audit.record(
-            route=f"mcp.tools.call.{name}",
-            actor=self._tenant_id,
-            outcome="error" if result.get("isError") else "ok",
-        )
+        outcome = "error" if result.get("isError") else "ok"
+        self._audit.record(route=f"mcp.tools.call.{name}", actor=self._tenant_id, outcome=outcome)
+        metrics = getattr(self._ctx, "metrics_registry", None)
+        if metrics is not None:
+            metrics.observe_mcp_tool(name, outcome)
         return result
 
     def _read_resource(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -474,6 +482,9 @@ class DashananMCPServer:
             raise _ProtocolError(-32602, "token_budget must be an integer in 1..262144")
         if not isinstance(max_items, int) or isinstance(max_items, bool) or not (1 <= max_items <= 500):
             raise _ProtocolError(-32602, "max_items must be an integer in 1..500")
+        include_provenance = arguments.get("include_provenance", True)
+        if not isinstance(include_provenance, bool):
+            raise _ProtocolError(-32602, "include_provenance must be a boolean")
         query_embedding: list[float] | None = None
         provider = self._ctx.embedding_provider
         if provider is not None and embedding_allowed(provider=provider, embedding_residency=None):
@@ -501,12 +512,7 @@ class DashananMCPServer:
             "degraded": result.degraded,
             "zones_unavailable": [zone.value for zone in result.zones_unavailable],
             "items": [
-                {
-                    "item_id": item.item_id,
-                    "source_zone": item.source_zone.value,
-                    "payload": item.payload,
-                    "score": item.score,
-                }
+                self._recalled_item(item, include_provenance)
                 for item in result.items
             ],
         }
@@ -519,6 +525,30 @@ class DashananMCPServer:
             relay.submit(record)
             return
         self._ctx.shape_a_provenance_conflict.append(record)
+
+    def _recalled_item(self, item: Any, include_provenance: bool) -> dict[str, Any]:
+        """Build one recall item payload with minimized provenance when requested."""
+        entry: dict[str, Any] = {
+            "item_id": item.item_id,
+            "source_zone": item.source_zone.value,
+            "payload": item.payload,
+            "token_count": item.token_count,
+            "score": item.score,
+        }
+        if include_provenance:
+            record = self._ctx.shape_a_provenance.find_latest_by_item_id(
+                self._tenant_id, item.item_id
+            )
+            if record is not None:
+                entry["provenance"] = {
+                    "source_type": record.source_type.value,
+                    "confidence": record.confidence,
+                    "write_timestamp": record.write_timestamp.isoformat(),
+                    "change": record.update_history[-1].change if record.update_history else None,
+                }
+            else:
+                entry["provenance"] = None
+        return entry
 
     def _tool_forget(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Delete one memory item from episodic/working stores and the retrieval index."""

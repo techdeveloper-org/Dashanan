@@ -60,7 +60,10 @@ def main() -> None:
     sizes = [int(x) for x in args.sizes.split(",") if x.strip()]
 
     print(f"dim={args.dim} queries={args.queries} top_k={args.top_k}")
-    print(f"{'n':>7}  {'numpy p50 ms':>13}  {'numpy p99 ms':>13}  {'ref p50 ms':>11}  {'ref p99 ms':>11}  {'speedup p50':>12}")
+    print(
+        f"{'n':>7}  {'numpy p50 ms':>13}  {'numpy p99 ms':>13}  {'ref p50 ms':>11}  "
+        f"{'ref p99 ms':>11}  {'speedup p50':>12}  {'cache KB':>9}  {'raw f32 KB':>10}"
+    )
     for n in sizes:
         rng = random.Random(1234)
         index = _build_index(n, args.dim, rng)
@@ -68,10 +71,15 @@ def main() -> None:
         os.environ.pop("DASHANAN_DISABLE_NUMPY", None)
         index.search("bench", queries[0], args.top_k)
         numpy_p50, numpy_p99 = _bench(index, queries, args.top_k)
+        cache_kb = index.cache_nbytes("bench") / 1024.0
+        raw_f32_kb = n * args.dim * 4 / 1024.0
         os.environ["DASHANAN_DISABLE_NUMPY"] = "1"
         ref_p50, ref_p99 = _bench(index, queries, args.top_k)
         os.environ.pop("DASHANAN_DISABLE_NUMPY", None)
-        print(f"{n:>7}  {numpy_p50:>13.3f}  {numpy_p99:>13.3f}  {ref_p50:>11.3f}  {ref_p99:>11.3f}  {ref_p50 / numpy_p50:>11.2f}x")
+        print(
+            f"{n:>7}  {numpy_p50:>13.3f}  {numpy_p99:>13.3f}  {ref_p50:>11.3f}  {ref_p99:>11.3f}  "
+            f"{ref_p50 / numpy_p50:>11.2f}x  {cache_kb:>9.1f}  {raw_f32_kb:>10.1f}"
+        )
 
 
 if __name__ == "__main__":

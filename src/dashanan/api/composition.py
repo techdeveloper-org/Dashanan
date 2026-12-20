@@ -248,6 +248,8 @@ class AppContext:
     assembled_context_cache: Any = None
     zone_config_store: Any = None
     scoring_config_store: Any = None
+    metrics_registry: Any = None
+    shape_a_consolidation: Any = None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -327,6 +329,8 @@ def build_app_context(
     clock = SystemClock()
     event_bus = NoOpEventBus()
 
+    if os.environ.get("DASHANAN_SHAPE", "").strip().upper() == "A":
+        postgres_pool = None
     resolved_pool = postgres_pool() if callable(postgres_pool) else postgres_pool
     pool: Any = resolved_pool
     postgres_available = pool is not None
@@ -378,7 +382,7 @@ def build_app_context(
     from dashanan.infrastructure.hnsw_vector_index import build_vector_index
 
     shape_a_retrieval_index = HybridRetrievalIndexRepository(
-        vector_index=build_vector_index(os.environ.get("DASHANAN_VECTOR_BACKEND")),
+        vector_index=build_vector_index(os.environ.get("DASHANAN_VECTOR_BACKEND") or "auto"),
         lexical_index=InMemoryLexicalIndex(),
     )
     shape_a_consolidation = InMemoryConsolidationZoneRepository(
@@ -409,6 +413,11 @@ def build_app_context(
             ArcEmbeddingProvider(
                 base_url=configured_url,
                 model=os.environ.get("DASHANAN_EMBEDDING_MODEL", DEFAULT_ARC_EMBEDDING_MODEL),
+                expected_dimension=(
+                    int(os.environ["DASHANAN_EMBEDDING_DIMENSION"])
+                    if os.environ.get("DASHANAN_EMBEDDING_DIMENSION", "").strip()
+                    else None
+                ),
             )
             if configured_url
             else None
@@ -443,6 +452,7 @@ def build_app_context(
         shape_a_entity_aware=shape_a_entity_aware,
         shape_a_manifest=shape_a_manifest,
         shape_a_retrieval_index=shape_a_retrieval_index,
+        shape_a_consolidation=shape_a_consolidation,
         embedding_provider=resolved_provider,
     )
 

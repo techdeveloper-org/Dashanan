@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -195,4 +196,33 @@ class AuditMiddleware:
                 route=f"{scope.get('method', '?')} {scope.get('path', '/')}",
                 actor=actor or "anonymous",
                 outcome=str(status["code"]),
+            )
+
+
+class MetricsMiddleware:
+    """Record HTTP request counts and latency histograms in MetricsRegistry."""
+
+    def __init__(self, app: Any, registry: Any) -> None:
+        self.app = app
+        self.registry = registry
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        started = time.perf_counter()
+        status = {"code": 500}
+
+        async def capturing_send(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start":
+                status["code"] = int(message.get("status", 500))
+            await send(message)
+
+        try:
+            await self.app(scope, receive, capturing_send)
+        finally:
+            duration_ms = (time.perf_counter() - started) * 1000.0
+            route = getattr(scope.get("route"), "path", None) or scope.get("path", "/")
+            self.registry.observe_request(
+                str(scope.get("method", "GET")), str(route), status["code"], duration_ms
             )

@@ -62,6 +62,7 @@ class LifecycleWorker:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._run_lock = threading.Lock()
         self._last_outcomes: list[JobOutcome] = []
         self._last_run_at: float | None = None
 
@@ -77,6 +78,11 @@ class LifecycleWorker:
             return list(self._last_outcomes)
 
     def run_once(self) -> list[JobOutcome]:
+        """Run every job once under the single-writer run lock."""
+        with self._run_lock:
+            return self._run_jobs_once()
+
+    def _run_jobs_once(self) -> list[JobOutcome]:
         """Run every job once, isolating failures per job.
 
         Returns:

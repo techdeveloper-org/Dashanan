@@ -97,3 +97,15 @@ def test_vector_search_never_returns_another_tenants_items(
         own = {f"{ids[i % len(ids)]}-{i}" for i, t in enumerate(tenants) if t == tenant}
         results = index.search(tenant, query, top_k=50)
         assert set(results) <= own
+
+
+def test_default_config_threshold_ordering_invariant() -> None:
+    """Promote > Compress > Archive holds for every zone and scoring default."""
+    from dashanan.api import state as st
+
+    store = st.ZoneConfigStore()
+    for zone in ZoneId:
+        entry = store.get("t", zone)
+        assert entry.promote_threshold > entry.compress_threshold > entry.archive_threshold
+    scoring = st.ScoringConfigStore().get("t")
+    assert scoring.promote_threshold > scoring.compress_threshold > scoring.archive_threshold

@@ -70,9 +70,11 @@ from dashanan.api.composition import (
     make_unified_subject_erasure_orchestrator_dependency,
     make_zone8_consolidation_store_dependency,
 )
+from dashanan.api.metrics import MetricsRegistry
 from dashanan.api.middleware import (
     AuditMiddleware,
     BodySizeLimitMiddleware,
+    MetricsMiddleware,
     max_body_bytes_from_env,
 )
 from dashanan.api.rate_limit import WriteRateLimiter, write_rate_config_from_env
@@ -115,6 +117,7 @@ from dashanan.domain.memory_score import (
     compute_user_affinity,
     lambda_from_half_life,
 )
+from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.provenance_record import ProvenanceRecord, SourceType
 from dashanan.domain.subject_erasure import SubjectErasureRequest
 from dashanan.domain.zone import ZoneId
@@ -154,15 +157,17 @@ def _score_terms_for_write(
     source_zone: ZoneId,
     provenance_confidence: float,
     weights: ScoreWeights | None = None,
+    calibration: tuple[float, float] | None = None,
 ) -> tuple[ScoreTerms, MemoryScore]:
     """Compute the six AC-020 memory score terms for a freshly written item."""
+    cos_min, cos_max = calibration or (0.0, 1.0)
     lambda_zone = lambda_from_half_life(_ZONE_HALF_LIFE_SECONDS.get(source_zone, 172_800.0))
     terms = ScoreTerms(
         recency=compute_recency(0.0, lambda_zone),
         frequency=compute_frequency(1, 100),
         importance=compute_importance(None),
-        user_affinity=compute_user_affinity(None, 0.0, 1.0),
-        task_relevance=compute_task_relevance(None, 0.0, 1.0),
+        user_affinity=compute_user_affinity(None, cos_min, cos_max),
+        task_relevance=compute_task_relevance(None, cos_min, cos_max),
         provenance_confidence=provenance_confidence,
     )
     return terms, MemoryScore.compute(terms, weights or ScoreWeights.default())
@@ -268,6 +273,8 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     admin_job_store = st.AdminJobStore()
     zone_config_store = st.ZoneConfigStore()
     scoring_config_store = st.ScoringConfigStore()
+    metrics_registry = MetricsRegistry()
+    ctx.metrics_registry = metrics_registry
     ctx.zone_config_store = zone_config_store
     ctx.scoring_config_store = scoring_config_store
     lifecycle_worker = worker_from_env(ctx)
@@ -285,6 +292,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         BodySizeLimitMiddleware, max_body_bytes=max_body_bytes_from_env()
     )
     app.add_middleware(AuditMiddleware, audit_logger=audit_logger_from_env())
+    app.add_middleware(MetricsMiddleware, registry=metrics_registry)
 
     @app.exception_handler(PostgresUnavailableError)
     async def _handle_postgres_unavailable(
@@ -920,8 +928,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 w_task_relevance=scoring_cfg.w5,
                 w_provenance_confidence=scoring_cfg.w6,
             )
+        embedding_calibration = getattr(
+            getattr(ctx, "embedding_provider", None), "cosine_calibration", None
+        )
         score_terms, memory_score = _score_terms_for_write(
-            source_zone, provenance_record.confidence, scoring_weights
+            source_zone, provenance_record.confidence, scoring_weights, embedding_calibration
         )
         item_registry.put(
             st.RegisteredItem(
@@ -1264,25 +1275,47 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
 
     @app.get("/readyz", operation_id="getReadiness")
     def get_readiness() -> Response:
-        report = sc.ReadinessReport(
-            ready=True,
-            adapters={
-                "working": "healthy", "procedural": "healthy", "entity": "healthy",
-                "episodic": "healthy",
-                "semantic": "healthy",
-                "provenance": "healthy",
-                "consolidation": "healthy",
-            },
+        probe_query = ZoneQuery(
+            tenant_id="_readyz",
+            task="readyz",
+            query_embedding=None,
+            max_items=1,
+            min_provenance_conf=0.0,
         )
-        return JSONResponse(status_code=200, content=report.model_dump(mode="json"))
+        probe_targets = {
+            "working": ctx.working_repository,
+            "procedural": ctx.procedural_repository,
+            "entity": ctx.entity_memory_repository,
+            "episodic": ctx.shape_a_episodic,
+            "semantic": ctx.shape_a_semantic,
+            "retrieval_index": ctx.shape_a_retrieval_index,
+            "provenance": ctx.shape_a_provenance,
+            "consolidation": getattr(ctx, "shape_a_consolidation", None),
+        }
+        adapters: dict[str, Literal["healthy", "degraded", "down"]] = {}
+        for zone_name, adapter in probe_targets.items():
+            if adapter is None:
+                adapters[zone_name] = "down"
+                continue
+            try:
+                adapter.fetch(probe_query)
+                adapters[zone_name] = "healthy"
+            except Exception:  # noqa: BLE001 -- readiness reports, never raises
+                logger.warning("readiness probe failed", extra={"zone": zone_name})
+                adapters[zone_name] = "down"
+        ready = all(status == "healthy" for status in adapters.values())
+        report = sc.ReadinessReport(ready=ready, adapters=adapters)
+        return JSONResponse(status_code=200 if ready else 503, content=report.model_dump(mode="json"))
 
     @app.get("/metrics", operation_id="getMetrics")
     def get_metrics(caller: Annotated[AuthenticatedCaller, Depends(admin_zones)]) -> Response:
+        registry = getattr(ctx, "metrics_registry", None)
+        registry_text = "" if registry is None else registry.render_prometheus()
         body = (
             "# HELP dashanan_postgres_available Whether the Shape B Postgres backend is reachable\n"
             "# TYPE dashanan_postgres_available gauge\n"
             f"dashanan_postgres_available {1 if ctx.postgres_available else 0}\n"
-        )
+        ) + registry_text
         return Response(status_code=200, content=body, media_type="text/plain")
 
     return app
@@ -1296,9 +1329,12 @@ def _registered_item_to_model(record: st.RegisteredItem) -> sc.MemoryItemModel:
         token_count=record.token_count,
         score=record.score,
         score_terms=sc.ScoreTerms(
-            recency=record.score, frequency=record.score, importance=record.score,
-            task_relevance=record.score, user_affinity=record.score,
-            provenance_confidence=record.score,
+            recency=record.score_terms.get("recency", record.score),
+            frequency=record.score_terms.get("frequency", record.score),
+            importance=record.score_terms.get("importance", record.score),
+            task_relevance=record.score_terms.get("task_relevance", record.score),
+            user_affinity=record.score_terms.get("user_affinity", record.score),
+            provenance_confidence=record.score_terms.get("provenance_confidence", record.score),
         ),
         lifecycle_state=record.lifecycle_state,  # type: ignore[arg-type]
     )

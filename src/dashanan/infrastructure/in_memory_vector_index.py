@@ -54,6 +54,13 @@ class InMemoryVectorIndex:
     def upsert(self, entry: VectorEntry) -> None:
         """Index or re-index one vector entry into its own tenant's collection."""
         collection = self._collections.setdefault(entry.tenant_id, {})
+        if collection:
+            existing = next(iter(collection.values()))
+            if len(existing.vector) != len(entry.vector):
+                raise ValueError(
+                    f"vector dimension mismatch for tenant {entry.tenant_id!r}: "
+                    f"existing {len(existing.vector)}, got {len(entry.vector)}"
+                )
         collection[entry.item_id] = entry
         self._generations[entry.tenant_id] = self._generations.get(entry.tenant_id, 0) + 1
 
@@ -122,27 +129,27 @@ class InMemoryVectorIndex:
             if dimension == 0 or any(len(v) != dimension for v in vectors):
                 return None
             try:
-                matrix = _np.asarray(vectors, dtype=_np.float64)
+                matrix = _np.asarray(vectors, dtype=_np.float32)
             except (TypeError, ValueError):
                 return None
-            norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix))
+            norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix)).astype(_np.float32)
             timestamp_values = []
             for item_id in ids:
                 updated_at = collection[item_id].updated_at
                 timestamp_values.append(updated_at.timestamp() if updated_at is not None else 0.0)
-            timestamps = _np.asarray(timestamp_values, dtype=_np.float64)
+            timestamps = _np.asarray(timestamp_values, dtype=_np.float32)
             cached = (generation, ids, matrix, norms, timestamps)
             self._matrix_cache[tenant_id] = cached
         _generation, ids, matrix, norms, timestamps = cached
         try:
-            query = _np.asarray(tuple(query_vector), dtype=_np.float64)
+            query = _np.asarray(tuple(query_vector), dtype=_np.float32)
         except (TypeError, ValueError):
             return None
         if query.ndim != 1 or query.shape[0] != matrix.shape[1]:
             return None
         query_norm = float(_np.sqrt(_np.dot(query, query)))
         if query_norm == 0.0:
-            similarities = _np.zeros(len(ids), dtype=_np.float64)
+            similarities = _np.zeros(len(ids), dtype=_np.float32)
         else:
             denominators = norms * query_norm
             dots = matrix @ query
@@ -150,6 +157,14 @@ class InMemoryVectorIndex:
                 similarities = _np.where(denominators == 0.0, 0.0, dots / denominators)
         order = _np.lexsort((_np.asarray(ids), -timestamps, -similarities))
         return [ids[int(index)] for index in order[:top_k]]
+
+    def cache_nbytes(self, tenant_id: str) -> int:
+        """Return the bytes held by the tenant's numpy fast-path cache (0 if unbuilt)."""
+        cached = self._matrix_cache.get(tenant_id)
+        if cached is None:
+            return 0
+        _generation, _ids, matrix, norms, timestamps = cached
+        return int(matrix.nbytes + norms.nbytes + timestamps.nbytes)
 
     def entries(self, tenant_id: str) -> list[VectorEntry]:
         """Return copies of the tenant's vector entries (for index rebuilds)."""

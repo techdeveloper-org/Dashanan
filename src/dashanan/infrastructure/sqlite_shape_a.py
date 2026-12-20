@@ -167,6 +167,37 @@ class _SqliteDatabase:
                 "episode_id TEXT PRIMARY KEY, generation INTEGER NOT NULL)"
             )
             self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_episodes_tenant_session "
+                "ON episodes(tenant_id, session_id, seq)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_episodes_episode_id "
+                "ON episodes(tenant_id, episode_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_semantic_edges_subject "
+                "ON semantic_edges(tenant_id, subject_ref)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_semantic_facts_tenant "
+                "ON semantic_facts(tenant_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_provenance_tenant_item "
+                "ON provenance(tenant_id, item_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_manifest_tenant ON manifest(tenant_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_working_tenant_session "
+                "ON working_items(tenant_id, session_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_episode_access_tenant "
+                "ON episode_access(tenant_id)"
+            )
+            self._conn.execute(
                 "INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)",
                 (datetime.now(UTC).isoformat(),),
             )

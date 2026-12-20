@@ -184,8 +184,17 @@ class ShapeARotationRuntime:
             w_provenance_confidence=cfg.w6,
         )
 
+    def score_calibration(self) -> tuple[float, float]:
+        """Return the embedding provider's calibrated (cos_min, cos_max) or 0..1."""
+        provider = getattr(self._context, "embedding_provider", None)
+        calibration = getattr(provider, "cosine_calibration", None)
+        if calibration is None:
+            return (0.0, 1.0)
+        return (float(calibration[0]), float(calibration[1]))
+
     def score_episode(self, tenant_id: str, episode: Any) -> Any:
         """Compute one episode's MemoryScore from live store state."""
+        cos_min, cos_max = self.score_calibration()
         provenance = self._context.shape_a_provenance_conflict
         record = provenance.find_latest_by_item_id(tenant_id, episode.episode_id)
         confidence = float(record.confidence) if record is not None else 0.5
@@ -202,8 +211,8 @@ class ShapeARotationRuntime:
             provenance_confidence=confidence,
             user_cosine=None,
             task_cosine=None,
-            cos_min=0.0,
-            cos_max=1.0,
+            cos_min=cos_min,
+            cos_max=cos_max,
         )
         return MemoryScoreEngine().score(inputs, self._weights_for(tenant_id))
 

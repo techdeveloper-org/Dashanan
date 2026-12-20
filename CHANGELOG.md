@@ -4,6 +4,35 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.5] - 2026-12-20
+
+### Elite audit v3 fixes
+
+- `/readyz` now probes all 8 zone adapters live (working, procedural, entity, episodic, semantic,
+  retrieval-index, provenance, consolidation), returns 503 + `down` on a failing probe.
+- Real `/metrics`: Prometheus HTTP request counters + latency histogram buckets, MCP tool call
+  counters, postgres gauge (MetricsMiddleware + MetricsRegistry).
+- MCP `memory_recall` returns `token_count` and a minimized provenance block (source_type,
+  confidence, write_timestamp, change), `include_provenance` default true; `getItem` serves the
+  stored six-term score values instead of a mirror.
+- Embedding dimension validation: provider `expected_dimension`
+  (`DASHANAN_EMBEDDING_DIMENSION`) and per-tenant vector-index dimension enforcement; batch write
+  embeds/indexes every item (test added).
+- Adapter-calibrated cosine per model_id: provider resolves `(cos_min, cos_max)` from an argument,
+  JSON file (`DASHANAN_EMBEDDING_CALIBRATION_FILE` written by `scripts/calibrate_embeddings.py`)
+  or env pair; live measurement against intel-arc all-minilm-l6-v2: 190 pairs, cos_min -0.0755,
+  cos_max 0.4468; Shape A scoring inputs use the calibration.
+- Explicit `DASHANAN_SHAPE=A` offline mode; default vector backend now `auto` (flat below 10,000
+  vectors per tenant, HNSW at/above); SQLite explicit secondary indexes; lifecycle worker
+  single-writer run lock; default threshold-ordering invariant test.
+- NumPy cache moved to float32 with measured footprint (10k x 384: cache 15,078 KB; p50 2.589 ms,
+  p99 4.628 ms, 225x reference); bench script prints cache/raw memory columns.
+- E2E demo drives the real stdio `python -m dashanan.mcp` subprocess; live run answered via
+  qwen-2.5-coder-3b: "The launch code is cobalt." (2.88 s).
+- Docs/versions updated; audit v3 written (`docs/elite/elite-audit-v3.md`). Version 0.4.5.
+- **Full suite (Docker + Redis 7): 2065 passed, 0 skipped, 0 failed** in 357.74 s; mypy strict 0
+  issues (118 files); ruff clean.
+
 ## [0.4.4] - 2026-12-20
 
 ### Honest design notes addressed

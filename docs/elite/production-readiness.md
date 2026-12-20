@@ -1,9 +1,9 @@
-# Production readiness checklist (v0.4.4, 2026-12-20)
+# Production readiness checklist (v0.4.5, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
 ## Core engine (Shape A offline)
-- [x] 8/8 zones healthy without network (`/readyz` returns ready=true, all adapters healthy)
+- [x] 8/8 zones healthy without network (`/readyz` probes all 8 adapters live incl. retrieval-index; 503 + `down` when a probe fails)
 - [x] SQLite durability (`DASHANAN_SHAPE_A_DB`): WAL, idempotent migrations, restart survival for
   Working, Episodic, Semantic, Provenance and manifest rows, access counts and compression generations
 - [x] Embeddings via intel-arc `/v1/embeddings` (all-minilm-l6-v2), retries + circuit breaker
@@ -13,7 +13,7 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] OAQ-12 fast-track + OAQ-4 capacity/max-age backstop
 - [x] Provenance outbox relay with retry (ADR-010/OAQ-8)
 - [x] Zone 6 maintenance: re-embed on model change, drop archived/missing
-- [x] AC-023 deterministic tie-break (newest updated_at, then lowest item_id)
+- [x] AC-023 deterministic tie-break (newest updated_at, then lowest item_id) in retrieval and eviction ordering
 - [x] L2 assembled-context cache (HLD 12E): tenant-prefixed key, TTL 5 s +/- 10% jitter, LRU 1024,
   non-degraded results only, wired into `POST /context/assemble`; in-process for Shape A and
   `RedisAssembledContextCache` (redis-py, JSON-serialized AssemblyResult, graceful miss on outage)
@@ -37,7 +37,7 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Secrets never logged; audit log hashes actor identity
 
 ## Performance (measured on this machine)
-- [x] Vector search numpy fast path: p50 2.240 ms @10k (vs 382.324 ms reference)
+- [x] Vector search numpy float32 fast path: p50 2.589 ms (p99 4.628) @10k dim=384 vs 582.829 ms reference; cache 15,078 KB (raw float32 payload 15,000 KB)
 - [x] HTTP API loopback: /readyz p50 1.046 ms, write p50 9.963 ms (with embeddings)
 - [x] pytest-benchmark harness + scripts/bench_vector_index.py + scripts/bench_api.py
 - [x] Concurrency load test (`scripts/load_test_api.py`): lexical-only 16 workers x 25 iterations,
@@ -66,3 +66,17 @@ Every line was verified by a test, a command or a measured run in this repo.
   without it Shape A uses the in-process cache.
 - `hnswlib` on Python 3.13 Windows is the pinned `chroma-hnswlib==0.7.6` fork (compiled
   `hnswlib.cp313-win_amd64.pyd`); upstream hnswlib has no cp313 wheel.
+
+## v0.4.5 additions
+- [x] Real `/metrics`: Prometheus counters + latency histogram buckets for HTTP routes, MCP tool
+  call counters, postgres gauge.
+- [x] MCP `memory_recall` carries `token_count` and minimized provenance (default
+  `include_provenance=true`); `getItem` serves stored six-term score values.
+- [x] Embedding dimension validation (provider `expected_dimension` via
+  `DASHANAN_EMBEDDING_DIMENSION`; per-tenant vector-index dimension enforcement) + batch-write
+  embedding test.
+- [x] Adapter-calibrated cosine (`cos_min`/`cos_max` from arg, JSON file or env; script measured
+  live all-minilm-l6-v2: -0.0755 / 0.4468) wired into Shape A scoring inputs.
+- [x] `DASHANAN_SHAPE=A` explicit offline mode; default vector backend `auto` (flat < 10,000,
+  HNSW at/above); SQLite explicit secondary indexes; lifecycle worker single-writer run lock.
+- [x] E2E script drives the real stdio MCP subprocess (verified live).

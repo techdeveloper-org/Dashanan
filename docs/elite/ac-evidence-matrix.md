@@ -8,7 +8,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.4): **2047 passed, 0 skipped, 0 failed** in 319.88 s (Redis L2 live tests included).
+- Last recorded result (v0.4.5): **2065 passed, 0 skipped, 0 failed** in 357.74 s (Redis L2 live tests included).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -42,6 +42,9 @@ listed as a gap at the bottom.
 | MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
 | Shape B Redis L2 cache (real Redis 7 verified) | `infrastructure/redis_assembled_context_cache.py`, `tests/test_redis_l2_cache.py` (6, live tests against redis:7-alpine on 6380) |
 | f_cap telemetry calibration (HLD OAQ-20) | `domain/f_cap_calibration.py`, `scripts/calibrate_f_cap.py`, `tests/test_f_cap_calibration.py` (6); measured synthetic workload: 85 episodes, p50 1, p95 4, mean 1.32 -> suggested 4 |
+| Real /metrics + live 8-zone /readyz probes | `api/metrics.py`, `MetricsMiddleware`, `tests/test_elite_v3_fixes.py` |
+| Embedding dimension checks + cosine calibration (live: -0.0755/0.4468) | `tests/test_elite_v3_fixes.py`, `scripts/calibrate_embeddings.py` |
+| Float32 numpy cache + memory footprint | `scripts/bench_vector_index.py` (10k: cache 15,078 KB, p50 2.589 ms) |
 | hnswlib provenance pin | `hnsw_backend_info()` -> provider chroma-hnswlib 0.7.6, `hnswlib.cp313-win_amd64.pyd`, `tests/test_hnsw_optional.py` |
 | Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
 | HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |
