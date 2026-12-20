@@ -449,7 +449,19 @@ def build_app_context(
     from dashanan.application.assembled_context_cache import AssembledContextCache
     from dashanan.application.shape_a_rotation import ShapeARotationRuntime
 
-    ctx.assembled_context_cache = AssembledContextCache()
+    redis_url = os.environ.get("DASHANAN_REDIS_URL", "").strip()
+    if redis_url:
+        try:
+            from dashanan.infrastructure.redis_assembled_context_cache import (
+                RedisAssembledContextCache,
+            )
+
+            ctx.assembled_context_cache = RedisAssembledContextCache(redis_url)
+        except Exception as exc:  # noqa: BLE001 -- cache is optional; fall back in-process
+            logger.warning("redis L2 cache unavailable (%s); using in-process cache", exc)
+            ctx.assembled_context_cache = AssembledContextCache()
+    else:
+        ctx.assembled_context_cache = AssembledContextCache()
     ctx.episodic_rotation_runtime = ShapeARotationRuntime(ctx)
     return ctx
 

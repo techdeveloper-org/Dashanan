@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.3, 2026-12-20)
+# Production readiness checklist (v0.4.4, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -15,7 +15,9 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Zone 6 maintenance: re-embed on model change, drop archived/missing
 - [x] AC-023 deterministic tie-break (newest updated_at, then lowest item_id)
 - [x] L2 assembled-context cache (HLD 12E): tenant-prefixed key, TTL 5 s +/- 10% jitter, LRU 1024,
-  non-degraded results only, wired into `POST /context/assemble`
+  non-degraded results only, wired into `POST /context/assemble`; in-process for Shape A and
+  `RedisAssembledContextCache` (redis-py, JSON-serialized AssemblyResult, graceful miss on outage)
+  when `DASHANAN_REDIS_URL` is set; verified against a real Redis 7 container (5/5 live assertions)
 
 ## MCP surface
 - [x] JSON-RPC 2.0 lifecycle: initialize -> notifications/initialized, nothing else before (-32002)
@@ -42,12 +44,12 @@ Every line was verified by a test, a command or a measured run in this repo.
   1200 requests, 0 errors, 217.3 req/s, assemble p99 92.7 ms, write p99 160.6 ms;
   with intel-arc embeddings (8 workers, L1 query-embedding cache) assemble p99 82.7 ms
   (inside the 150 ms Profile C SLO), write p99 138.1 ms, 0 errors
-- [x] HNSW: hnswlib C++ path via `chroma-hnswlib` 0.7.6 installed and exercised
-  (`hnsw_backend() == "hnswlib"`, recall test passes) plus pure-Python HNSW fallback and
-  SwitchingVectorIndex (flat < 10,000 per tenant, HNSW at/above)
+- [x] HNSW: hnswlib C++ path via `chroma-hnswlib==0.7.6` (pinned extra `[hnsw]`), provenance
+  check reports provider/version/compiled `.pyd`/API symbols; pure-Python HNSW fallback and
+  SwitchingVectorIndex (flat < 10,000 per tenant, HNSW at/above) retained
 
 ## Quality gates
-- [x] Full suite with Docker: 2010 passed, 0 skipped, 0 failed in 396 s
+- [x] Full suite with Docker: 2047 passed, 0 skipped, 0 failed (Redis L2 live tests included)
 - [x] Hypothesis property tests (score range, cosine bounds, rotation, isolation)
 - [x] AST layering fitness test (domain never imports infrastructure/api/mcp)
 - [x] mypy strict: 0 issues in 112 source files
@@ -57,5 +59,10 @@ Every line was verified by a test, a command or a measured run in this repo.
 ## Known open items
 - Docker integration suite requires Docker Desktop running.
 - Score rotation does not use `RotationEngine`'s timer wheel; archival uses the backstop.
-- `f_cap=100` remains the HLD OAQ-20 [ASSUMED] default; operators override it per tenant through
-  `PUT /zones/2-episodic/config` (`f_cap`) or the `DASHANAN_EPISODIC_F_CAP` env var.
+- `f_cap=100` remains the HLD OAQ-20 [ASSUMED] default; the calibration script derives a
+  suggestion from real access-count telemetry (measured example from a synthetic local workload:
+  85 episodes -> p95 4 -> suggested 4; production telemetry still needed to lock the default).
+- Redis L2 cache requires redis-py (`pip install ".[redis]"`) and a reachable Redis server;
+  without it Shape A uses the in-process cache.
+- `hnswlib` on Python 3.13 Windows is the pinned `chroma-hnswlib==0.7.6` fork (compiled
+  `hnswlib.cp313-win_amd64.pyd`); upstream hnswlib has no cp313 wheel.

@@ -42,6 +42,36 @@ def hnsw_backend() -> str:
     return "hnswlib" if _hnswlib is not None else "pure-python"
 
 
+def hnsw_backend_info() -> dict[str, Any]:
+    """Report provenance of the loaded `hnswlib` module (fork, version, file, API)."""
+    info: dict[str, Any] = {
+        "backend": hnsw_backend(),
+        "provider": None,
+        "provider_version": None,
+        "module_file": None,
+        "is_compiled_extension": False,
+        "required_api_present": False,
+    }
+    if _hnswlib is None:
+        return info
+    module_file = getattr(_hnswlib, "__file__", None)
+    info["module_file"] = module_file
+    info["is_compiled_extension"] = bool(
+        module_file and str(module_file).lower().endswith((".pyd", ".so", ".dylib"))
+    )
+    try:
+        import importlib.metadata as _metadata
+
+        distributions = _metadata.packages_distributions().get("hnswlib", [])
+        if distributions:
+            info["provider"] = distributions[0]
+            info["provider_version"] = _metadata.version(distributions[0])
+    except Exception:  # noqa: BLE001 -- metadata is best-effort provenance
+        pass
+    info["required_api_present"] = hasattr(_hnswlib, "Index")
+    return info
+
+
 class _PyHnswGraph:
     """Minimal pure-Python HNSW graph (cosine distance, unit-normalized vectors)."""
 

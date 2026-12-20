@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.4] - 2026-12-20
+
+### Honest design notes addressed
+
+- **f_cap (HLD OAQ-20) calibration tooling**: `domain/f_cap_calibration.py`
+  (`suggested_f_cap = max(1, ceil(p95))`), `access_count_sample` on the episodic repository
+  (persisted SQLite `episode_access` rows), zone defaults per HLD starting values (Working 20,
+  Episodic 100), and `scripts/calibrate_f_cap.py --db <sqlite>` printing the measured
+  distribution plus apply hint. Measured on the local synthetic load: 85 episodes, p50 1, p95 4,
+  max 4, mean 1.32 -> suggested f_cap 4. Production telemetry still needed to lock the default.
+- **Shape B Redis L2 cache**: `RedisAssembledContextCache` (redis-py, JSON serialized
+  AssemblyResult, tenant-prefixed keys, 5 s TTL +/- 10% jitter, graceful miss on Redis errors),
+  selected by `DASHANAN_REDIS_URL` with in-process fallback; new `[redis]` extra; verified
+  against a real Redis 7 container plus fake-client unit tests (6 new tests).
+- **hnswlib provenance pinned**: `hnsw_backend_info()` reports provider `chroma-hnswlib` 0.7.6,
+  compiled module `hnswlib.cp313-win_amd64.pyd` and API presence; `[hnsw]` extra pinned to
+  `chroma-hnswlib==0.7.6`; tests assert the compiled provider when available.
+- Version 0.4.4; docs (production readiness, audit v2, README) updated.
+- **Full suite (Docker + Redis 7): 2047 passed, 0 skipped, 0 failed** in 319.88 s; mypy
+  strict 0 issues (117 files); ruff clean.
+
 ## [0.4.3] - 2026-12-20
 
 ### Remaining notes closed

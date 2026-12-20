@@ -150,3 +150,23 @@ timer wheel; `score:explain` per-term values are a placeholder mirror.
   `score:explain` use the tenant's ScoringConfigStore weights (AC-017).
 - **MCP HTTP 413 race fixed**: the server drains an oversized declared body in chunks before
   answering 413, eliminating the connection-reset race (15/15 repeated runs).
+
+
+## Follow-up round 5 (2026-12-20, v0.4.4)
+
+- **f_cap (HLD OAQ-20) evidence path**: `domain/f_cap_calibration.py` turns observed access counts
+  into `suggested_f_cap = max(1, ceil(p95))`; `AccessCountSample` comes from the persisted
+  `episode_access` rows; `scripts/calibrate_f_cap.py --db <sqlite>` prints the report and apply
+  hint; zone defaults expose HLD starting values (Working 20, Episodic 100). Measured on the
+  local load test (synthetic workload): 85 episodes, min 1, p50 1, p95 4, max 4, mean 1.32 ->
+  suggested f_cap 4. Production telemetry is still required to lock the default; the operator
+  applies the suggestion via PUT zone config or `DASHANAN_EPISODIC_F_CAP`.
+- **Shape B Redis L2 cache implemented**: `RedisAssembledContextCache` (redis-py, JSON
+  serialization of AssemblyResult, tenant-prefixed keys, 5 s TTL +/- 10% jitter, graceful cache
+  miss/skip on Redis errors) selected when `DASHANAN_REDIS_URL` is set, fallback to the
+  in-process cache otherwise; tested against a real Redis 7 container on port 6380 plus a fake
+  client unit suite (6 tests).
+- **hnswlib provenance verified and pinned**: `hnsw_backend_info()` reports provider
+  `chroma-hnswlib` 0.7.6, compiled module `hnswlib.cp313-win_amd64.pyd`, and required API
+  presence; the `[hnsw]` extra is pinned to `chroma-hnswlib==0.7.6`; tests assert the compiled
+  provider when hnswlib is importable and keep the pure-Python fallback path.

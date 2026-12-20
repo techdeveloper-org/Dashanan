@@ -8,7 +8,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.3): **2034 passed, 0 skipped, 0 failed** in 311.74 s.
+- Last recorded result (v0.4.4): **2047 passed, 0 skipped, 0 failed** in 319.88 s (Redis L2 live tests included).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -40,6 +40,9 @@ listed as a gap at the bottom.
 | L2 assembled-context cache (TTL 5 s +-10% jitter, LRU, tenant-prefixed) | `src/dashanan/application/assembled_context_cache.py`, `tests/test_l2_cache_and_runtime.py` |
 | Write-path rotation scheduling (shared runtime) + zone config f_cap + scoring weights | `ShapeARotationRuntime`, `tests/test_l2_cache_and_runtime.py` (10) |
 | MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
+| Shape B Redis L2 cache (real Redis 7 verified) | `infrastructure/redis_assembled_context_cache.py`, `tests/test_redis_l2_cache.py` (6, live tests against redis:7-alpine on 6380) |
+| f_cap telemetry calibration (HLD OAQ-20) | `domain/f_cap_calibration.py`, `scripts/calibrate_f_cap.py`, `tests/test_f_cap_calibration.py` (6); measured synthetic workload: 85 episodes, p50 1, p95 4, mean 1.32 -> suggested 4 |
+| hnswlib provenance pin | `hnsw_backend_info()` -> provider chroma-hnswlib 0.7.6, `hnswlib.cp313-win_amd64.pyd`, `tests/test_hnsw_optional.py` |
 | Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
 | HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |
 | Concurrency load test (`scripts/load_test_api.py`) | lexical-only 16w x 25: 217.3 req/s, 0 errors, assemble p99 92.7 ms; embeddings 8w x 10: 148.4 req/s, 0 errors, assemble p99 82.7 ms (SLO 150 ms), write p99 138.1 ms |
@@ -81,9 +84,11 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- `f_cap = 100` is still the HLD OAQ-20 [ASSUMED] default; it is operator-overridable per tenant
-  via `PUT /zones/2-episodic/config` and via `DASHANAN_EPISODIC_F_CAP`.
-- The L2 assembled-context cache is the Shape A in-process stand-in for the HLD's Shape B Redis
-  layer (same key, TTL and jitter contract); a shared Redis implementation is Shape B scope.
-- hnswlib on Python 3.13 Windows comes from the `chroma-hnswlib` fork (same `hnswlib` module);
-  upstream hnswlib has no cp313 Windows wheel.
+- `f_cap = 100` stays the HLD OAQ-20 [ASSUMED] default until production access telemetry is
+  collected; `scripts/calibrate_f_cap.py` measures a suggestion from persisted access counts
+  (example synthetic local workload: 85 episodes -> p95 4 -> suggested 4) and the operator
+  applies it via PUT zone config or `DASHANAN_EPISODIC_F_CAP`.
+- Redis L2 cache needs `pip install ".[redis]"` and a reachable Redis server
+  (`DASHANAN_REDIS_URL`); without them the in-process cache is used.
+- `hnswlib` on Python 3.13 Windows is the pinned `chroma-hnswlib==0.7.6` fork (same compiled
+  `hnswlib` C++ module); upstream hnswlib has no cp313 wheel.

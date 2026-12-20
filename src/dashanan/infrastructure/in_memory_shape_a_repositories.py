@@ -248,6 +248,14 @@ class InMemoryEpisodicRepository:
         self.replace_episode(replace(episode, state=EpisodeState.COMPRESSED))
         return generation, episode.token_count, episode.token_count
 
+    def access_count_sample(self, tenant_id: str) -> list[int]:
+        """Return one observed access count per episode of the tenant."""
+        self._require_tenant(tenant_id)
+        return [
+            int(self._access_counts.get(episode.episode_id, 1))
+            for episode in self.all_episodes(tenant_id)
+        ]
+
     def tenants(self) -> frozenset[str]:
         """Return every tenant id currently holding at least one episode."""
         return frozenset(episode.tenant_id for episode in self._episodes.values())

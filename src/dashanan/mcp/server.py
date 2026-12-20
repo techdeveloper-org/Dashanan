@@ -48,7 +48,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.3"
+SERVER_VERSION = "0.4.4"
 
 _INDEXABLE_ZONES = frozenset(
     {

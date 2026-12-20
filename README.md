@@ -97,7 +97,10 @@ python -m dashanan.api.main
 Other Shape A knobs: `DASHANAN_MAX_BODY_BYTES` (HTTP body cap, default 1048576 → 413),
 `DASHANAN_DISABLE_NUMPY=1` (force the pure-Python cosine path),
 `DASHANAN_LIFECYCLE_EPISODIC_CAPACITY` / `DASHANAN_LIFECYCLE_EPISODIC_MAX_AGE`
-(see [`docs/lifecycle-workers.md`](docs/lifecycle-workers.md)).
+(see [`docs/lifecycle-workers.md`](docs/lifecycle-workers.md)). Optional: `DASHANAN_REDIS_URL`
+uses the Redis L2 assembled-context cache (`pip install ".[redis]"`), and
+`scripts/calibrate_f_cap.py --db <sqlite>` derives an evidence-based f_cap suggestion from
+persisted access-count telemetry.
 
 ### Current evidence at a glance
 

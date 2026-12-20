@@ -146,10 +146,12 @@ class ZoneConfigEntry:
 
 _DEFAULT_ZONE_CONFIG: dict[ZoneId, ZoneConfigEntry] = {
     ZoneId.WORKING: ZoneConfigEntry(
-        ZoneId.WORKING, 0.20, 0.70, 0.40, 0.25, 200, None, 1800, "WorkingMemoryLRURepository"
+        ZoneId.WORKING, 0.20, 0.70, 0.40, 0.25, 200, None, 1800, "WorkingMemoryLRURepository",
+        f_cap=20,
     ),
     ZoneId.EPISODIC: ZoneConfigEntry(
-        ZoneId.EPISODIC, 0.05, 0.70, 0.40, 0.25, 100_000, None, None, "SqlEpisodicRepository"
+        ZoneId.EPISODIC, 0.05, 0.70, 0.40, 0.25, 100_000, None, None, "SqlEpisodicRepository",
+        f_cap=100,
     ),
     ZoneId.SEMANTIC: ZoneConfigEntry(
         ZoneId.SEMANTIC, 0.02, 0.70, 0.40, 0.25, 500_000, None, None, "SqlSemanticRepository"

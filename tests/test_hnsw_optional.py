@@ -12,7 +12,9 @@ from dashanan.infrastructure.hnsw_vector_index import (
     HnswVectorIndex,
     SwitchingVectorIndex,
     build_vector_index,
+    hnsw_available,
     hnsw_backend,
+    hnsw_backend_info,
 )
 from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
 
@@ -107,3 +109,16 @@ def test_switching_index_uses_hnsw_at_threshold_and_flat_below() -> None:
     switching.delete("t1", "a")
     assert "t1" not in switching._hnsw_ready
     assert "a" not in switching.search("t1", (1.0, 0.0), top_k=3)
+
+
+def test_hnsw_backend_info_reports_compiled_provider_or_fallback() -> None:
+    """When hnswlib is importable, report its distribution/version and compiled file."""
+    info = hnsw_backend_info()
+    if not hnsw_available():
+        assert info["backend"] == "pure-python"
+        return
+    assert info["backend"] == "hnswlib"
+    assert info["is_compiled_extension"] is True
+    assert info["required_api_present"] is True
+    assert info["provider"] in {"chroma-hnswlib", "hnswlib"}
+    assert info["provider_version"]
