@@ -112,3 +112,22 @@ The remaining gaps listed above were closed after finding the AC definitions in 
 Remaining honest gaps: hnswlib C++ path untested here; assemble p99 with real embeddings under
 8-way concurrency exceeds the 150 ms SLO; access_count not persisted; rotation sweep has no
 timer wheel; `score:explain` per-term values are a placeholder mirror.
+
+
+## Follow-up round 3 (2026-12-20, v0.4.2)
+
+- hnswlib C++ path is now installed (via `chroma-hnswlib` 0.7.6, module `hnswlib`) and exercised
+  by the tests (`hnsw_backend() == "hnswlib"`); pure-Python fallback retained.
+- L1 tenant-prefixed query-embedding cache in `ArcEmbeddingProvider` (TTL 300 s, LRU 1024 per
+  HLD 12E); embeddings load test assemble p99 dropped from 177 ms to 82.7 ms (inside the
+  150 ms SLO).
+- Rotation sweep now runs on `RotationEngine` + `RotationTimerWheel` through
+  `ShapeAEpisodicCandidatePort` / `ShapeAEpisodicTransitionPort`; deadlines are scheduled from
+  the episode's write instant, overdue items pop on the same sweep, `memory.compressed` is
+  published with generation/original/compressed tokens.
+- SQLite Shape A persists access counts and compression generations across restarts.
+- `score:explain` serves real per-term values computed at write time through
+  `_score_terms_for_write` (recency, frequency, importance, user affinity, task relevance,
+  provenance confidence) and the write score is the composite `MemoryScore.value`.
+- API audit middleware logs every HTTP route (timestamp, route, hashed actor, outcome) via
+  `DASHANAN_AUDIT_LOG`.

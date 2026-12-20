@@ -21,12 +21,14 @@ from typing import Any, Protocol
 from dashanan.application.lifecycle_worker import LifecycleWorker
 from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
 from dashanan.application.residency_gate import embedding_allowed
-from dashanan.domain.episode import Episode, EpisodeState
-from dashanan.domain.rotation_state import (
-    RotationState,
-    RotationTransitionError,
-    guarded_transition,
+from dashanan.application.rotation_engine import RotationEngine
+from dashanan.application.shape_a_rotation import (
+    ShapeAEpisodicCandidatePort,
+    ShapeAEpisodicTransitionPort,
 )
+from dashanan.domain.episode import Episode, EpisodeState
+from dashanan.domain.rotation_deadline import weighted_non_recency_sum
+from dashanan.domain.rotation_zone_policy import RotationZonePolicy
 from dashanan.domain.zone import ZoneId
 
 logger = logging.getLogger(__name__)
@@ -47,6 +49,7 @@ DEFAULT_EPISODIC_CAPACITY_PER_TENANT = 100_000
 EPISODIC_HALF_LIFE_SECONDS = 172_800.0
 EPISODIC_COMPRESS_THRESHOLD = 0.35
 EPISODIC_F_CAP = 100
+EPISODIC_ROTATION_MAX_AGE_SECONDS = 2_592_000.0
 WORKING_PROMOTE_THRESHOLD = 0.70
 EPISODIC_FAST_TRACK_TOKEN_THRESHOLD = 64
 EPISODIC_FAST_TRACK_MAX_AGE_SECONDS = 3600.0
@@ -143,6 +146,40 @@ def make_episodic_backstop_job(
     return job
 
 
+def _score_episode_for_rotation(
+    context: ShapeAContextPort,
+    tenant_id: str,
+    episode: Episode,
+    *,
+    half_life_seconds: float,
+    f_cap: int,
+    access_count: int,
+) -> Any:
+    """Compute one episode's MemoryScore from live store state."""
+
+    now = context.clock.now()
+    provenance = context.shape_a_provenance_conflict
+    record = provenance.find_latest_by_item_id(tenant_id, episode.episode_id)
+    confidence = float(record.confidence) if record is not None else 0.5
+    lookup = getattr(context.shape_a_episodic, "access_count", None)
+    episode_accesses = (
+        max(1, int(lookup(tenant_id, episode.episode_id))) if lookup is not None else access_count
+    )
+    inputs = ScoreInputs(
+        dt_seconds=(now - episode.occurred_at).total_seconds(),
+        half_life_seconds=half_life_seconds,
+        access_count=episode_accesses,
+        f_cap=f_cap,
+        importance_tag=None,
+        provenance_confidence=confidence,
+        user_cosine=None,
+        task_cosine=None,
+        cos_min=0.0,
+        cos_max=1.0,
+    )
+    return MemoryScoreEngine().score(inputs)
+
+
 def make_episodic_rotation_sweep_job(
     context: ShapeAContextPort,
     *,
@@ -150,33 +187,28 @@ def make_episodic_rotation_sweep_job(
     compress_threshold: float = EPISODIC_COMPRESS_THRESHOLD,
     f_cap: int = EPISODIC_F_CAP,
     access_count: int = 1,
+    max_age_seconds: float = EPISODIC_ROTATION_MAX_AGE_SECONDS,
 ) -> Callable[[], dict[str, Any]]:
-    """Build the score-driven ACTIVE -> COMPRESSED episodic rotation sweep.
+    """Build the score-driven ACTIVE -> COMPRESSED sweep on RotationEngine.
 
-    For every ACTIVE episode of every tenant, computes the composite
-    ``MemoryScore`` with ``MemoryScoreEngine`` (Recency from ``occurred_at``
-    against ``half_life_seconds``, Frequency from ``access_count`` and
-    ``f_cap``, Importance default 0.5, ProvenanceConfidence read from the
-    latest provenance record or 0.5 when absent, UserAffinity/TaskRelevance
-    absent because Shape A tracks no cosine calibration yet) and applies the
-    locked ``guarded_transition(ACTIVE -> COMPRESSED)`` when the score falls
-    below ``compress_threshold``.
-
-    Defaults follow HLD Section 12A / OAQ-20: Zone 2 half-life 172800 s,
-    compress threshold 0.35, f_cap 100 (OAQ-20 marks f_cap as an `[ASSUMED]`
-    starting value).
+    Every ACTIVE episode is (re)scheduled through `RotationEngine.
+    schedule_or_pin` (deadline math over the zone policy and the live score)
+    and the engine's `run_sweep` pops due deadlines from its
+    `RotationTimerWheel`, re-scores through the candidate port, persists the
+    guarded transition through the transition port and publishes
+    `memory.compressed`.
 
     Args:
         context: Shape A application context.
-        half_life_seconds: Episodic half-life; must be positive.
-        compress_threshold: Score below which an ACTIVE item is compressed.
-        f_cap: Frequency saturation cap; must be at least 1.
-        access_count: Access count used for the Frequency term (Shape A does
-            not track per-item reads yet); must be non-negative.
+        half_life_seconds: Episodic half-life (HLD Zone 2: 172800 s).
+        compress_threshold: CompressThreshold (HLD 12A default 0.35).
+        f_cap: Frequency saturation cap (OAQ-20 [ASSUMED] 100).
+        access_count: Fallback access count when the store has none.
+        max_age_seconds: MaxAge backstop horizon used for pinning math.
 
     Returns:
-        Callable[[], dict[str, Any]]: Job returning tenants scanned,
-        evaluated and compressed counts.
+        Callable[[], dict[str, Any]]: Job returning tenants, evaluated,
+        compressed and skipped counts.
     """
     if half_life_seconds <= 0:
         raise ValueError(f"half_life_seconds must be positive, got {half_life_seconds}")
@@ -188,12 +220,61 @@ def make_episodic_rotation_sweep_job(
         raise ValueError(f"f_cap must be at least 1, got {f_cap}")
     if access_count < 0:
         raise ValueError(f"access_count must be non-negative, got {access_count}")
+    if max_age_seconds <= 0:
+        raise ValueError(f"max_age_seconds must be positive, got {max_age_seconds}")
+
+    policy = RotationZonePolicy.for_zone(
+        t_half_seconds=half_life_seconds,
+        compress_threshold=compress_threshold,
+        max_age_seconds=max_age_seconds,
+    )
+    state: dict[str, Any] = {}
+
+    class _ContextEventBus:
+        """Delegate event publication to whatever bus the context holds now."""
+
+        def publish(self, event_type: str, payload: dict[str, Any]) -> None:
+            context.event_bus.publish(event_type, payload)
+
+    class _SchedulingClock:
+        """Clock wrapper used to schedule from an item's write instant."""
+
+        def __init__(self, base: Any) -> None:
+            self._base = base
+            self.override: Any = None
+
+        def now(self) -> Any:
+            return self._base.now() if self.override is None else self.override
+
+    def _engine() -> RotationEngine:
+        engine = state.get("engine")
+        if engine is None:
+            candidate = ShapeAEpisodicCandidatePort(
+                context.shape_a_episodic,
+                lambda episode: _score_episode_for_rotation(
+                    context,
+                    episode.tenant_id,
+                    episode,
+                    half_life_seconds=half_life_seconds,
+                    f_cap=f_cap,
+                    access_count=access_count,
+                ).value,
+            )
+            transition = ShapeAEpisodicTransitionPort(context.shape_a_episodic)
+            scheduling_clock = _SchedulingClock(context.clock)
+            engine = RotationEngine(
+                transition_port=transition,
+                candidate_port=candidate,
+                event_bus=_ContextEventBus(),
+                clock=scheduling_clock,
+            )
+            state["engine"] = engine
+            state["clock"] = scheduling_clock
+        return engine
 
     def job() -> dict[str, Any]:
-        engine = MemoryScoreEngine()
+        engine = _engine()
         episodic = context.shape_a_episodic
-        provenance = context.shape_a_provenance_conflict
-        now = context.clock.now()
         tenants = episodic.tenants()
         evaluated = 0
         compressed = 0
@@ -202,39 +283,49 @@ def make_episodic_rotation_sweep_job(
             for episode in episodic.all_episodes(tenant_id):
                 if episode.state is not EpisodeState.ACTIVE:
                     continue
-                record = provenance.find_latest_by_item_id(tenant_id, episode.episode_id)
-                confidence = float(record.confidence) if record is not None else 0.5
-                access_lookup = getattr(episodic, "access_count", None)
-                episode_accesses = (
-                    max(1, int(access_lookup(tenant_id, episode.episode_id)))
-                    if access_lookup is not None
-                    else access_count
-                )
-                inputs = ScoreInputs(
-                    dt_seconds=(now - episode.occurred_at).total_seconds(),
+                score = _score_episode_for_rotation(
+                    context,
+                    tenant_id,
+                    episode,
                     half_life_seconds=half_life_seconds,
-                    access_count=episode_accesses,
                     f_cap=f_cap,
-                    importance_tag=None,
-                    provenance_confidence=confidence,
-                    user_cosine=None,
-                    task_cosine=None,
-                    cos_min=0.0,
-                    cos_max=1.0,
+                    access_count=access_count,
                 )
-                evaluated += 1
-                score = engine.score(inputs)
-                if score.value >= compress_threshold:
-                    continue
+                terms = score.terms
+                weights = score.weights
+                c_weighted = weighted_non_recency_sum(
+                    w_frequency=weights.w_frequency,
+                    frequency=terms.frequency,
+                    w_importance=weights.w_importance,
+                    importance=terms.importance,
+                    w_user_affinity=weights.w_user_affinity,
+                    user_affinity=terms.user_affinity,
+                    w_task_relevance=weights.w_task_relevance,
+                    task_relevance=terms.task_relevance,
+                    w_provenance_confidence=weights.w_provenance_confidence,
+                    provenance_confidence=terms.provenance_confidence,
+                )
+                # Schedule from the item's write instant so the deadline is
+                # occurred_at + decay time: overdue items become due now,
+                # fresh items land in the future on the engine's wheel.
+                scheduling_clock = state["clock"]
+                scheduling_clock.override = episode.occurred_at
                 try:
-                    guarded_transition(RotationState.ACTIVE, RotationState.COMPRESSED)
-                except RotationTransitionError:
-                    skipped += 1
-                    continue
-                episodic.replace_episode(
-                    replace(episode, state=EpisodeState.COMPRESSED)
-                )
-                compressed += 1
+                    engine.schedule_or_pin(
+                        ZoneId.EPISODIC,
+                        episode.episode_id,
+                        policy,
+                        weights.w_recency,
+                        c_weighted,
+                        max_age_seconds,
+                        0.0,
+                    )
+                finally:
+                    scheduling_clock.override = None
+                evaluated += 1
+            result = engine.run_sweep(tenant_id, ZoneId.EPISODIC, policy)
+            compressed += len(result.transitioned)
+            skipped += len(result.skipped) + len(result.failed)
         return {
             "tenants": len(tenants),
             "evaluated": evaluated,

@@ -47,7 +47,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.1"
+SERVER_VERSION = "0.4.2"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -428,7 +428,7 @@ class DashananMCPServer:
             and embedding_allowed(provider=provider, embedding_residency=None)
         ):
             try:
-                vector = tuple(provider.embed_text(text))
+                vector = tuple(provider.embed_text(text, tenant_id=self._tenant_id))
                 self._ctx.shape_a_retrieval_index.index_item(
                     tenant_id=self._tenant_id,
                     item_id=item_id,
@@ -470,7 +470,7 @@ class DashananMCPServer:
         provider = self._ctx.embedding_provider
         if provider is not None and embedding_allowed(provider=provider, embedding_residency=None):
             try:
-                query_embedding = list(provider.embed_text(query))
+                query_embedding = list(provider.embed_text(query, tenant_id=self._tenant_id))
             except Exception:  # noqa: BLE001 -- degrade to lexical retrieval
                 query_embedding = None
         credential = sign_tenant_credential(

@@ -12,12 +12,14 @@ query with lexical retrieval only) rather than failing the request.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
 from collections.abc import Sequence
 
 from dashanan.domain.embedding_provider import EmbeddingProviderError
@@ -41,6 +43,8 @@ class ArcEmbeddingProvider:
         retry_backoff_seconds: float = 0.05,
         circuit_breaker_failure_threshold: int = 5,
         circuit_breaker_reset_seconds: float = 30.0,
+        cache_ttl_seconds: float = 300.0,
+        cache_max_entries: int = 1024,
     ) -> None:
         """Bind the adapter to one runner base URL and embedding model.
 
@@ -75,6 +79,14 @@ class ArcEmbeddingProvider:
         self._breaker_failures = 0
         self._breaker_open_until = 0.0
         self._breaker_lock = threading.Lock()
+        if cache_ttl_seconds < 0:
+            raise ValueError("cache_ttl_seconds must be non-negative")
+        if cache_max_entries < 1:
+            raise ValueError("cache_max_entries must be at least 1")
+        self._cache_ttl = cache_ttl_seconds
+        self._cache_max = cache_max_entries
+        self._cache: OrderedDict[tuple[str, str], tuple[float, tuple[float, ...]]] = OrderedDict()
+        self._cache_lock = threading.Lock()
 
     @property
     def model_id(self) -> str:
@@ -88,31 +100,28 @@ class ArcEmbeddingProvider:
         return host in _LOCAL_HOSTS
 
     def embed_text(
-        self, text: str, *, embedding_residency: str | None = None
+        self,
+        text: str,
+        *,
+        embedding_residency: str | None = None,
+        tenant_id: str | None = None,
     ) -> tuple[float, ...]:
-        """Return one embedding vector for `text` via ``POST /v1/embeddings``.
+        """Return one embedding vector, using the L1 tenant cache when possible.
 
-        The residency gate runs before every call (fail-closed): a non-local
-        provider is allowed only when ``embedding_residency == "global"``.
-        Transport and shape failures retry ``max_retries`` times with bounded
-        exponential backoff, and consecutive failures open a circuit breaker.
-
-        Args:
-            text: Non-empty text to embed.
-            embedding_residency: The tenant's recorded residency policy.
-
-        Returns:
-            tuple[float, ...]: The embedding vector.
-
-        Raises:
-            ValueError: If `text` is blank.
-            EmbeddingProviderError: On gate denial, open breaker, transport,
-                status or response-shape failure.
+        The residency gate runs before every call (fail-closed). Cache hits
+        (tenant_id + sha256(normalized text), TTL 300 s per HLD 12E) skip the
+        transport entirely; misses retry ``max_retries`` times with backoff and
+        open a circuit breaker after consecutive failures.
         """
         if not text or not text.strip():
             raise ValueError("embed_text requires non-empty text")
         if not embedding_allowed(provider=self, embedding_residency=embedding_residency):
             raise EmbeddingProviderError("residency gate denied outbound embedding call")
+        cache_key = self._cache_key(text, tenant_id)
+        if cache_key is not None:
+            cached = self._cache_get(cache_key)
+            if cached is not None:
+                return cached
         with self._breaker_lock:
             if time.monotonic() < self._breaker_open_until:
                 raise EmbeddingProviderError("embedding provider circuit breaker is open")
@@ -134,8 +143,40 @@ class ArcEmbeddingProvider:
             with self._breaker_lock:
                 self._breaker_failures = 0
                 self._breaker_open_until = 0.0
+            if cache_key is not None:
+                self._cache_put(cache_key, vector)
             return vector
         raise last_error or EmbeddingProviderError("embedding request failed")
+
+    def _cache_key(self, text: str, tenant_id: str | None) -> tuple[str, str] | None:
+        """Build a tenant-prefixed cache key for one normalized text (HLD 12E)."""
+        if tenant_id is None or self._cache_ttl <= 0:
+            return None
+        normalized = " ".join(text.split()).lower()
+        digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        return (tenant_id, digest)
+
+    def _cache_get(self, key: tuple[str, str]) -> tuple[float, ...] | None:
+        """Return a live cached vector, evicting an expired entry."""
+        now = time.monotonic()
+        with self._cache_lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return None
+            stored_at, vector = entry
+            if now - stored_at > self._cache_ttl:
+                self._cache.pop(key, None)
+                return None
+            self._cache.move_to_end(key)
+            return vector
+
+    def _cache_put(self, key: tuple[str, str], vector: tuple[float, ...]) -> None:
+        """Store a vector and evict least-recently-used entries over capacity."""
+        with self._cache_lock:
+            self._cache[key] = (time.monotonic(), vector)
+            self._cache.move_to_end(key)
+            while len(self._cache) > self._cache_max:
+                self._cache.popitem(last=False)
 
     def _request_vector(self, text: str) -> tuple[float, ...]:
         """Perform one embedding request and parse its vector."""

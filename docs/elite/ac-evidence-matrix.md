@@ -8,7 +8,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.1): **2010 passed, 0 skipped, 0 failed** in 396.44 s.
+- Last recorded result (v0.4.2): **2023 passed, 0 skipped, 0 failed** in 397.37 s.
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -33,6 +33,12 @@ listed as a gap at the bottom.
 | DPDP residency gate (fail-closed) | `src/dashanan/application/residency_gate.py`, `tests/test_residency_gate.py` (8) |
 | Vector search perf (numpy fast path) | `tests/test_in_memory_vector_index_numpy.py` (8), `scripts/bench_vector_index.py`; measured p50 n=10k: 2.240 ms (numpy) vs 382.324 ms (reference) |
 | HTTP API latency (loopback uvicorn, 40 iters, `scripts/bench_api.py`) | with intel-arc `all-minilm-l6-v2`: GET /healthz p50 1.274 ms (p99 3.634), GET /readyz p50 1.046 ms (p99 2.264), POST /memory/write p50 9.963 ms (p99 29.277), POST /context/assemble p50 9.362 ms (p99 33.281). Lexical-only (no provider): write p50 2.675 ms (p99 27.247), assemble p50 2.481 ms (p99 23.053) |
+| RotationEngine timer wheel wiring | `src/dashanan/application/shape_a_rotation.py`, `tests/test_rotation_engine_wiring.py` (4) |
+| Embedding L1 cache (TTL 300 s, tenant-prefixed) | `tests/test_embedding_cache.py` (6) |
+| Persisted access counts + compression generations | `tests/test_sqlite_shape_a.py` (new restart tests) |
+| Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
+| HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |
+| Concurrency load test (`scripts/load_test_api.py`) | lexical-only 16w x 25: 217.3 req/s, 0 errors, assemble p99 92.7 ms; embeddings 8w x 10: 148.4 req/s, 0 errors, assemble p99 82.7 ms (SLO 150 ms), write p99 138.1 ms |
 | Live e2e: MCP stdio + Dashanan + intel-arc `all-minilm-l6-v2` | initialize -> remember (indexed true) -> recall (degraded false, 1 item, "The launch code is cobalt") -> stats (shape_a, embedding_model all-minilm-l6-v2) in 1.2 s |
 
 ## AC citation table
@@ -71,19 +77,12 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- `hnswlib` cannot be built on this machine (no py3.13 wheel / no MSVC); the
-  `hnsw`/`auto` backends run the pure-Python HNSW fallback (recall verified
-  >= 0.9 on clustered data), while the hnswlib C++ path itself is untested
-  here.
-- HTTP assemble p99 under 8 concurrent workers with real intel-arc embeddings
-  measured 177 ms (150 ms Profile C SLO); lexical-only 16-worker assemble p99
-  is 91 ms.
-- Shape A `access_count` lives in memory (not persisted across restart);
-  `f_cap = 100` is the HLD OAQ-20 [ASSUMED] value, overridable via
+- `f_cap = 100` is the HLD OAQ-20 [ASSUMED] starting value; operator override via
   DASHANAN_EPISODIC_F_CAP.
-- Score rotation applies ACTIVE -> COMPRESSED directly; it does not use
-  RotationEngine's timer wheel, and archival uses the OAQ-4 backstop.
-- `score:explain` mirrors the single scalar score into all six term slots
-  (pre-existing placeholder noted in api/app.py); terms and weights are
-  bounded and visible per AC-020, but per-term contributions are not yet
-  individually computed by the API host.
+- Shape A persistence covers episodic, semantic, provenance and manifest rows in SQLite;
+  Working Memory stays intentionally ephemeral, and the L1 embedding cache is in-process
+  memory (TTL 300 s, tenant-prefixed).
+- Rotation schedule is computed from each episode's write instant; no separate write-path
+  hook calls schedule_or_pin yet (the lifecycle sweep re-schedules active episodes).
+- hnswlib is provided by the `chroma-hnswlib` fork on Python 3.13 because upstream hnswlib has
+  no cp313 Windows wheel; the pure-Python HNSW fallback is retained for machines without it.

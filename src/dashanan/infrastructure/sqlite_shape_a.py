@@ -146,6 +146,15 @@ class _SqliteDatabase:
                 "PRIMARY KEY (tenant_id, item_id))"
             )
             self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS episode_access ("
+                "episode_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, "
+                "access_count INTEGER NOT NULL)"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS episode_compression ("
+                "episode_id TEXT PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            self._conn.execute(
                 "INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)",
                 (datetime.now(UTC).isoformat(),),
             )
@@ -176,6 +185,12 @@ class SqliteEpisodicRepository(InMemoryEpisodicRepository):
         for (raw,) in self._db.query("SELECT data FROM episodes ORDER BY rowid"):
             episode = decode_value(json.loads(raw))
             InMemoryEpisodicRepository.append(self, episode)
+        for episode_id, count in self._db.query("SELECT episode_id, access_count FROM episode_access"):
+            self._access_counts[episode_id] = int(count)
+        for episode_id, generation in self._db.query(
+            "SELECT episode_id, generation FROM episode_compression"
+        ):
+            self._compression_generations[episode_id] = int(generation)
 
     def append(self, episode: Episode) -> None:
         """Validate/append in memory, then persist the row."""
@@ -195,7 +210,34 @@ class SqliteEpisodicRepository(InMemoryEpisodicRepository):
                 "DELETE FROM episodes WHERE tenant_id = ? AND episode_id = ?",
                 (tenant_id, episode_id),
             )
+            self._db.execute("DELETE FROM episode_access WHERE episode_id = ?", (episode_id,))
+            self._db.execute(
+                "DELETE FROM episode_compression WHERE episode_id = ?", (episode_id,)
+            )
         return removed
+
+    def record_access(self, tenant_id: str, episode_id: str) -> bool:
+        """Increment and persist one episode's access count."""
+        changed = InMemoryEpisodicRepository.record_access(self, tenant_id, episode_id)
+        if changed:
+            self._db.execute(
+                "INSERT OR REPLACE INTO episode_access(episode_id, tenant_id, access_count) "
+                "VALUES (?, ?, ?)",
+                (episode_id, tenant_id, self._access_counts.get(episode_id, 2)),
+            )
+        return changed
+
+    def mark_compressed(
+        self, tenant_id: str, episode_id: str
+    ) -> tuple[int, int, int] | None:
+        """Transition to COMPRESSED in memory (write-through) and persist generation."""
+        outcome = InMemoryEpisodicRepository.mark_compressed(self, tenant_id, episode_id)
+        if outcome is not None:
+            self._db.execute(
+                "INSERT OR REPLACE INTO episode_compression(episode_id, generation) VALUES (?, ?)",
+                (episode_id, outcome[0]),
+            )
+        return outcome
 
     def _persist(self, episode: Episode) -> None:
         self._db.execute(

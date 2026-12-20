@@ -32,7 +32,13 @@ class EmbeddingProvider(Protocol):
         """Identifier of the embedding model, recorded with every vector."""
         ...
 
-    def embed_text(self, text: str, *, embedding_residency: str | None = None) -> Sequence[float]:
+    def embed_text(
+        self,
+        text: str,
+        *,
+        embedding_residency: str | None = None,
+        tenant_id: str | None = None,
+    ) -> Sequence[float]:
         """Return one embedding vector for `text`.
 
         Args:

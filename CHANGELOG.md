@@ -4,6 +4,34 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.2] - 2026-12-20
+
+### Final gap closure
+
+- **hnswlib C++ backend live**: installed `chroma-hnswlib` 0.7.6 (same `hnswlib` module; upstream
+  has no cp313 Windows wheel), so `hnsw_backend() == "hnswlib"` and the recall test runs against
+  the C++ graph; pure-Python HNSW fallback stays for machines without it. Added `[hnsw]` optional
+  dependency extra.
+- **L1 query-embedding cache (HLD 12E)**: `ArcEmbeddingProvider` caches by tenant_id + sha256 of
+  normalized text (TTL 300 s, LRU 1024). Embeddings concurrency load test assemble p99 dropped
+  from 177 ms to 82.7 ms, inside the 150 ms Profile C SLO.
+- **RotationEngine timer wheel wired**: `ShapeAEpisodicCandidatePort` /
+  `ShapeAEpisodicTransitionPort` (`application/shape_a_rotation.py`); the sweep schedules
+  deadlines from each episode's write instant, pops overdue items on the engine wheel, re-scores
+  at sweep time and publishes `memory.compressed` with generation/token metadata.
+- **Access counts + generations persisted** in SQLite Shape A (`episode_access`,
+  `episode_compression` tables) across restarts.
+- **Real `score:explain`**: write path computes the six AC-020 terms via the domain math
+  (`_score_terms_for_write`) and stores the composite `MemoryScore.value`; explain serves the
+  stored per-term values.
+- **API audit middleware**: every HTTP route appends a hashed-actor audit entry
+  (`DASHANAN_AUDIT_LOG`).
+- **Load test rerun**: lexical-only 16w x 25 (1200 req, 0 errors, 217.3 req/s, assemble p99
+  92.7 ms, write p99 160.6 ms); embeddings 8w x 10 (240 req, 0 errors, 148.4 req/s, assemble p99
+  82.7 ms, write p99 138.1 ms).
+- **Full suite (Docker up)**: 2023 passed, 0 skipped, 0 failed in 397.37 s; mypy strict 0 issues
+  (114 files); ruff clean across src/tests/scripts. Version 0.4.2.
+
 ## [0.4.1] - 2026-12-20
 
 ### Follow-up: remaining gaps closed

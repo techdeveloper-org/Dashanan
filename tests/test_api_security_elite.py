@@ -136,3 +136,25 @@ def test_deeply_nested_json_never_returns_500(monkeypatch) -> None:
             },
         )
     assert 400 <= response.status_code < 500, response.status_code
+
+
+def test_api_audit_middleware_writes_hashed_actor_entry(tmp_path, monkeypatch) -> None:
+    """Every HTTP request appends an audit line with hashed actor and outcome."""
+    import json
+
+    audit_path = tmp_path / "api_audit.jsonl"
+    monkeypatch.setenv("DASHANAN_AUDIT_LOG", str(audit_path))
+    monkeypatch.setenv("DASHANAN_AUDIT_SALT", "salt")
+    del_env = "DASHANAN_WRITE_RATE_CAPACITY"
+    monkeypatch.delenv(del_env, raising=False)
+    app = create_app(_ctx())
+    with TestClient(app) as client:
+        response = client.get("/healthz")
+    assert response.status_code == 200
+    lines = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+    routes = {entry["route"] for entry in lines}
+    assert "GET /healthz" in routes
+    entry = next(entry for entry in lines if entry["route"] == "GET /healthz")
+    assert entry["outcome"] == "200"
+    assert len(entry["actor"]) == 16
+    assert "anonymous" not in audit_path.read_text(encoding="utf-8")

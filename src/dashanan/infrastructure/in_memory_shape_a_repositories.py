@@ -34,10 +34,11 @@ lifetime, matching the other in-memory Shape A adapters already in the tree.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from dashanan.application.zone8_consolidation_store import Zone8StorePortError
 from dashanan.domain.consolidated_blob import ByteRange, ManifestEntry
-from dashanan.domain.episode import Episode
+from dashanan.domain.episode import Episode, EpisodeState
 from dashanan.domain.episodic_query import EpisodicCursor, EpisodicPage
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.memory_item import MemoryItem
@@ -60,6 +61,7 @@ class InMemoryEpisodicRepository:
         self._episodes: dict[tuple[str, str, int], Episode] = {}
         self._by_episode_id: dict[str, Episode] = {}
         self._access_counts: dict[str, int] = {}
+        self._compression_generations: dict[str, int] = {}
 
     def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
         """Return tenant-wide recency candidates as ``MemoryItem`` objects.
@@ -226,6 +228,26 @@ class InMemoryEpisodicRepository:
             return 0
         return self._access_counts.get(episode_id, 1)
 
+    def get_episode(self, tenant_id: str, episode_id: str) -> Episode | None:
+        """Return one episode by public id, or None when absent or foreign."""
+        self._require_tenant(tenant_id)
+        episode = self._by_episode_id.get(episode_id)
+        if episode is None or episode.tenant_id != tenant_id:
+            return None
+        return episode
+
+    def mark_compressed(
+        self, tenant_id: str, episode_id: str
+    ) -> tuple[int, int, int] | None:
+        """Transition an episode to COMPRESSED and return (generation, before, after)."""
+        episode = self.get_episode(tenant_id, episode_id)
+        if episode is None:
+            return None
+        generation = self._compression_generations.get(episode_id, 0) + 1
+        self._compression_generations[episode_id] = generation
+        self.replace_episode(replace(episode, state=EpisodeState.COMPRESSED))
+        return generation, episode.token_count, episode.token_count
+
     def tenants(self) -> frozenset[str]:
         """Return every tenant id currently holding at least one episode."""
         return frozenset(episode.tenant_id for episode in self._episodes.values())
@@ -259,6 +281,7 @@ class InMemoryEpisodicRepository:
             return False
         self._by_episode_id.pop(episode_id, None)
         self._access_counts.pop(episode_id, None)
+        self._compression_generations.pop(episode_id, None)
         self._episodes.pop((episode.tenant_id, episode.session_id, episode.seq), None)
         return True
 

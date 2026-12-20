@@ -314,3 +314,8 @@ def test_score_explain_response_exposes_bounded_terms_and_unit_weights() -> None
     assert set(weights) == {"w1", "w2", "w3", "w4", "w5", "w6"}
     assert abs(sum(weights.values()) - 1.0) < 1e-6
     assert 0.0 <= body["score"] <= 1.0
+    # Real per-term values, not a placeholder mirror of the scalar score.
+    assert terms["importance"] == 0.5
+    assert terms["recency"] > 0.99
+    assert 0.14 < terms["frequency"] < 0.16
+    assert len({round(value, 6) for value in terms.values()}) >= 4

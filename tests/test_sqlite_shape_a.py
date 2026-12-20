@@ -217,3 +217,40 @@ def test_composition_uses_sqlite_when_env_is_set(tmp_path: Path, monkeypatch) ->
         postgres_pool=None,
     )
     assert [e.episode_id for e in ctx2.shape_a_episodic.all_episodes("t1")] == ["ep-t1-0"]
+
+
+def test_sqlite_persists_access_counts_and_compression_generation(tmp_path: Path) -> None:
+    """Access counts and compression generations survive a repository restart."""
+    db_path = tmp_path / "access.db"
+    repo = SqliteEpisodicRepository(db_path, clock=_FixedClock())
+    episode = _episode(tenant="t1", seq=0)
+    repo.append(episode)
+    assert repo.access_count("t1", episode.episode_id) == 1
+    repo.record_access("t1", episode.episode_id)
+    repo.record_access("t1", episode.episode_id)
+    assert repo.access_count("t1", episode.episode_id) == 3
+    generation, before, after = repo.mark_compressed("t1", episode.episode_id)
+    assert (generation, before, after) == (1, 4, 4)
+
+    reopened = SqliteEpisodicRepository(db_path, clock=_FixedClock())
+    assert reopened.access_count("t1", episode.episode_id) == 3
+    assert reopened.get_episode("t1", episode.episode_id).state is EpisodeState.COMPRESSED
+    assert reopened.mark_compressed("t1", episode.episode_id)[0] == 2
+
+
+def test_sqlite_delete_removes_access_and_generation_rows(tmp_path: Path) -> None:
+    """Deleting an episode also clears its persisted access/generation rows."""
+    db_path = tmp_path / "delete.db"
+    repo = SqliteEpisodicRepository(db_path, clock=_FixedClock())
+    episode = _episode(tenant="t1", seq=0)
+    repo.append(episode)
+    repo.record_access("t1", episode.episode_id)
+    repo.mark_compressed("t1", episode.episode_id)
+    assert repo.delete_by_episode_id("t1", episode.episode_id) is True
+    conn = sqlite3.connect(str(db_path))
+    try:
+        access_rows = conn.execute("SELECT COUNT(*) FROM episode_access").fetchone()[0]
+        generation_rows = conn.execute("SELECT COUNT(*) FROM episode_compression").fetchone()[0]
+    finally:
+        conn.close()
+    assert access_rows == 0 and generation_rows == 0

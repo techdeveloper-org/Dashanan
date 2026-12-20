@@ -70,7 +70,11 @@ from dashanan.api.composition import (
     make_unified_subject_erasure_orchestrator_dependency,
     make_zone8_consolidation_store_dependency,
 )
-from dashanan.api.middleware import BodySizeLimitMiddleware, max_body_bytes_from_env
+from dashanan.api.middleware import (
+    AuditMiddleware,
+    BodySizeLimitMiddleware,
+    max_body_bytes_from_env,
+)
 from dashanan.api.rate_limit import WriteRateLimiter, write_rate_config_from_env
 from dashanan.api.security import (
     AuthenticatedCaller,
@@ -79,6 +83,7 @@ from dashanan.api.security import (
     load_jwt_signing_key_from_env,
     verify_bearer_token,
 )
+from dashanan.application.audit_log import audit_logger_from_env
 from dashanan.application.conflict_aware_zone_writes import (
     ConflictAwareEntityMemoryRepository,
     ConflictAwareSemanticRepository,
@@ -99,6 +104,17 @@ from dashanan.domain.entity_ownership_specification import (
 )
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.identifier_tokenizer import tokenize_regulated_identifiers
+from dashanan.domain.memory_score import (
+    MemoryScore,
+    ScoreTerms,
+    ScoreWeights,
+    compute_frequency,
+    compute_importance,
+    compute_recency,
+    compute_task_relevance,
+    compute_user_affinity,
+    lambda_from_half_life,
+)
 from dashanan.domain.provenance_record import ProvenanceRecord, SourceType
 from dashanan.domain.subject_erasure import SubjectErasureRequest
 from dashanan.domain.zone import ZoneId
@@ -121,6 +137,33 @@ _WIRE_TO_DOMAIN_ZONE = {
     "8-consolidation": ZoneId.CONSOLIDATION,
 }
 _DOMAIN_TO_WIRE_ZONE = {v: k for k, v in _WIRE_TO_DOMAIN_ZONE.items()}
+
+
+
+_ZONE_HALF_LIFE_SECONDS: dict[ZoneId, float] = {
+    ZoneId.WORKING: 1800.0,
+    ZoneId.EPISODIC: 172_800.0,
+    ZoneId.SEMANTIC: 2_592_000.0,
+    ZoneId.PROCEDURAL: 2_592_000.0,
+    ZoneId.ENTITY: 2_592_000.0,
+    ZoneId.CONSOLIDATION: 23_328_000.0,
+}
+
+
+def _score_terms_for_write(
+    source_zone: ZoneId, provenance_confidence: float
+) -> tuple[ScoreTerms, MemoryScore]:
+    """Compute the six AC-020 memory score terms for a freshly written item."""
+    lambda_zone = lambda_from_half_life(_ZONE_HALF_LIFE_SECONDS.get(source_zone, 172_800.0))
+    terms = ScoreTerms(
+        recency=compute_recency(0.0, lambda_zone),
+        frequency=compute_frequency(1, 100),
+        importance=compute_importance(None),
+        user_affinity=compute_user_affinity(None, 0.0, 1.0),
+        task_relevance=compute_task_relevance(None, 0.0, 1.0),
+        provenance_confidence=provenance_confidence,
+    )
+    return terms, MemoryScore.compute(terms, ScoreWeights.default())
 
 
 def _error(status_code: int, code: str, message: str) -> JSONResponse:
@@ -237,6 +280,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     app.add_middleware(
         BodySizeLimitMiddleware, max_body_bytes=max_body_bytes_from_env()
     )
+    app.add_middleware(AuditMiddleware, audit_logger=audit_logger_from_env())
 
     @app.exception_handler(PostgresUnavailableError)
     async def _handle_postgres_unavailable(
@@ -313,7 +357,9 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             else:
                 try:
                     query_embedding = list(
-                        ctx.embedding_provider.embed_text(body.task, embedding_residency=residency)
+                        ctx.embedding_provider.embed_text(
+                            body.task, embedding_residency=residency, tenant_id=caller.tenant_id
+                        )
                     )
                 except Exception:
                     logger.warning("query embedding failed; assembling without a vector", exc_info=True)
@@ -476,13 +522,17 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         if record is None:
             return _error(404, "NOT_FOUND", "item not found")
         scoring = scoring_config_store.get(caller.tenant_id)
+        stored = record.score_terms
         explanation = sc.ScoreExplanation(
             item_id=item_id,
             score=record.score,
             score_terms=sc.ScoreTerms(
-                recency=record.score, frequency=record.score, importance=record.score,
-                task_relevance=record.score, user_affinity=record.score,
-                provenance_confidence=record.score,
+                recency=stored.get("recency", record.score),
+                frequency=stored.get("frequency", record.score),
+                importance=stored.get("importance", record.score),
+                task_relevance=stored.get("task_relevance", record.score),
+                user_affinity=stored.get("user_affinity", record.score),
+                provenance_confidence=stored.get("provenance_confidence", record.score),
             ),
             weights={
                 "w1": scoring.w1, "w2": scoring.w2, "w3": scoring.w3,
@@ -692,7 +742,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             )
             return
         try:
-            vector = tuple(provider.embed_text(text, embedding_residency=residency))
+            vector = tuple(provider.embed_text(text, embedding_residency=residency, tenant_id=tenant_id))
             app_ctx.shape_a_retrieval_index.index_item(
                 tenant_id=tenant_id,
                 item_id=item_id,
@@ -839,12 +889,23 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             or hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
         ctx.provenance_outbox_relay.submit(provenance_record)
+        score_terms, memory_score = _score_terms_for_write(
+            source_zone, provenance_record.confidence
+        )
         item_registry.put(
             st.RegisteredItem(
                 item_id=item_id, tenant_id=caller.tenant_id, source_zone=source_zone,
-                payload=text, token_count=token_count, score=0.0,
+                payload=text, token_count=max(1, len(text.split())), score=memory_score.value,
                 lifecycle_state="Active",
                 provenance={"source_type": body.provenance.source_type, "purpose": body.provenance.purpose},
+                score_terms={
+                    "recency": score_terms.recency,
+                    "frequency": score_terms.frequency,
+                    "importance": score_terms.importance,
+                    "user_affinity": score_terms.user_affinity,
+                    "task_relevance": score_terms.task_relevance,
+                    "provenance_confidence": score_terms.provenance_confidence,
+                },
             )
         )
         write_status_store.record(st.WriteStatusEntry(write_id=write_id, status="accepted", item_id=item_id))

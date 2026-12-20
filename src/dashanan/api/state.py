@@ -20,7 +20,7 @@ pretend otherwise.
 from __future__ import annotations
 
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 
 from dashanan.domain.zone import ZoneId
@@ -44,6 +44,7 @@ class RegisteredItem:
     lifecycle_state: str
     provenance: dict[str, object]
     deleted: bool = False
+    score_terms: dict[str, float] = field(default_factory=dict)
 
 
 class ItemRegistry:

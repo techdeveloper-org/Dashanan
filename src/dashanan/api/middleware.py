@@ -163,3 +163,36 @@ class BodySizeLimitMiddleware:
             }
         )
         await send({"type": "http.response.body", "body": body})
+
+
+class AuditMiddleware:
+    """CERT-In style audit log for HTTP routes: timestamp, route, hashed actor, outcome."""
+
+    def __init__(self, app: Any, audit_logger: Any) -> None:
+        self.app = app
+        self.audit_logger = audit_logger
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        status = {"code": 500}
+        actor = ""
+        for key, value in scope.get("headers", []):
+            if key.lower() == b"authorization":
+                actor = value.decode("latin-1")
+                break
+
+        async def capturing_send(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start":
+                status["code"] = int(message.get("status", 500))
+            await send(message)
+
+        try:
+            await self.app(scope, receive, capturing_send)
+        finally:
+            self.audit_logger.record(
+                route=f"{scope.get('method', '?')} {scope.get('path', '/')}",
+                actor=actor or "anonymous",
+                outcome=str(status["code"]),
+            )
