@@ -245,6 +245,11 @@ class WorkingMemoryLRURepository(ZoneRepository):
             session_items.move_to_end(item_id)
             return refreshed
 
+    def sessions(self) -> list[tuple[str, str]]:
+        """Return every (tenant_id, session_id) pair known to this repository."""
+        with self._sessions_guard:
+            return list(self._sessions.keys())
+
     def evict_expired(self, tenant_id: str, session_id: str) -> list[str]:
         """Force an eviction sweep for one session (AC-001's own mechanism).
 

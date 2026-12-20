@@ -24,7 +24,21 @@ simply has zero candidates, never another tenant's.
 
 from __future__ import annotations
 
+import os
+
 from dashanan.domain.vector_entry import VectorEntry, cosine_similarity
+
+try:  # optional acceleration; pure-Python reference path always remains
+    import numpy as _np
+except Exception:  # pragma: no cover - numpy is present in the target env
+    _np = None  # type: ignore[assignment]
+
+
+def _numpy_enabled() -> bool:
+    """True when numpy is importable and not force-disabled via env."""
+    if _np is None:
+        return False
+    return os.environ.get("DASHANAN_DISABLE_NUMPY", "").strip() not in {"1", "true", "yes"}
 
 
 class InMemoryVectorIndex:
@@ -32,11 +46,14 @@ class InMemoryVectorIndex:
 
     def __init__(self) -> None:
         self._collections: dict[str, dict[str, VectorEntry]] = {}
+        self._generations: dict[str, int] = {}
+        self._matrix_cache: dict[str, tuple[int, list[str], object, object]] = {}
 
     def upsert(self, entry: VectorEntry) -> None:
         """Index or re-index one vector entry into its own tenant's collection."""
         collection = self._collections.setdefault(entry.tenant_id, {})
         collection[entry.item_id] = entry
+        self._generations[entry.tenant_id] = self._generations.get(entry.tenant_id, 0) + 1
 
     def search(
         self, tenant_id: str, query_vector: tuple[float, ...], top_k: int
@@ -65,12 +82,63 @@ class InMemoryVectorIndex:
             raise ValueError(f"InMemoryVectorIndex.search requires top_k > 0, got {top_k}")
 
         collection = self._collections.get(tenant_id, {})
+        if _numpy_enabled() and collection:
+            accelerated = self._search_numpy(tenant_id, collection, query_vector, top_k)
+            if accelerated is not None:
+                return accelerated
         scored = [
             (cosine_similarity(query_vector, entry.vector), item_id)
             for item_id, entry in collection.items()
         ]
         scored.sort(key=lambda pair: (-pair[0], pair[1]))
         return [item_id for _score, item_id in scored[:top_k]]
+
+    def _search_numpy(
+        self,
+        tenant_id: str,
+        collection: dict[str, VectorEntry],
+        query_vector: tuple[float, ...],
+        top_k: int,
+    ) -> list[str] | None:
+        """Vectorised exact cosine search; returns None to fall back to pure Python.
+
+        The per-tenant matrix and row norms are cached and invalidated by the
+        tenant's generation counter (bumped on every upsert/delete). Mixed
+        vector dimensions or malformed values return None so the reference
+        path applies its own validation and error messages.
+        """
+        generation = self._generations.get(tenant_id, 0)
+        cached = self._matrix_cache.get(tenant_id)
+        if cached is None or cached[0] != generation:
+            ids = list(collection.keys())
+            vectors = [tuple(collection[item_id].vector) for item_id in ids]
+            dimension = len(vectors[0]) if vectors else 0
+            if dimension == 0 or any(len(v) != dimension for v in vectors):
+                return None
+            try:
+                matrix = _np.asarray(vectors, dtype=_np.float64)
+            except (TypeError, ValueError):
+                return None
+            norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix))
+            cached = (generation, ids, matrix, norms)
+            self._matrix_cache[tenant_id] = cached
+        _generation, ids, matrix, norms = cached
+        try:
+            query = _np.asarray(tuple(query_vector), dtype=_np.float64)
+        except (TypeError, ValueError):
+            return None
+        if query.ndim != 1 or query.shape[0] != matrix.shape[1]:
+            return None
+        query_norm = float(_np.sqrt(_np.dot(query, query)))
+        if query_norm == 0.0:
+            similarities = _np.zeros(len(ids), dtype=_np.float64)
+        else:
+            denominators = norms * query_norm
+            dots = matrix @ query
+            with _np.errstate(divide="ignore", invalid="ignore"):
+                similarities = _np.where(denominators == 0.0, 0.0, dots / denominators)
+        order = _np.lexsort((_np.asarray(ids), -similarities))
+        return [ids[int(index)] for index in order[:top_k]]
 
     def delete(self, tenant_id: str, item_id: str) -> None:
         """Remove one vector entry from `tenant_id`'s own collection, if present.
@@ -91,3 +159,4 @@ class InMemoryVectorIndex:
         collection = self._collections.get(tenant_id)
         if collection is not None:
             collection.pop(item_id, None)
+            self._generations[tenant_id] = self._generations.get(tenant_id, 0) + 1

@@ -44,8 +44,22 @@ class ContextAssemblyBuilder:
         return self
 
     def add_candidates(self, items: Iterable[MemoryItem]) -> ContextAssemblyBuilder:
-        """Add items sourced from one successfully reached zone."""
-        self._candidates.extend(items)
+        """Add items sourced from one successfully reached zone, deduped by item_id.
+
+        Zone 6 is a derived projection: its fetch returns items whose item_id
+        also appears in the owning zone's own fetch. The same item must not
+        enter the candidate set twice; when a later duplicate carries a
+        higher score, it replaces the earlier entry so ordering keeps the
+        stronger ranking signal.
+        """
+        existing = {item.item_id: index for index, item in enumerate(self._candidates)}
+        for item in items:
+            index = existing.get(item.item_id)
+            if index is None:
+                existing[item.item_id] = len(self._candidates)
+                self._candidates.append(item)
+            elif item.score > self._candidates[index].score:
+                self._candidates[index] = item
         return self
 
     def mark_zone_unavailable(self, zone: ZoneId) -> ContextAssemblyBuilder:

@@ -7,6 +7,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [UNRELEASED]
 
 ### Added
+- **DPDP residency gate for outbound embedding calls (fail-closed).**
+  `dashanan.application.residency_gate.embedding_allowed`: local (`is_local is True`) providers
+  always pass; any other provider (including one missing `is_local`) is allowed only for tenants
+  whose recorded `embedding_residency == "global"`. Wired into `POST /context/assemble`,
+  `_index_written_item` and both MCP tools. Tests: `tests/test_residency_gate.py` (8, including
+  HTTP write path denied for unregistered/in-region and allowed after PATCH to global).
+- **AC evidence matrix.** `scripts/generate_ac_evidence.py` produces
+  `docs/elite/ac-evidence-matrix.md` from citations actually present in `tests/**/*.py`, plus
+  phase 1-5 evidence table and an honest gaps list (Docker down, no AC title catalogue, etc.).
+
+### Fixed
+- **Second episodic write in the same session returned 503 duplicate primary key.**
+  `_do_write` now derives the next `seq` from `episodic_repository.fetch_page(..., 1)` instead of
+  hard-coding `seq=0`. Red-first test: `tests/test_shape_a_episodic_sequential_writes.py`.
+- **Hardening: 413 body-size cap.** Pure-ASGI `BodySizeLimitMiddleware`
+  (`dashanan.api.middleware`) rejects requests whose declared `Content-Length` or streamed
+  chunked body exceeds `DASHANAN_MAX_BODY_BYTES` (default 1 MiB) with the standard
+  `PAYLOAD_TOO_LARGE` ErrorResponse envelope; invalid env values fail closed at app build.
+  Note: 429 per-tenant write rate limiting already existed in `ProvenanceWriteGate`
+  (`tests/test_write_rate_limiter.py`). Tests: `tests/test_api_body_size_limit.py` (9).
+- **Perf: numpy fast path in `InMemoryVectorIndex.search`.** Per-tenant cached float64 matrix
+  + row norms invalidated by a generation counter on upsert/delete; zero vectors and zero
+  queries map to 0.0, ties break by item_id; falls back to the pure-Python reference path
+  when numpy is missing, `DASHANAN_DISABLE_NUMPY=1`, or vectors are malformed. Measured on
+  this machine (dim=384, top_k=10, 20 queries; `scripts/bench_vector_index.py`):
+  n=1000 p50 0.187 ms vs 35.988 ms reference (193x); n=5000 1.068 vs 181.239 ms (170x);
+  n=10000 2.240 ms (p99 4.139) vs 382.324 ms (p99 410.059) (171x). Tests:
+  `tests/test_in_memory_vector_index_numpy.py` (8 parity/invalidation/isolation tests).
+- **Shape A in-process lifecycle worker.** `LifecycleWorker` (daemon thread, fixed interval,
+  per-job failure isolation, `run_once()` / `start()` / `stop()` / `status()`) plus two jobs in
+  `dashanan.application.shape_a_lifecycle`: `evict_expired_working` (idle-TTL sweep across every
+  known session) and `episodic_backstop` (OAQ-4 forced archive by per-tenant capacity and/or max
+  age, removes archived items from the Zone 6 index, idempotent). Wired into `create_app` via a
+  lifespan guarded by `DASHANAN_LIFECYCLE_INTERVAL` (default off). Support methods:
+  `WorkingMemoryLRURepository.sessions()`, `InMemoryEpisodicRepository.tenants()` /
+  `all_episodes()` / `replace_episode()`. Docs: `docs/lifecycle-workers.md`; tests:
+  `tests/test_lifecycle_worker.py` (7), `tests/test_shape_a_lifecycle_jobs.py` (10).
+- **MCP server (`dashanan.mcp`, `python -m dashanan.mcp`).** JSON-RPC 2.0 stdio server exposing
+  `memory_remember` (episodic default or working, provenance record, Zone 6 indexing when an
+  embedding provider is bound, idempotency-key replay), `memory_recall` (budget-fitted
+  `context.assemble`) and `memory_stats` (zone counts + shape + embedding model). Tool descriptors
+  carry per-property descriptions and ToolAnnotations; protocol violations answer -32601/-32602,
+  business failures answer `isError: true`. Docs: `docs/mcp-server.md`; tests:
+  `tests/test_dashanan_mcp.py` (11). Candidate dedupe added in `ContextAssemblyBuilder` so an item
+  returned by both its owning zone and the Zone 6 projection appears once (higher score wins).
+- **Shape A offline adapters (HLD Section 2, NFR-005).** `infrastructure/in_memory_shape_a_repositories.py`:
+  in-process `InMemoryEpisodicRepository` (fetch/fetch_page keyset cursor/locate/append),
+  `InMemorySemanticRepository` (edges + facts, with the Zone 3 `ZoneRepository.fetch`),
+  `InMemoryProvenanceRepository` (append + both reads + Zone 7 `fetch`),
+  `InMemoryManifestRepository` (atomic insert_batch + `list_by_tenant`) and
+  `InMemoryConsolidationZoneRepository` (manifest + object-store range read + Zone 8 `fetch`).
+  `api/composition.py` binds these when Postgres is not configured (dependency factories and the
+  orchestrator's `zone_repositories`), so `/readyz` reports all eight zones healthy offline and
+  `/context/assemble` answers with `degraded=false`, `zones_unavailable=[]`. New tests:
+  `tests/test_in_memory_shape_a_repositories.py`, `tests/test_shape_a_wire_e2e.py`.
+- **Embedding provider (ADR-015) + Zone 6 auto-index.** `domain/embedding_provider.py` port and
+  `infrastructure/arc_embedding_provider.py` (`ArcEmbeddingProvider`: `POST /v1/embeddings` over the
+  intel-arc runner, default model `all-minilm-l6-v2`, 384-d vectors, typed
+  `EmbeddingProviderError`, `is_local` residency signal). The `/memory/write` path embeds indexable
+  zones (2/3/4/5/8, never Zone 1 or 7) into `HybridRetrievalIndexRepository`; `/context/assemble`
+  embeds the `task` when `query_embedding` is absent; a provider failure degrades to lexical-only
+  retrieval and never fails the write. Tests: `tests/test_arc_embedding_provider.py`,
+  `tests/test_shape_a_embedding_wiring.py`. Known follow-up: `_do_write` hard-codes `seq=0` for the
+  episodic write path, so a second episodic write in the same session answers 503 (pre-existing).
 - Sprint 5 planning bundle for the two remaining disclosed gaps behind this project's ~25-30%
   shortfall against its SRS v1 target-state — **docs only, no code changed, nothing implemented.**
   Two new stories (DASH-STORY-027 for AC-013's full DPDP crypto-shredding erasure cascade;

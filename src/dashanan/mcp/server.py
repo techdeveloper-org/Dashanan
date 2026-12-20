@@ -1,0 +1,488 @@
+"""Dashanan MCP server: JSON-RPC 2.0 memory tools over stdio or in-process.
+
+Implements the MCP lifecycle (`initialize` request -> response ->
+`notifications/initialized` notification), the `tools/list` / `tools/call`
+primitives, and three tools over the in-process Shape A engine:
+
+- `memory_remember`: write one memory item (episodic by default), with a
+  provenance record and best-effort Zone 6 indexing; an `idempotency_key`
+  makes retries safe (the same key returns the first outcome).
+- `memory_recall`: run `context.assemble` (budget-fitted, provenance-carrying)
+  for a query; read-only.
+- `memory_stats`: per-zone item counts for the server's bound tenant;
+  read-only.
+
+Protocol rules pinned from the MCP engineering guidance:
+- protocol/schema violations are JSON-RPC `error` objects (-32602 invalid
+  params, -32601 unknown method, -32603 internal error, -32700 parse error);
+- business failures inside a valid call are `result.isError = true` content
+  the model can reason about;
+- every tool declares `annotations` explicitly (the protocol defaults are the
+  least-safe values);
+- every inputSchema property carries a description.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import secrets
+import sys
+import threading
+import uuid
+from typing import Any, Callable, Optional
+
+from dashanan.api.composition import AppContext, build_app_context
+from dashanan.application.context_assembly_request import ContextAssemblyRequest
+from dashanan.application.residency_gate import embedding_allowed
+from dashanan.domain.episode import Episode, EpisodeState
+from dashanan.domain.ports import ZoneQuery
+from dashanan.domain.provenance_record import ProvenanceRecord, SourceType
+from dashanan.domain.tenant_credential import sign_tenant_credential
+from dashanan.domain.zone import ZoneId
+
+PROTOCOL_VERSION = "2025-03-26"
+SERVER_NAME = "dashanan-memory"
+SERVER_VERSION = "0.3.0"
+
+_INDEXABLE_ZONES = frozenset(
+    {
+        ZoneId.EPISODIC,
+        ZoneId.SEMANTIC,
+        ZoneId.PROCEDURAL,
+        ZoneId.ENTITY,
+        ZoneId.CONSOLIDATION,
+    }
+)
+
+TOOL_DESCRIPTORS: list[dict[str, Any]] = [
+    {
+        "name": "memory_remember",
+        "description": (
+            "Store one memory item for the bound tenant. Use this when the user states a fact, "
+            "preference or event that should survive beyond the current context window. Write "
+            "the item's text as-is; the server records provenance and indexes it for later "
+            "semantic recall. Pass an idempotency_key to make client retries safe."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string", "description": "The memory content to store (non-empty)."},
+                "session_id": {
+                    "type": "string",
+                    "description": "Session the memory belongs to (default 'mcp').",
+                },
+                "zone_hint": {
+                    "type": "string",
+                    "description": (
+                        "Target zone wire value: '2-episodic' (default, durable, indexed) or "
+                        "'1-working' (session scratch only, not indexed)."
+                    ),
+                },
+                "idempotency_key": {
+                    "type": "string",
+                    "description": (
+                        "Client-generated key for one logical write; retries with the same key "
+                        "return the original outcome instead of writing again."
+                    ),
+                },
+            },
+            "required": ["text"],
+        },
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "memory_recall",
+        "description": (
+            "Retrieve the most relevant memories for a query, fitted to a token budget. Use this "
+            "before answering when earlier facts may not be in the current context window. "
+            "Returns items with their zone and a degraded flag listing unavailable zones."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "What to recall (non-empty)."},
+                "session_id": {
+                    "type": "string",
+                    "description": "Session to read from (default 'mcp').",
+                },
+                "token_budget": {
+                    "type": "integer",
+                    "description": "Maximum tokens the assembled context may use (default 2048).",
+                },
+                "max_items": {
+                    "type": "integer",
+                    "description": "Maximum number of items to return (default 20).",
+                },
+            },
+            "required": ["query"],
+        },
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "memory_stats",
+        "description": (
+            "Report how many items the bound tenant holds per memory zone and whether the engine "
+            "runs Shape A (in-process) or Shape B (Postgres). Use this to diagnose memory "
+            "availability before relying on recall."
+        ),
+        "inputSchema": {"type": "object", "properties": {}},
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+]
+
+
+class _ProtocolError(Exception):
+    """A JSON-RPC protocol-level failure (never a business failure)."""
+
+    def __init__(self, code: int, message: str) -> None:
+        """Store the JSON-RPC error code and message."""
+        super().__init__(message)
+        self.code = code
+
+
+class DashananMCPServer:
+    """Transport-agnostic MCP request handler over one `AppContext`."""
+
+    def __init__(self, app_context: AppContext, tenant_id: str = "mcp-default") -> None:
+        """Bind the server to one context and one tenant.
+
+        Args:
+            app_context: The composed Dashanan host context.
+            tenant_id: Tenant every tool call acts as (clients never pass it,
+                so one server instance cannot cross tenants).
+        """
+        if not tenant_id.strip():
+            raise ValueError("tenant_id must not be blank")
+        self._ctx = app_context
+        self._tenant_id = tenant_id
+        self._idempotency: dict[str, dict[str, Any]] = {}
+        self._lock = threading.Lock()
+        self._initialized = False
+
+    def handle(self, message: dict[str, Any]) -> Optional[dict[str, Any]]:
+        """Process one JSON-RPC message; return the response or None for notifications.
+
+        Args:
+            message: Parsed JSON-RPC object.
+
+        Returns:
+            Optional[dict[str, Any]]: The JSON-RPC response, or None for a notification.
+        """
+        if not isinstance(message, dict):
+            return self._error(None, -32600, "Invalid Request")
+        msg_id = message.get("id")
+        method = message.get("method")
+        params = message.get("params") or {}
+        if not isinstance(method, str):
+            return self._error(msg_id, -32600, "Invalid Request")
+        if method == "notifications/initialized":
+            self._initialized = True
+            return None
+        if msg_id is None:
+            return None
+        try:
+            if method == "initialize":
+                return self._result(msg_id, self._initialize(params))
+            if method == "ping":
+                return self._result(msg_id, {})
+            if method == "tools/list":
+                return self._result(msg_id, {"tools": TOOL_DESCRIPTORS})
+            if method == "tools/call":
+                return self._result(msg_id, self._call_tool(params))
+            return self._error(msg_id, -32601, f"Method not found: {method}")
+        except _ProtocolError as exc:
+            return self._error(msg_id, exc.code, str(exc))
+        except Exception as exc:  # noqa: BLE001 -- protocol envelope for unexpected failures
+            return self._error(msg_id, -32603, f"Internal error: {exc}")
+
+    def _initialize(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Build the initialize result (protocol version, capabilities, server info)."""
+        requested = params.get("protocolVersion")
+        return {
+            "protocolVersion": requested if isinstance(requested, str) and requested else PROTOCOL_VERSION,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+        }
+
+    def _call_tool(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Dispatch a tools/call request; schema problems raise _ProtocolError."""
+        name = params.get("name")
+        arguments = params.get("arguments") or {}
+        if not isinstance(name, str) or not name:
+            raise _ProtocolError(-32602, "tools/call requires a tool name")
+        if not isinstance(arguments, dict):
+            raise _ProtocolError(-32602, "tools/call arguments must be an object")
+        dispatch: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+            "memory_remember": self._tool_remember,
+            "memory_recall": self._tool_recall,
+            "memory_stats": self._tool_stats,
+        }
+        handler = dispatch.get(name)
+        if handler is None:
+            raise _ProtocolError(-32602, f"unknown tool: {name}")
+        return handler(arguments)
+
+    @staticmethod
+    def _require_text(arguments: dict[str, Any], key: str) -> str:
+        """Return a required string argument or raise -32602 (missing or wrong type)."""
+        value = arguments.get(key)
+        if not isinstance(value, str):
+            raise _ProtocolError(-32602, f"missing or non-string required argument '{key}'")
+        return value
+
+    @staticmethod
+    def _result(msg_id: Any, result: dict[str, Any]) -> dict[str, Any]:
+        """Wrap a result payload in a JSON-RPC response."""
+        return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+
+    @staticmethod
+    def _error(msg_id: Any, code: int, message: str) -> dict[str, Any]:
+        """Wrap a protocol error in a JSON-RPC response."""
+        return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+
+    @staticmethod
+    def _business_error(text: str) -> dict[str, Any]:
+        """Return an isError result for a business-level failure."""
+        return {"content": [{"type": "text", "text": text}], "isError": True}
+
+    @staticmethod
+    def _ok(payload: dict[str, Any]) -> dict[str, Any]:
+        """Return a success result carrying one JSON text block."""
+        return {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
+
+    def _tool_remember(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Store one item (episodic by default) with provenance and best-effort indexing."""
+        text = self._require_text(arguments, "text")
+        if not text.strip():
+            return self._business_error("text must not be blank")
+        session_id = str(arguments.get("session_id") or "mcp")
+        zone_hint = str(arguments.get("zone_hint") or "2-episodic")
+        idempotency_key = arguments.get("idempotency_key")
+        if idempotency_key:
+            with self._lock:
+                previous = self._idempotency.get(str(idempotency_key))
+            if previous is not None:
+                replay = dict(previous)
+                replay["idempotent_replay"] = True
+                return self._ok(replay)
+        timestamp = self._ctx.clock.now()
+        token_count = max(1, len(text.split()))
+        if zone_hint in ("2-episodic", "episodic"):
+            page = self._ctx.shape_a_episodic.fetch_page(self._tenant_id, session_id, 1)
+            seq = (page.items[0].seq + 1) if page.items else 0
+            item_id = str(uuid.uuid4())
+            episode = Episode(
+                tenant_id=self._tenant_id,
+                session_id=session_id,
+                episode_id=item_id,
+                seq=seq,
+                occurred_at=timestamp,
+                written_at=timestamp,
+                payload=text,
+                actors=(),
+                token_count=token_count,
+                state=EpisodeState.ACTIVE,
+            )
+            self._ctx.shape_a_episodic.append(episode)
+            source_zone = ZoneId.EPISODIC
+        else:
+            item_id = str(uuid.uuid4())
+            self._ctx.working_repository.put(
+                self._tenant_id, session_id, item_id, text, token_count
+            )
+            source_zone = ZoneId.WORKING
+        record = ProvenanceRecord.create(
+            tenant_id=self._tenant_id,
+            provenance_id=str(uuid.uuid4()),
+            item_id=item_id,
+            source_zone=source_zone,
+            source_type=SourceType.USER_STATED,
+            write_timestamp=timestamp,
+            actor="dashanan-mcp",
+            change="memory_remember",
+            retrieval_context_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        )
+        self._ctx.shape_a_provenance_conflict.append(record)
+        indexed = False
+        provider = self._ctx.embedding_provider
+        if (
+            provider is not None
+            and source_zone in _INDEXABLE_ZONES
+            and embedding_allowed(provider=provider, embedding_residency=None)
+        ):
+            try:
+                vector = tuple(provider.embed_text(text))
+                self._ctx.shape_a_retrieval_index.index_item(
+                    tenant_id=self._tenant_id,
+                    item_id=item_id,
+                    source_zone=source_zone,
+                    text=text,
+                    vector=vector,
+                    model_id=provider.model_id,
+                )
+                indexed = True
+            except Exception:  # noqa: BLE001 -- Zone 6 is a derived projection
+                indexed = False
+        outcome = {
+            "item_id": item_id,
+            "zone": source_zone.value,
+            "session_id": session_id,
+            "indexed": indexed,
+            "idempotent_replay": False,
+        }
+        if idempotency_key:
+            with self._lock:
+                self._idempotency[str(idempotency_key)] = dict(outcome)
+        return self._ok(outcome)
+
+    def _tool_recall(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Assemble a budget-fitted context slice for the query."""
+        query = self._require_text(arguments, "query")
+        if not query.strip():
+            return self._business_error("query must not be blank")
+        session_id = str(arguments.get("session_id") or "mcp")
+        token_budget = arguments.get("token_budget", 2048)
+        max_items = arguments.get("max_items", 20)
+        if not isinstance(token_budget, int) or isinstance(token_budget, bool) or not (1 <= token_budget <= 262144):
+            raise _ProtocolError(-32602, "token_budget must be an integer in 1..262144")
+        if not isinstance(max_items, int) or isinstance(max_items, bool) or not (1 <= max_items <= 500):
+            raise _ProtocolError(-32602, "max_items must be an integer in 1..500")
+        query_embedding: Optional[list[float]] = None
+        provider = self._ctx.embedding_provider
+        if provider is not None and embedding_allowed(provider=provider, embedding_residency=None):
+            try:
+                query_embedding = list(provider.embed_text(query))
+            except Exception:  # noqa: BLE001 -- degrade to lexical retrieval
+                query_embedding = None
+        credential = sign_tenant_credential(
+            secret=self._ctx.tenant_credential_signing_key,
+            tenant_id=self._tenant_id,
+            issued_at=self._ctx.clock.now(),
+        )
+        request = ContextAssemblyRequest(
+            tenant_id=self._tenant_id,
+            session_id=session_id,
+            task=query,
+            token_budget=token_budget,
+            query_embedding=query_embedding,
+            max_items=max_items,
+            tenant_credential=credential,
+        )
+        result = self._ctx.memory_orchestrator.assemble_context(request)
+        payload = {
+            "assembly_id": result.assembly_id,
+            "degraded": result.degraded,
+            "zones_unavailable": [zone.value for zone in result.zones_unavailable],
+            "items": [
+                {
+                    "item_id": item.item_id,
+                    "source_zone": item.source_zone.value,
+                    "payload": item.payload,
+                    "score": item.score,
+                }
+                for item in result.items
+            ],
+        }
+        return self._ok(payload)
+
+    def _tool_stats(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Report per-zone item counts for the bound tenant."""
+        query = ZoneQuery(
+            tenant_id=self._tenant_id,
+            task=None,
+            query_embedding=None,
+            max_items=500,
+            min_provenance_conf=0.0,
+        )
+        repositories = {
+            "working": self._ctx.working_repository,
+            "episodic": self._ctx.shape_a_episodic,
+            "semantic": self._ctx.shape_a_semantic,
+            "procedural": self._ctx.procedural_repository,
+            "entity": self._ctx.entity_memory_repository,
+            "retrieval_index": self._ctx.shape_a_retrieval_index,
+            "provenance": self._ctx.shape_a_provenance,
+        }
+        counts: dict[str, Any] = {}
+        for zone_name, repository in repositories.items():
+            try:
+                counts[zone_name] = len(repository.fetch(query))
+            except Exception:  # noqa: BLE001 -- one zone failing must not hide the rest
+                counts[zone_name] = None
+        return self._ok(
+            {
+                "tenant_id": self._tenant_id,
+                "shape": "shape_b" if self._ctx.postgres_available else "shape_a",
+                "embedding_model": (
+                    self._ctx.embedding_provider.model_id
+                    if self._ctx.embedding_provider is not None
+                    else None
+                ),
+                "zone_counts": counts,
+            }
+        )
+
+
+def run_stdio(server: DashananMCPServer, stdin: Any = None, stdout: Any = None) -> None:
+    """Serve newline-delimited JSON-RPC messages on stdio until EOF.
+
+    Args:
+        server: Configured MCP handler.
+        stdin: Input stream (defaults to ``sys.stdin``).
+        stdout: Output stream (defaults to ``sys.stdout``).
+    """
+    input_stream = stdin if stdin is not None else sys.stdin
+    output_stream = stdout if stdout is not None else sys.stdout
+    for line in input_stream:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            message = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            response: Optional[dict[str, Any]] = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": f"Parse error: {exc}"},
+            }
+        else:
+            response = server.handle(message)
+        if response is not None:
+            output_stream.write(json.dumps(response, ensure_ascii=False) + "\n")
+            output_stream.flush()
+
+
+def main() -> None:
+    """Entry point: build a Shape A context from the environment and serve stdio."""
+    tenant_credential_key = os.environ.get("DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY", "").strip()
+    jwt_key = os.environ.get("DASHANAN_JWT_SIGNING_KEY", "").strip()
+    context = build_app_context(
+        tenant_credential_signing_key=(
+            bytes.fromhex(tenant_credential_key) if tenant_credential_key else secrets.token_bytes(32)
+        ),
+        jwt_signing_key=bytes.fromhex(jwt_key) if jwt_key else secrets.token_bytes(32),
+        postgres_pool=None,
+    )
+    tenant_id = os.environ.get("DASHANAN_MCP_TENANT", "mcp-default").strip() or "mcp-default"
+    run_stdio(DashananMCPServer(context, tenant_id=tenant_id))
+
+
+if __name__ == "__main__":
+    main()

@@ -481,3 +481,22 @@ class TestContextAssemblyBuilderContract:
         )
         result = builder.build()
         assert result.zones_unavailable == [ZoneId.WORKING]
+
+
+class TestCandidateDeduplication:
+    def test_same_item_from_two_zones_appears_once_with_higher_score(self) -> None:
+        """A retrieval-index hit and its owning-zone hit dedupe by item_id."""
+        from dashanan.application.context_assembly_builder import ContextAssemblyBuilder
+        from dashanan.domain.memory_item import MemoryItem
+        from dashanan.domain.zone import ZoneId
+
+        builder = (
+            ContextAssemblyBuilder()
+            .with_token_budget(100)
+            .with_identifiers("a", "t")
+            .add_candidates([MemoryItem("i1", ZoneId.EPISODIC, "payload", token_count=5, score=0.2)])
+            .add_candidates([MemoryItem("i1", ZoneId.EPISODIC, "payload", token_count=5, score=0.9)])
+        )
+        result = builder.build()
+        assert [item.item_id for item in result.items] == ["i1"]
+        assert result.items[0].score == 0.9

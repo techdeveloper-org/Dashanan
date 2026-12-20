@@ -519,12 +519,13 @@ def test_platform_operator_credential_exempt_from_tenant_scope_match(client: Tes
 
 
 def test_readiness_report_reflects_postgres_availability(client: TestClient) -> None:
+    """Shape A adapters keep every zone healthy with no Postgres configured."""
     response = client.get("/readyz")
     assert response.status_code == 200
     body = response.json()
     assert body["ready"] is True
-    assert body["adapters"]["episodic"] == "degraded"
-    assert body["adapters"]["working"] == "healthy"
+    for zone in ("working", "procedural", "entity", "episodic", "semantic", "provenance", "consolidation"):
+        assert body["adapters"][zone] == "healthy"
 
 
 # --------------------------------------------------------------------------

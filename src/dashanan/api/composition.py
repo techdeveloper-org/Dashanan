@@ -58,6 +58,7 @@ nothing.
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
 import time
 from collections.abc import Callable, Generator
@@ -72,7 +73,20 @@ from dashanan.application.conflict_aware_zone_writes import (
     ConflictAwareEntityMemoryRepository,
     ConflictAwareSemanticRepository,
 )
-from dashanan.application.conflict_detection_sweep import ProvenanceRepositoryPort
+from dashanan.application.conflict_detection_sweep import (
+    ConflictDetectingProvenanceRepository,
+    ProvenanceRepositoryPort,
+)
+from dashanan.infrastructure.hybrid_retrieval_index_repository import HybridRetrievalIndexRepository
+from dashanan.infrastructure.in_memory_lexical_index import InMemoryLexicalIndex
+from dashanan.infrastructure.in_memory_shape_a_repositories import (
+    InMemoryConsolidationZoneRepository,
+    InMemoryEpisodicRepository,
+    InMemoryManifestRepository,
+    InMemoryProvenanceRepository,
+    InMemorySemanticRepository,
+)
+from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
 from dashanan.application.memory_orchestrator import MemoryOrchestrator
 from dashanan.application.subject_erasure_cascade import SubjectErasureCascadeService
 from dashanan.application.unified_subject_erasure_orchestrator import (
@@ -86,6 +100,11 @@ from dashanan.application.zone8_erasure_durability import (
     SqlErasureMarkerStore,
 )
 from dashanan.domain.ports import Clock, EventBus
+from dashanan.domain.embedding_provider import EmbeddingProvider
+from dashanan.infrastructure.arc_embedding_provider import (
+    DEFAULT_ARC_EMBEDDING_MODEL,
+    ArcEmbeddingProvider,
+)
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure import composition_root
 from dashanan.infrastructure.circuit_breaker import CircuitBreaker
@@ -203,6 +222,21 @@ class AppContext:
     unified_erasure_job_store: InMemorySubjectErasureJobStore
     zone8_erasure_marker_store: InMemoryErasureMarkerStore
 
+    # Shape A (embedded, offline) in-process adapters for the zones that are
+    # SQL-backed in Shape B: Zones 2 (Episodic), 3 (Semantic + FR-013 sweep),
+    # 7 (Provenance, plain and conflict-detecting) and the Zone 8 hot manifest.
+    # `make_*_dependency` returns these when Postgres is not configured so the
+    # host serves every zone with no network dependency (HLD Section 2, NFR-005).
+    shape_a_episodic: InMemoryEpisodicRepository
+    shape_a_semantic: InMemorySemanticRepository
+    shape_a_provenance: InMemoryProvenanceRepository
+    shape_a_provenance_conflict: ConflictDetectingProvenanceRepository
+    shape_a_semantic_aware: ConflictAwareSemanticRepository
+    shape_a_entity_aware: ConflictAwareEntityMemoryRepository
+    shape_a_manifest: InMemoryManifestRepository
+    shape_a_retrieval_index: HybridRetrievalIndexRepository
+    embedding_provider: Optional[EmbeddingProvider]
+
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
     """Attempt `composition_root.build_postgres_connection_pool()`; `None` on any failure.
@@ -229,12 +263,16 @@ def _try_build_postgres_pool() -> ConnectionPool | None:
         return None
 
 
+_EMBEDDING_PROVIDER_UNSET = object()
+
+
 def build_app_context(
     *,
     tenant_credential_signing_key: bytes,
     jwt_signing_key: bytes,
     zone8_object_store_dir: Path | None = None,
     postgres_pool: ConnectionPool | None | object = _try_build_postgres_pool,
+    embedding_provider: object = _EMBEDDING_PROVIDER_UNSET,
 ) -> AppContext:
     """Build the one `AppContext` this host's `app.py` depends on (AC-023-2, AC-023-3).
 
@@ -277,15 +315,52 @@ def build_app_context(
     clock = SystemClock()
     event_bus = NoOpEventBus()
 
+    resolved_pool = postgres_pool() if callable(postgres_pool) else postgres_pool  # type: ignore[operator,misc]
+    pool: ConnectionPool | None = resolved_pool  # type: ignore[assignment]
+    postgres_available = pool is not None
+    breaker = composition_root.build_postgres_circuit_breaker(clock) if postgres_available else None
+
     working_repository = WorkingMemoryLRURepository(clock=clock)
     procedural_repository = InMemoryProceduralMemoryRepository(event_bus=event_bus, clock=clock)
     entity_memory_repository = EntityMemoryRepository(clock=clock, event_bus=event_bus)
+
+    shape_a_episodic = InMemoryEpisodicRepository(clock=clock)
+    shape_a_semantic = InMemorySemanticRepository()
+    shape_a_provenance = InMemoryProvenanceRepository()
+    shape_a_provenance_conflict = ConflictDetectingProvenanceRepository(
+        wrapped=shape_a_provenance, clock=clock
+    )
+    shape_a_semantic_aware = ConflictAwareSemanticRepository(
+        semantic_repository=shape_a_semantic,
+        provenance_repository=shape_a_provenance_conflict,
+        clock=clock,
+    )
+    shape_a_entity_aware = ConflictAwareEntityMemoryRepository(
+        entity_memory_repository=entity_memory_repository,
+        provenance_repository=shape_a_provenance_conflict,
+        clock=clock,
+    )
+    shape_a_manifest = InMemoryManifestRepository()
+    object_store_dir = zone8_object_store_dir or Path(tempfile.mkdtemp(prefix="dashanan-zone8-"))
+    object_store = LocalObjectStore(object_store_dir)
+    shape_a_retrieval_index = HybridRetrievalIndexRepository(
+        vector_index=InMemoryVectorIndex(), lexical_index=InMemoryLexicalIndex()
+    )
+    shape_a_consolidation = InMemoryConsolidationZoneRepository(
+        manifest=shape_a_manifest, read_range=object_store.get_range
+    )
 
     zone_repositories: dict[ZoneId, object] = {
         ZoneId.WORKING: working_repository,
         ZoneId.PROCEDURAL: procedural_repository,
         ZoneId.ENTITY: entity_memory_repository,
     }
+    if not postgres_available:
+        zone_repositories[ZoneId.EPISODIC] = shape_a_episodic
+        zone_repositories[ZoneId.SEMANTIC] = shape_a_semantic
+        zone_repositories[ZoneId.RETRIEVAL_INDEX] = shape_a_retrieval_index
+        zone_repositories[ZoneId.PROVENANCE] = shape_a_provenance
+        zone_repositories[ZoneId.CONSOLIDATION] = shape_a_consolidation
     memory_orchestrator = composition_root.build_memory_orchestrator(
         zone_repositories=zone_repositories,
         event_bus=event_bus,
@@ -293,18 +368,18 @@ def build_app_context(
         tenant_credential_signing_key=tenant_credential_signing_key,
     )
 
-    # mypy note: `postgres_pool`'s testing-core DI seam accepts a duck-typed
-    # pool double (any object exposing `.connection(timeout=...)`), not only
-    # a real `ConnectionPool` -- mirrors the same pre-existing callable-union
-    # pattern `_try_build_postgres_connection`'s predecessor used for
-    # `postgres_connection` (see composition_root.py's own `SqlConnection`
-    # Protocol precedent for the same "structural type, not nominal" choice).
-    resolved_pool = postgres_pool() if callable(postgres_pool) else postgres_pool  # type: ignore[operator,misc]
-    pool: ConnectionPool | None = resolved_pool  # type: ignore[assignment]
-    postgres_available = pool is not None
-    breaker = composition_root.build_postgres_circuit_breaker(clock) if postgres_available else None
-
-    object_store_dir = zone8_object_store_dir or Path(tempfile.mkdtemp(prefix="dashanan-zone8-"))
+    if embedding_provider is _EMBEDDING_PROVIDER_UNSET:
+        configured_url = os.environ.get("DASHANAN_EMBEDDING_URL", "").strip()
+        resolved_provider: Optional[EmbeddingProvider] = (
+            ArcEmbeddingProvider(
+                base_url=configured_url,
+                model=os.environ.get("DASHANAN_EMBEDDING_MODEL", DEFAULT_ARC_EMBEDDING_MODEL),
+            )
+            if configured_url
+            else None
+        )
+    else:
+        resolved_provider = embedding_provider  # type: ignore[assignment]
 
     return AppContext(
         clock=clock,
@@ -318,12 +393,21 @@ def build_app_context(
         postgres_available=postgres_available,
         postgres_pool=pool,
         postgres_breaker=breaker,
-        zone8_object_store=LocalObjectStore(object_store_dir),
+        zone8_object_store=object_store,
         zone8_key_store=InMemorySubjectKeyStore(),
         zone8_subject_index=InMemoryZone8SubjectIndex(),
         zone8_job_store=InMemorySubjectErasureJobStore(),
         unified_erasure_job_store=InMemorySubjectErasureJobStore(),
         zone8_erasure_marker_store=InMemoryErasureMarkerStore(),
+        shape_a_episodic=shape_a_episodic,
+        shape_a_semantic=shape_a_semantic,
+        shape_a_provenance=shape_a_provenance,
+        shape_a_provenance_conflict=shape_a_provenance_conflict,
+        shape_a_semantic_aware=shape_a_semantic_aware,
+        shape_a_entity_aware=shape_a_entity_aware,
+        shape_a_manifest=shape_a_manifest,
+        shape_a_retrieval_index=shape_a_retrieval_index,
+        embedding_provider=resolved_provider,
     )
 
 
@@ -407,7 +491,7 @@ def make_provenance_repository_dependency(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
     ) -> ProvenanceRepositoryPort | None:
         if connection is None:
-            return None
+            return ctx.shape_a_provenance
         return composition_root.build_provenance_repository(
             connection, ctx.clock, detect_conflicts=False
         )
@@ -430,7 +514,7 @@ def make_episodic_repository_dependency(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
     ) -> composition_root.SqlEpisodicRepository | None:
         if connection is None:
-            return None
+            return ctx.shape_a_episodic  # type: ignore[return-value]
         return composition_root.build_episodic_repository(connection, ctx.clock)
 
     return get_episodic_repository
@@ -454,7 +538,7 @@ def make_semantic_repository_dependency(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
     ) -> ConflictAwareSemanticRepository | None:
         if connection is None:
-            return None
+            return ctx.shape_a_semantic_aware
         return composition_root.build_conflict_aware_semantic_repository(
             connection, connection, ctx.clock, detect_conflicts=True
         )
@@ -481,7 +565,7 @@ def make_conflict_aware_entity_repository_dependency(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
     ) -> ConflictAwareEntityMemoryRepository | None:
         if connection is None:
-            return None
+            return ctx.shape_a_entity_aware
         return composition_root.build_conflict_aware_entity_memory_repository(
             ctx.entity_memory_repository, connection, ctx.clock, detect_conflicts=True
         )
@@ -491,6 +575,7 @@ def make_conflict_aware_entity_repository_dependency(
 
 def make_manifest_repository_dependency(
     get_pooled_connection: Callable[[], Generator[psycopg.Connection | None, None, None]],
+    ctx: AppContext,
 ) -> Callable[..., SqlManifestRepository | None]:
     """Build the `get_manifest_repository` dependency (Zone 8's manifest table)."""
 
@@ -498,7 +583,7 @@ def make_manifest_repository_dependency(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
     ) -> SqlManifestRepository | None:
         if connection is None:
-            return None
+            return ctx.shape_a_manifest  # type: ignore[return-value]
         return SqlManifestRepository(connection=connection)
 
     return get_manifest_repository

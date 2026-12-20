@@ -83,6 +83,9 @@ from dashanan.application.conflict_aware_zone_writes import (
     _zone3_edge_item_id,
 )
 from dashanan.application.conflict_detection_sweep import ProvenanceRepositoryPort
+from dashanan.api.middleware import BodySizeLimitMiddleware, max_body_bytes_from_env
+from dashanan.application.residency_gate import embedding_allowed
+from dashanan.application.shape_a_lifecycle import worker_from_env
 from dashanan.application.unified_subject_erasure_orchestrator import (
     UnifiedSubjectErasureOrchestrator,
 )
@@ -152,6 +155,28 @@ def _memory_item_to_model(item: object, *, include_provenance: bool) -> sc.Memor
     )
 
 
+def _make_lifespan(worker: object) -> object:
+    """Return the app lifespan that starts/stops the Shape A lifecycle worker.
+
+    When no worker is configured (``DASHANAN_LIFECYCLE_INTERVAL`` unset or 0)
+    the lifespan is a no-op context.
+    """
+    if worker is None:
+        return None
+
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def lifespan(_app: object):
+        worker.start()
+        try:
+            yield
+        finally:
+            worker.stop(timeout=5.0)
+
+    return lifespan
+
+
 def create_app(app_context: AppContext | None = None) -> FastAPI:
     """Build the FastAPI app. `app_context` is a testing-core DI seam.
 
@@ -166,6 +191,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         tenant_credential_signing_key=load_tenant_credential_signing_key_from_env(),
         jwt_signing_key=load_jwt_signing_key_from_env(),
     )
+    lifecycle_worker = worker_from_env(ctx)
 
     # DASH-STORY-028-DEV: per-request Postgres dependency chain, bound to
     # this `ctx` -- mirrors `_require_scope`'s own bound-closure convention
@@ -180,7 +206,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     get_conflict_aware_entity_repository = make_conflict_aware_entity_repository_dependency(
         get_pooled_connection, ctx
     )
-    get_manifest_repository = make_manifest_repository_dependency(get_pooled_connection)
+    get_manifest_repository = make_manifest_repository_dependency(get_pooled_connection, ctx)
     get_zone8_consolidation_store = make_zone8_consolidation_store_dependency(
         get_manifest_repository, ctx
     )
@@ -202,6 +228,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         title="Dashanan Memory Orchestration API",
         version="1.0.0",
         description="FR-014 REST gateway (DASH-STORY-023). See docs/phase-1.5-api/openapi.yaml.",
+        lifespan=_make_lifespan(lifecycle_worker),
+    )
+    app.state.lifecycle_worker = lifecycle_worker
+    app.add_middleware(
+        BodySizeLimitMiddleware, max_body_bytes=max_body_bytes_from_env()
     )
 
     @app.exception_handler(PostgresUnavailableError)
@@ -267,13 +298,28 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         body: sc.AssembleContextRequest,
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
     ) -> Response:
+        query_embedding = body.query_embedding
+        if query_embedding is None and body.task and ctx.embedding_provider is not None:
+            residency_record = tenant_registry.get(caller.tenant_id)
+            residency = residency_record.embedding_residency if residency_record is not None else None
+            if not embedding_allowed(provider=ctx.embedding_provider, embedding_residency=residency):
+                logger.warning(
+                    "query embedding skipped: residency gate denied outbound call",
+                    extra={"tenant_id": caller.tenant_id, "residency": residency},
+                )
+            else:
+                try:
+                    query_embedding = list(ctx.embedding_provider.embed_text(body.task))
+                except Exception:  # noqa: BLE001 -- degrade to lexical-only retrieval
+                    logger.warning("query embedding failed; assembling without a vector", exc_info=True)
+                    query_embedding = None
         try:
             request = ContextAssemblyRequest(
                 tenant_id=caller.tenant_id,
                 session_id=body.session_id,
                 task=body.task,
                 token_budget=body.token_budget,
-                query_embedding=body.query_embedding,
+                query_embedding=query_embedding,
                 zones=[_WIRE_TO_DOMAIN_ZONE[z] for z in body.zones] if body.zones else None,
                 max_items=body.max_items,
                 min_provenance_conf=body.min_provenance_conf,
@@ -616,6 +662,47 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         status_code = 207 if zone3_edges_failed else 202
         return JSONResponse(status_code=status_code, content=receipt.model_dump(mode="json")), write_id
 
+    def _index_written_item(
+        app_ctx: object,
+        tenant_id: str,
+        item_id: str,
+        source_zone: ZoneId,
+        text: str,
+    ) -> None:
+        """Project one written item into Zone 6 when an embedding provider is bound.
+
+        Best-effort by design: a provider or index failure never fails the
+        accepted write (ADR-002's Zone 1 write already succeeded).
+        """
+        provider = getattr(app_ctx, "embedding_provider", None)
+        if provider is None or not text.strip():
+            return
+        if source_zone not in {
+            ZoneId.EPISODIC, ZoneId.SEMANTIC, ZoneId.PROCEDURAL,
+            ZoneId.ENTITY, ZoneId.CONSOLIDATION,
+        }:
+            return
+        residency_record = tenant_registry.get(tenant_id)
+        residency = residency_record.embedding_residency if residency_record is not None else None
+        if not embedding_allowed(provider=provider, embedding_residency=residency):
+            logger.warning(
+                "zone 6 indexing skipped: residency gate denied outbound call",
+                extra={"tenant_id": tenant_id, "item_id": item_id, "residency": residency},
+            )
+            return
+        try:
+            vector = tuple(provider.embed_text(text))
+            app_ctx.shape_a_retrieval_index.index_item(
+                tenant_id=tenant_id,
+                item_id=item_id,
+                source_zone=source_zone,
+                text=text,
+                vector=vector,
+                model_id=provider.model_id,
+            )
+        except Exception:  # noqa: BLE001 -- Zone 6 is a derived projection
+            logger.warning("zone 6 indexing skipped", extra={"item_id": item_id}, exc_info=True)
+
     def _do_write(
         caller: AuthenticatedCaller,
         body: sc.WriteMemoryRequest,
@@ -675,11 +762,22 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 from dashanan.domain.episode import Episode, EpisodeState
 
                 item_id = write_id
+                try:
+                    latest_page = episodic_repository.fetch_page(
+                        caller.tenant_id, body.session_id, 1
+                    )
+                    next_seq = latest_page.items[0].seq + 1 if latest_page.items else 0
+                except Exception:  # noqa: BLE001 -- fall back to first-slot insert
+                    logger.warning(
+                        "episodic seq lookup failed; defaulting to seq 0",
+                        extra={"tenant_id": caller.tenant_id},
+                    )
+                    next_seq = 0
                 episode = Episode(
                     tenant_id=caller.tenant_id,
                     session_id=body.session_id,
                     episode_id=item_id,
-                    seq=0,
+                    seq=next_seq,
                     occurred_at=body.content.occurred_at or ctx.clock.now(),
                     written_at=ctx.clock.now(),
                     payload=text,
@@ -726,6 +824,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             )
         )
         write_status_store.record(st.WriteStatusEntry(write_id=write_id, status="accepted", item_id=item_id))
+        _index_written_item(ctx, caller.tenant_id, item_id, source_zone, text)
         receipt = sc.WriteReceipt(write_id=write_id, accepted_at=ctx.clock.now())
         return JSONResponse(status_code=202, content=receipt.model_dump(mode="json")), write_id
 
@@ -1053,10 +1152,10 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             ready=True,
             adapters={
                 "working": "healthy", "procedural": "healthy", "entity": "healthy",
-                "episodic": "healthy" if ctx.postgres_available else "degraded",
-                "semantic": "healthy" if ctx.postgres_available else "degraded",
-                "provenance": "healthy" if ctx.postgres_available else "degraded",
-                "consolidation": "healthy" if ctx.postgres_available else "degraded",
+                "episodic": "healthy",
+                "semantic": "healthy",
+                "provenance": "healthy",
+                "consolidation": "healthy",
             },
         )
         return JSONResponse(status_code=200, content=report.model_dump(mode="json"))
