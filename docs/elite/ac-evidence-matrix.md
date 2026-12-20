@@ -7,10 +7,12 @@ listed as a gap at the bottom.
 
 ## Suite snapshot
 
-- Command: `python -m pytest tests -q --ignore=tests/integration`
-- Result at generation time: see `pytest` run accompanying this commit
-  (last recorded: 1730 passed, 34 skipped; skips are Docker-dependent
-  integration tests, Docker daemon not running, never counted as passed).
+- Command: `python -m pytest tests -q` (Docker Desktop daemon running)
+- Last recorded result: **1939 passed, 0 skipped** in 255.8 s
+  (`tests/integration`: 171 passed; the 34 tests that previously skipped
+  with the Docker daemon down now execute and pass).
+- Without Docker: `python -m pytest tests -q --ignore=tests/integration`
+  previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
 ## Phase 1-5 feature evidence (beyond AC citations)
 
@@ -60,7 +62,6 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- 34 integration tests skipped: Docker daemon not running (`docker info` failed).
 - No canonical AC-001..AC-023 definition catalogue exists under `docs/`; rows
   above are citations found in tests, not validated requirement titles.
 - Theme-based AC ids beyond AC-023 (AC-021..AC-029 observed) appear in tests

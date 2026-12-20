@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [UNRELEASED]
 
 ### Added
+- **Full suite green with Docker Desktop running**: `python -m pytest tests -q` ->
+  **1939 passed, 0 skipped** (255.8 s); `tests/integration` = 171 passed. The 34 tests that
+  previously skipped while the Docker daemon was down now execute and pass.
 - **Score-driven episodic rotation sweep (Shape A).** `make_episodic_rotation_sweep_job`
   computes `MemoryScore` via `MemoryScoreEngine` (Recency from `occurred_at` / 172800 s half-life,
   Frequency with f_cap 100 per HLD OAQ-20 [ASSUMED], Importance default 0.5, ProvenanceConfidence
