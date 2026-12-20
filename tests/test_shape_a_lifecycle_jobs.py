@@ -9,6 +9,7 @@ from dashanan.api.composition import AppContext, build_app_context
 from dashanan.application.shape_a_lifecycle import (
     build_shape_a_lifecycle_worker,
     make_episodic_backstop_job,
+    make_episodic_rotation_sweep_job,
     make_evict_expired_working_job,
     worker_from_env,
 )
@@ -176,14 +177,22 @@ def test_worker_from_env_builds_worker_with_configured_jobs(monkeypatch) -> None
     worker = worker_from_env(_ctx())
     assert worker is not None
     assert worker.interval_seconds == 5.0
-    assert worker.status()["jobs"] == ["evict_expired_working", "episodic_backstop"]
+    assert worker.status()["jobs"] == [
+        "evict_expired_working",
+        "episodic_rotation_sweep",
+        "episodic_backstop",
+    ]
 
 
 def test_build_shape_a_lifecycle_worker_registers_both_jobs() -> None:
     """Factory registers the two Shape A jobs and can run once."""
     worker = build_shape_a_lifecycle_worker(_ctx(), interval_seconds=2.5)
     outcomes = worker.run_once()
-    assert [o.name for o in outcomes] == ["evict_expired_working", "episodic_backstop"]
+    assert [o.name for o in outcomes] == [
+        "evict_expired_working",
+        "episodic_rotation_sweep",
+        "episodic_backstop",
+    ]
     assert all(o.ok for o in outcomes)
 
 
@@ -210,3 +219,52 @@ def test_create_app_lifespan_is_none_by_default(monkeypatch) -> None:
     monkeypatch.delenv("DASHANAN_LIFECYCLE_INTERVAL", raising=False)
     app = create_app(_ctx())
     assert app.state.lifecycle_worker is None
+
+
+def test_rotation_sweep_compresses_old_episodes_and_keeps_fresh_active() -> None:
+    """Score-driven sweep moves a long-idle episode to COMPRESSED only."""
+    clock = _MutableClock(_NOW)
+    ctx = _ctx(clock)
+    old_ep = _episode("t1", 0, _NOW - timedelta(days=120))
+    fresh_ep = _episode("t1", 1, _NOW - timedelta(minutes=1))
+    ctx.shape_a_episodic.append(old_ep)
+    ctx.shape_a_episodic.append(fresh_ep)
+    job = make_episodic_rotation_sweep_job(ctx)
+    outcome = job()
+    assert outcome["tenants"] == 1
+    assert outcome["evaluated"] == 2
+    assert outcome["compressed"] == 1
+    states = {e.episode_id: e.state for e in ctx.shape_a_episodic.all_episodes("t1")}
+    assert states[old_ep.episode_id] is EpisodeState.COMPRESSED
+    assert states[fresh_ep.episode_id] is EpisodeState.ACTIVE
+    assert job()["compressed"] == 0
+
+
+def test_rotation_sweep_skips_non_active_episodes() -> None:
+    """Compressed and archived episodes are never re-evaluated."""
+    clock = _MutableClock(_NOW)
+    ctx = _ctx(clock)
+    old = _NOW - timedelta(days=120)
+    ctx.shape_a_episodic.append(_episode("t1", 0, old, state=EpisodeState.COMPRESSED))
+    ctx.shape_a_episodic.append(_episode("t1", 1, old, state=EpisodeState.ARCHIVED))
+    job = make_episodic_rotation_sweep_job(ctx)
+    assert job() == {"tenants": 1, "evaluated": 0, "compressed": 0, "skipped": 0}
+
+
+def test_rotation_sweep_validates_parameters() -> None:
+    """Bad half-life, threshold, f_cap or access_count raise at build time."""
+    ctx = _ctx()
+    for kwargs in (
+        {"half_life_seconds": 0},
+        {"half_life_seconds": -1},
+        {"compress_threshold": 1.5},
+        {"compress_threshold": -0.1},
+        {"f_cap": 0},
+        {"access_count": -1},
+    ):
+        try:
+            make_episodic_rotation_sweep_job(ctx, **kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"expected ValueError for {kwargs}")

@@ -19,11 +19,20 @@ from typing import Any, Callable, Optional
 
 from dashanan.api.composition import AppContext
 from dashanan.application.lifecycle_worker import LifecycleWorker
+from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
 from dashanan.domain.episode import EpisodeState
+from dashanan.domain.rotation_state import (
+    RotationState,
+    RotationTransitionError,
+    guarded_transition,
+)
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_EPISODIC_CAPACITY_PER_TENANT = 100_000
+EPISODIC_HALF_LIFE_SECONDS = 172_800.0
+EPISODIC_COMPRESS_THRESHOLD = 0.35
+EPISODIC_F_CAP = 100
 
 
 def make_evict_expired_working_job(
@@ -117,6 +126,102 @@ def make_episodic_backstop_job(
     return job
 
 
+def make_episodic_rotation_sweep_job(
+    context: AppContext,
+    *,
+    half_life_seconds: float = EPISODIC_HALF_LIFE_SECONDS,
+    compress_threshold: float = EPISODIC_COMPRESS_THRESHOLD,
+    f_cap: int = EPISODIC_F_CAP,
+    access_count: int = 1,
+) -> Callable[[], dict[str, Any]]:
+    """Build the score-driven ACTIVE -> COMPRESSED episodic rotation sweep.
+
+    For every ACTIVE episode of every tenant, computes the composite
+    ``MemoryScore`` with ``MemoryScoreEngine`` (Recency from ``occurred_at``
+    against ``half_life_seconds``, Frequency from ``access_count`` and
+    ``f_cap``, Importance default 0.5, ProvenanceConfidence read from the
+    latest provenance record or 0.5 when absent, UserAffinity/TaskRelevance
+    absent because Shape A tracks no cosine calibration yet) and applies the
+    locked ``guarded_transition(ACTIVE -> COMPRESSED)`` when the score falls
+    below ``compress_threshold``.
+
+    Defaults follow HLD Section 12A / OAQ-20: Zone 2 half-life 172800 s,
+    compress threshold 0.35, f_cap 100 (OAQ-20 marks f_cap as an `[ASSUMED]`
+    starting value).
+
+    Args:
+        context: Shape A application context.
+        half_life_seconds: Episodic half-life; must be positive.
+        compress_threshold: Score below which an ACTIVE item is compressed.
+        f_cap: Frequency saturation cap; must be at least 1.
+        access_count: Access count used for the Frequency term (Shape A does
+            not track per-item reads yet); must be non-negative.
+
+    Returns:
+        Callable[[], dict[str, Any]]: Job returning tenants scanned,
+        evaluated and compressed counts.
+    """
+    if half_life_seconds <= 0:
+        raise ValueError(f"half_life_seconds must be positive, got {half_life_seconds}")
+    if not (0.0 <= compress_threshold <= 1.0):
+        raise ValueError(
+            f"compress_threshold must be in [0, 1], got {compress_threshold}"
+        )
+    if f_cap < 1:
+        raise ValueError(f"f_cap must be at least 1, got {f_cap}")
+    if access_count < 0:
+        raise ValueError(f"access_count must be non-negative, got {access_count}")
+
+    def job() -> dict[str, Any]:
+        engine = MemoryScoreEngine()
+        episodic = context.shape_a_episodic
+        provenance = context.shape_a_provenance_conflict
+        now = context.clock.now()
+        tenants = episodic.tenants()
+        evaluated = 0
+        compressed = 0
+        skipped = 0
+        for tenant_id in tenants:
+            for episode in episodic.all_episodes(tenant_id):
+                if episode.state is not EpisodeState.ACTIVE:
+                    continue
+                record = provenance.find_latest_by_item_id(tenant_id, episode.episode_id)
+                confidence = float(record.confidence) if record is not None else 0.5
+                inputs = ScoreInputs(
+                    dt_seconds=(now - episode.occurred_at).total_seconds(),
+                    half_life_seconds=half_life_seconds,
+                    access_count=access_count,
+                    f_cap=f_cap,
+                    importance_tag=None,
+                    provenance_confidence=confidence,
+                    user_cosine=None,
+                    task_cosine=None,
+                    cos_min=0.0,
+                    cos_max=1.0,
+                )
+                evaluated += 1
+                score = engine.score(inputs)
+                if score.value >= compress_threshold:
+                    continue
+                try:
+                    guarded_transition(RotationState.ACTIVE, RotationState.COMPRESSED)
+                except RotationTransitionError:
+                    skipped += 1
+                    continue
+                episodic.replace_episode(
+                    replace(episode, state=EpisodeState.COMPRESSED)
+                )
+                compressed += 1
+        return {
+            "tenants": len(tenants),
+            "evaluated": evaluated,
+            "compressed": compressed,
+            "skipped": skipped,
+        }
+
+    return job
+
+
 def build_shape_a_lifecycle_worker(
     context: AppContext,
     *,
@@ -124,7 +229,7 @@ def build_shape_a_lifecycle_worker(
     capacity_per_tenant: int = DEFAULT_EPISODIC_CAPACITY_PER_TENANT,
     max_age_seconds: Optional[float] = None,
 ) -> LifecycleWorker:
-    """Build a worker with both Shape A lifecycle jobs registered.
+    """Build a worker with the Shape A lifecycle jobs registered.
 
     Args:
         context: Shape A application context.
@@ -138,6 +243,7 @@ def build_shape_a_lifecycle_worker(
     return LifecycleWorker(
         {
             "evict_expired_working": make_evict_expired_working_job(context),
+            "episodic_rotation_sweep": make_episodic_rotation_sweep_job(context),
             "episodic_backstop": make_episodic_backstop_job(
                 context,
                 capacity_per_tenant=capacity_per_tenant,

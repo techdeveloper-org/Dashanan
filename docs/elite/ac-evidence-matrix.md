@@ -20,11 +20,12 @@ listed as a gap at the bottom.
 | Local embeddings via intel-arc | `src/dashanan/domain/embedding_provider.py`, `src/dashanan/infrastructure/arc_embedding_provider.py`, `tests/test_arc_embedding_provider.py` (6), `tests/test_shape_a_embedding_wiring.py` (3) |
 | MCP server (stdio JSON-RPC 2.0) | `src/dashanan/mcp/server.py`, `tests/test_dashanan_mcp.py` (11), `docs/mcp-server.md` |
 | Candidate dedupe (owning zone + Zone 6 projection) | `tests/test_memory_orchestrator.py::TestCandidateDeduplication` |
-| Lifecycle workers (working TTL + episodic backstop) | `src/dashanan/application/lifecycle_worker.py`, `src/dashanan/application/shape_a_lifecycle.py`, `tests/test_lifecycle_worker.py` (7), `tests/test_shape_a_lifecycle_jobs.py` (10), `docs/lifecycle-workers.md` |
+| Lifecycle workers (working TTL, score-driven episodic rotation sweep, OAQ-4 backstop) | `src/dashanan/application/lifecycle_worker.py`, `src/dashanan/application/shape_a_lifecycle.py`, `tests/test_lifecycle_worker.py` (7), `tests/test_shape_a_lifecycle_jobs.py` (13), `docs/lifecycle-workers.md` |
 | HTTP 413 body cap | `src/dashanan/api/middleware.py`, `tests/test_api_body_size_limit.py` (9) |
 | 429 write rate limit (pre-existing) | `tests/test_write_rate_limiter.py` |
 | DPDP residency gate (fail-closed) | `src/dashanan/application/residency_gate.py`, `tests/test_residency_gate.py` (8) |
 | Vector search perf (numpy fast path) | `tests/test_in_memory_vector_index_numpy.py` (8), `scripts/bench_vector_index.py`; measured p50 n=10k: 2.240 ms (numpy) vs 382.324 ms (reference) |
+| HTTP API latency (loopback uvicorn, 40 iters, `scripts/bench_api.py`) | with intel-arc `all-minilm-l6-v2`: GET /healthz p50 1.274 ms (p99 3.634), GET /readyz p50 1.046 ms (p99 2.264), POST /memory/write p50 9.963 ms (p99 29.277), POST /context/assemble p50 9.362 ms (p99 33.281). Lexical-only (no provider): write p50 2.675 ms (p99 27.247), assemble p50 2.481 ms (p99 23.053) |
 | Live e2e: MCP stdio + Dashanan + intel-arc `all-minilm-l6-v2` | initialize -> remember (indexed true) -> recall (degraded false, 1 item, "The launch code is cobalt") -> stats (shape_a, embedding_model all-minilm-l6-v2) in 1.2 s |
 
 ## AC citation table
@@ -64,6 +65,11 @@ listed as a gap at the bottom.
   above are citations found in tests, not validated requirement titles.
 - Theme-based AC ids beyond AC-023 (AC-021..AC-029 observed) appear in tests
   but were not in the original G7 list.
-- Score-driven `RotationEngine`/`ArchiveEngine` sweeps are not wired in Shape A
-  (only the OAQ-4 backstop job); SQL transition ports + timer wheel remain.
-- Live HTTP p50/p99 API latency benchmarks not yet measured (index-level only).
+- The score-driven Shape A sweep applies the `ACTIVE -> COMPRESSED` transition
+  directly in the episodic store; it does not use `RotationEngine`'s timer
+  wheel and `ArchiveEngine` / Zone 8 consolidation for `COMPRESSED -> ARCHIVED`
+  (OAQ-4 backstop covers archival). `f_cap = 100` is the HLD OAQ-20 [ASSUMED]
+  starting value; access_count is fixed at 1 because Shape A does not track
+  per-item reads yet.
+- HTTP p99 numbers include host/GC noise measured on a shared machine; treat
+  p50 as the stable signal.

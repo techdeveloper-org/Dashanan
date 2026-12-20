@@ -8,6 +8,7 @@ daemon thread: `dashanan.application.lifecycle_worker.LifecycleWorker`.
 | Job | What it does |
 |:--|:--|
 | `evict_expired_working` | Sweeps idle-TTL expiry for every `(tenant, session)` known to `WorkingMemoryLRURepository` |
+| `episodic_rotation_sweep` | Score-driven ACTIVE -> COMPRESSED transition (`MemoryScoreEngine`, threshold 0.35, half-life 172800 s, f_cap 100) |
 | `episodic_backstop` | OAQ-4 forced archive: episodes beyond `capacity_per_tenant` (oldest first) and/or older than `max_age_seconds` move to `EpisodeState.ARCHIVED` and are removed from the Zone 6 index; idempotent |
 
 ## Configuration (environment)

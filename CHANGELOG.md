@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [UNRELEASED]
 
 ### Added
+- **Score-driven episodic rotation sweep (Shape A).** `make_episodic_rotation_sweep_job`
+  computes `MemoryScore` via `MemoryScoreEngine` (Recency from `occurred_at` / 172800 s half-life,
+  Frequency with f_cap 100 per HLD OAQ-20 [ASSUMED], Importance default 0.5, ProvenanceConfidence
+  from the latest provenance record or 0.5) and applies the locked
+  `guarded_transition(ACTIVE -> COMPRESSED)` below threshold 0.35; registered in the lifecycle
+  worker between `evict_expired_working` and `episodic_backstop`.
+- **HTTP API benchmark** (`scripts/bench_api.py`, loopback uvicorn + urllib, 40 iterations).
+  With intel-arc `all-minilm-l6-v2`: GET /readyz p50 1.046 ms (p99 2.264), POST /memory/write
+  p50 9.963 ms (p99 29.277), POST /context/assemble p50 9.362 ms (p99 33.281). Lexical-only:
+  write p50 2.675 ms, assemble p50 2.481 ms.
 - **DPDP residency gate for outbound embedding calls (fail-closed).**
   `dashanan.application.residency_gate.embedding_allowed`: local (`is_local is True`) providers
   always pass; any other provider (including one missing `is_local`) is allowed only for tenants
