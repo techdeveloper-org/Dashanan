@@ -6,8 +6,9 @@ import json
 import re
 import time
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import jwt
 from fastapi.testclient import TestClient
@@ -144,11 +145,7 @@ def test_rotation_state_machine_rejects_illegal_transitions() -> None:
 
 
 def test_every_cited_ac_id_from_001_to_023_has_an_executable_test() -> None:
-    """Coverage gate: each cited AC-001..AC-023 appears in at least one test file.
-
-    AC ids with no definition anywhere in the repository are reported as an
-    explicit gap instead of being invented.
-    """
+    """Coverage gate: every SRS AC-001..AC-023 appears in at least one test file."""
     root = Path(__file__).resolve().parents[2]
     cited: set[str] = set()
     current = Path(__file__).resolve()
@@ -158,7 +155,6 @@ def test_every_cited_ac_id_from_001_to_023_has_an_executable_test() -> None:
         cited |= set(re.findall(r"AC-\d{3}", path.read_text(encoding="utf-8", errors="replace")))
     expected = {f"AC-{i:03d}" for i in range(1, 24)}
     undocumented = sorted(expected - cited)
-    documented_gaps = ["AC-018", "AC-019", "AC-020"]
-    assert undocumented == documented_gaps, (
+    assert undocumented == [], (
         "AC ids without any executable test citation: " + ", ".join(undocumented)
     )

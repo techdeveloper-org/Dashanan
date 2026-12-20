@@ -95,9 +95,8 @@ def _imported_module_names(source_path: Path) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            if node.module is not None:
-                names.append(node.module)
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            names.append(node.module)
     return names
 
 
@@ -158,7 +157,7 @@ class TestArchitectureFitnessScopedToStory:
     def test_entity_record_and_alias_trie_are_frozen_value_objects(self) -> None:
         for cls in (EntityAttributeRecord, EntityRecord):
             assert dataclasses.is_dataclass(cls)
-            params = getattr(cls, "__dataclass_params__")
+            params = cls.__dataclass_params__
             assert params.frozen is True, f"{cls.__name__} must be a frozen dataclass"
 
 
@@ -377,7 +376,7 @@ class TestEntityAttributeRecordAndEntityRecordRemainingBoundaryFields:
 
     def test_entity_attribute_record_rejects_blank_entity_id(self) -> None:
         with pytest.raises(
-            ValueError, match="EntityAttributeRecord.entity_id must not be blank"
+            ValueError, match="EntityAttributeRecord.entity_id must not be blank"  # noqa: RUF043
         ):
             EntityAttributeRecord(
                 tenant_id="tenant-1",
@@ -389,11 +388,11 @@ class TestEntityAttributeRecordAndEntityRecordRemainingBoundaryFields:
             )
 
     def test_entity_record_rejects_blank_tenant_id(self) -> None:
-        with pytest.raises(ValueError, match="EntityRecord.tenant_id must not be blank"):
+        with pytest.raises(ValueError, match="EntityRecord.tenant_id must not be blank"):  # noqa: RUF043
             EntityRecord(tenant_id="  ", entity_id="entity-1")
 
     def test_entity_record_rejects_blank_entity_id(self) -> None:
-        with pytest.raises(ValueError, match="EntityRecord.entity_id must not be blank"):
+        with pytest.raises(ValueError, match="EntityRecord.entity_id must not be blank"):  # noqa: RUF043
             EntityRecord(tenant_id="tenant-1", entity_id="")
 
 

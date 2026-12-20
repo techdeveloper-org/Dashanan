@@ -122,7 +122,7 @@ class FakeEpisodicCursor:
     the zone, however large `self.rows` grows.
     """
 
-    def __init__(self, store: "FakeEpisodicStore") -> None:
+    def __init__(self, store: FakeEpisodicStore) -> None:
         self._store = store
         self.executed: list[tuple[str, tuple[object, ...]]] = []
         self._last_result: list[tuple[object, ...]] = []
@@ -606,9 +606,8 @@ class TestArchitectureFitnessScopedToStory:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     @pytest.mark.parametrize("source_path", [EPISODE_FILE, EPISODIC_QUERY_FILE])
@@ -633,7 +632,7 @@ class TestArchitectureFitnessScopedToStory:
         import dataclasses
 
         assert dataclasses.is_dataclass(Episode)
-        params = getattr(Episode, "__dataclass_params__")
+        params = Episode.__dataclass_params__
         assert params.frozen is True
 
 

@@ -19,7 +19,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.application.conflict_aware_zone_writes import (
     ConflictAwareEntityMemoryRepository,
     ConflictAwareSemanticRepository,
@@ -27,6 +26,7 @@ from dashanan.application.conflict_aware_zone_writes import (
 from dashanan.application.conflict_detection_sweep import (
     ConflictDetectingProvenanceRepository,
 )
+from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.provenance_record import SourceType
 from dashanan.domain.semantic_memory import SemanticEdge

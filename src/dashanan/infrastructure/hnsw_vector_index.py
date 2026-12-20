@@ -1,21 +1,28 @@
-"""Optional hnswlib-backed VectorIndexPort adapter (HLD ADR-007, n >= 1e4).
+"""HNSW VectorIndexPort adapters + threshold switch (HLD ADR-007).
 
-`hnswlib` is an optional dependency: when it is not installed the adapter
-cannot be constructed and `build_vector_index` keeps the exact flat index
-(measured p50 2.240 ms at n=10,000 on the benchmark machine, well inside the
-HLD 12E 20 ms retrieval budget). Parameters follow the HLD: M=16,
-efConstruction=200, efSearch=64, cosine space, one index per tenant.
+Two HNSW backends share one interface:
+
+- ``hnswlib`` when the optional wheel is installed (fast C++ graph);
+- a pure-Python HNSW graph fallback (same M=16, efConstruction=200,
+  efSearch=64, cosine space) so ``DASHANAN_VECTOR_BACKEND=hnsw`` works on
+  machines where hnswlib cannot be built.
+
+``SwitchingVectorIndex`` keeps the exact flat index below ``threshold``
+vectors per tenant (default 10,000) and switches that tenant to the HNSW
+graph at/above the threshold.
 """
 
 from __future__ import annotations
 
+import heapq
+import math
+import random
 from typing import Any
 
 from dashanan.domain.vector_entry import VectorEntry
 
-_hnswlib: Any
 try:  # pragma: no cover - exercised only when the optional wheel is installed
-    import hnswlib as _hnswlib  # type: ignore[import-untyped, no-redef]
+    import hnswlib as _hnswlib  # type: ignore[import-untyped]
 except Exception:  # noqa: BLE001 -- optional dependency
     _hnswlib = None
 
@@ -30,19 +37,164 @@ def hnsw_available() -> bool:
     return _hnswlib is not None
 
 
+def hnsw_backend() -> str:
+    """Return which HNSW implementation ``HnswVectorIndex`` will use."""
+    return "hnswlib" if _hnswlib is not None else "pure-python"
+
+
+class _PyHnswGraph:
+    """Minimal pure-Python HNSW graph (cosine distance, unit-normalized vectors)."""
+
+    def __init__(
+        self,
+        dimension: int,
+        m: int = HNSW_M,
+        ef_construction: int = HNSW_EF_CONSTRUCTION,
+        ef_search: int = HNSW_EF_SEARCH,
+        seed: int = 1234,
+    ) -> None:
+        """Create an empty graph for one tenant."""
+        self.dimension = dimension
+        self.m = m
+        self.ef_construction = ef_construction
+        self.ef_search = ef_search
+        self._rng = random.Random(seed)
+        self._ml = 1.0 / math.log(m)
+        self._vectors: dict[int, tuple[float, ...]] = {}
+        self._levels: dict[int, int] = {}
+        self._links: dict[tuple[int, int], list[int]] = {}
+        self._deleted: set[int] = set()
+        self._entry: int | None = None
+        self._max_level = -1
+        self._next_label = 0
+
+    def add(self, label: int, vector: tuple[float, ...]) -> None:
+        """Insert one unit-normalized vector at a random level."""
+        norm = math.sqrt(sum(v * v for v in vector)) or 1.0
+        unit = tuple(v / norm for v in vector)
+        level = min(16, int(-math.log(max(1e-12, self._rng.random())) * self._ml))
+        self._vectors[label] = unit
+        self._levels[label] = level
+        self._deleted.discard(label)
+        if self._entry is None:
+            self._entry = label
+            self._max_level = level
+            for layer in range(level + 1):
+                self._links[(label, layer)] = []
+            return
+        current = self._entry
+        for layer in range(self._max_level, level, -1):
+            current = self._greedy(unit, current, layer)
+        for layer in range(min(level, self._max_level), -1, -1):
+            candidates = self._search_layer(unit, current, self.ef_construction, layer)
+            neighbors = self._select_neighbors(candidates, self.m, exclude=label)
+            self._links[(label, layer)] = neighbors
+            for neighbor in neighbors:
+                neighbor_links = self._links.setdefault((neighbor, layer), [])
+                if label not in neighbor_links:
+                    neighbor_links.append(label)
+                if len(neighbor_links) > self.m:
+                    scored = sorted(
+                        neighbor_links,
+                        key=lambda candidate: self._distance(unit, self._vectors[candidate]),
+                    )[: self.m]
+                    self._links[(neighbor, layer)] = scored
+            if candidates:
+                current = candidates[0][1]
+        if level > self._max_level:
+            self._entry = label
+            self._max_level = level
+
+    def remove(self, label: int) -> None:
+        """Tombstone one label so it is skipped in results."""
+        self._deleted.add(label)
+
+    def search(self, vector: tuple[float, ...], top_k: int) -> list[int]:
+        """Return up to ``top_k`` labels by ascending cosine distance."""
+        if self._entry is None:
+            return []
+        norm = math.sqrt(sum(v * v for v in vector)) or 1.0
+        unit = tuple(v / norm for v in vector)
+        current = self._entry
+        for layer in range(self._max_level, 0, -1):
+            current = self._greedy(unit, current, layer)
+        candidates = self._search_layer(unit, current, max(self.ef_search, top_k), 0)
+        ordered = [label for _dist, label in candidates if label not in self._deleted]
+        return ordered[:top_k]
+
+    def _select_neighbors(
+        self, candidates: list[tuple[float, int]], m: int, exclude: int | None = None
+    ) -> list[int]:
+        """HNSW neighbour-selection heuristic with diversity (Algorithm 4)."""
+        selected: list[int] = []
+        for distance, candidate in candidates:
+            if candidate == exclude:
+                continue
+            if len(selected) >= m:
+                break
+            if all(
+                self._distance(self._vectors[candidate], self._vectors[other]) > distance
+                for other in selected
+            ):
+                selected.append(candidate)
+        if len(selected) < m:
+            for _distance, candidate in candidates:
+                if candidate != exclude and candidate not in selected:
+                    selected.append(candidate)
+                if len(selected) >= m:
+                    break
+        return selected
+
+    def _distance(self, a: tuple[float, ...], b: tuple[float, ...]) -> float:
+        return 1.0 - sum(x * y for x, y in zip(a, b, strict=True))
+
+    def _greedy(self, query: tuple[float, ...], entry: int, layer: int) -> int:
+        current = entry
+        current_distance = self._distance(query, self._vectors[current])
+        improved = True
+        while improved:
+            improved = False
+            for neighbor in self._links.get((current, layer), []):
+                distance = self._distance(query, self._vectors[neighbor])
+                if distance < current_distance:
+                    current_distance = distance
+                    current = neighbor
+                    improved = True
+        return current
+
+    def _search_layer(
+        self, query: tuple[float, ...], entry: int, ef: int, layer: int
+    ) -> list[tuple[float, int]]:
+        visited = {entry}
+        entry_distance = self._distance(query, self._vectors[entry])
+        candidates: list[tuple[float, int]] = [(entry_distance, entry)]
+        best: list[tuple[float, int]] = [(-entry_distance, entry)]
+        while candidates:
+            distance, current = heapq.heappop(candidates)
+            worst_distance = -best[0][0]
+            if len(best) >= ef and distance > worst_distance:
+                break
+            for neighbor in self._links.get((current, layer), []):
+                if neighbor in visited:
+                    continue
+                visited.add(neighbor)
+                neighbor_distance = self._distance(query, self._vectors[neighbor])
+                if len(best) < ef or neighbor_distance < -best[0][0]:
+                    heapq.heappush(candidates, (neighbor_distance, neighbor))
+                    heapq.heappush(best, (-neighbor_distance, neighbor))
+                    if len(best) > ef:
+                        heapq.heappop(best)
+        return sorted(((-neg_distance, label) for neg_distance, label in best))
+
+
 class HnswVectorIndex:
-    """Per-tenant HNSW graph index implementing the VectorIndexPort methods."""
+    """Per-tenant HNSW index: hnswlib when installed, pure-Python graph otherwise."""
 
     def __init__(self, m: int = HNSW_M, ef_construction: int = HNSW_EF_CONSTRUCTION) -> None:
-        """Create an empty adapter.
-
-        Raises:
-            RuntimeError: If hnswlib is not installed.
-        """
-        if _hnswlib is None:
-            raise RuntimeError("hnswlib is not installed; use InMemoryVectorIndex")
+        """Create an empty adapter."""
         self._m = m
         self._ef_construction = ef_construction
+        self._backend = hnsw_backend()
         self._indices: dict[str, Any] = {}
         self._dimensions: dict[str, int] = {}
         self._id_to_item: dict[str, dict[int, str]] = {}
@@ -58,14 +210,19 @@ class HnswVectorIndex:
                 f"got {dimension}"
             )
         if tenant_id not in self._indices:
-            index = _hnswlib.Index(space="cosine", dim=dimension)
-            index.init_index(
-                max_elements=HNSW_SWITCH_THRESHOLD,
-                ef_construction=self._ef_construction,
-                M=self._m,
-            )
-            index.set_ef(HNSW_EF_SEARCH)
-            self._indices[tenant_id] = index
+            if self._backend == "hnswlib":
+                index = _hnswlib.Index(space="cosine", dim=dimension)
+                index.init_index(
+                    max_elements=HNSW_SWITCH_THRESHOLD,
+                    ef_construction=self._ef_construction,
+                    M=self._m,
+                )
+                index.set_ef(HNSW_EF_SEARCH)
+                self._indices[tenant_id] = index
+            else:
+                self._indices[tenant_id] = _PyHnswGraph(
+                    dimension, m=self._m, ef_construction=self._ef_construction
+                )
             self._dimensions[tenant_id] = dimension
             self._id_to_item[tenant_id] = {}
             self._item_to_id[tenant_id] = {}
@@ -83,11 +240,14 @@ class HnswVectorIndex:
             self._next_label[entry.tenant_id] = label + 1
             labels[entry.item_id] = label
             self._id_to_item[entry.tenant_id][label] = entry.item_id
-        index.add_items([list(entry.vector)], [label])
+        if self._backend == "hnswlib":
+            index.add_items([list(entry.vector)], [label])
+        else:
+            index.add(label, tuple(entry.vector))
         self._vectors[entry.tenant_id][entry.item_id] = tuple(entry.vector)
 
     def search(self, tenant_id: str, query_vector: tuple[float, ...], top_k: int) -> list[str]:
-        """Approximate cosine search inside one tenant's graph."""
+        """Nearest-neighbour cosine search inside one tenant's graph."""
         if not tenant_id.strip():
             raise ValueError("HnswVectorIndex.search requires a non-blank tenant_id")
         if not query_vector:
@@ -97,28 +257,84 @@ class HnswVectorIndex:
         index = self._indices.get(tenant_id)
         if index is None:
             return []
-        labels, _distances = index.knn_query([list(query_vector)], k=min(top_k, len(self._vectors[tenant_id])))
+        limit = min(top_k, len(self._vectors[tenant_id]))
+        if self._backend == "hnswlib":
+            labels, _distances = index.knn_query([list(query_vector)], k=limit)
+            raw_labels = [int(label) for label in labels[0]]
+        else:
+            raw_labels = index.search(tuple(query_vector), limit)
         id_map = self._id_to_item[tenant_id]
-        return [id_map[int(label)] for label in labels[0]]
+        return [id_map[label] for label in raw_labels if label in id_map]
 
     def delete(self, tenant_id: str, item_id: str) -> None:
         """Remove one entry from the tenant's graph if present."""
         if not tenant_id.strip():
             raise ValueError("HnswVectorIndex.delete requires a non-blank tenant_id")
-        index = self._indices.get(tenant_id)
         labels = self._item_to_id.get(tenant_id, {})
         label: int | None = labels.pop(item_id, None)
+        index = self._indices.get(tenant_id)
         if index is not None and label is not None:
-            index.mark_deleted(label)
+            if self._backend == "hnswlib":
+                index.mark_deleted(label)
+            else:
+                index.remove(label)
             self._id_to_item[tenant_id].pop(label, None)
             self._vectors[tenant_id].pop(item_id, None)
+
+
+class SwitchingVectorIndex:
+    """Flat exact index below ``threshold`` per tenant, HNSW at/above."""
+
+    def __init__(self, flat: Any, hnsw: Any, threshold: int = HNSW_SWITCH_THRESHOLD) -> None:
+        """Compose the two backends with a per-tenant size threshold."""
+        if threshold <= 0:
+            raise ValueError(f"threshold must be positive, got {threshold}")
+        self._flat = flat
+        self._hnsw = hnsw
+        self._threshold = threshold
+        self._items: dict[str, set[str]] = {}
+        self._hnsw_ready: set[str] = set()
+
+    def upsert(self, entry: VectorEntry) -> None:
+        """Index into the flat store and (when active) the HNSW graph."""
+        self._flat.upsert(entry)
+        items = self._items.setdefault(entry.tenant_id, set())
+        items.add(entry.item_id)
+        if entry.tenant_id in self._hnsw_ready:
+            self._hnsw.upsert(entry)
+            return
+        if len(items) >= self._threshold:
+            self._build_hnsw(entry.tenant_id)
+
+    def _build_hnsw(self, tenant_id: str) -> None:
+        """Replay the tenant's flat entries into the HNSW graph."""
+        for existing in self._flat.entries(tenant_id):
+            self._hnsw.upsert(existing)
+        self._hnsw_ready.add(tenant_id)
+
+    def search(self, tenant_id: str, query_vector: tuple[float, ...], top_k: int) -> list[str]:
+        """Search via HNSW when the tenant is over threshold, flat otherwise."""
+        if tenant_id in self._hnsw_ready:
+            return list(self._hnsw.search(tenant_id, query_vector, top_k))
+        return list(self._flat.search(tenant_id, query_vector, top_k))
+
+    def delete(self, tenant_id: str, item_id: str) -> None:
+        """Delete from both stores and fall back to flat below the threshold."""
+        self._flat.delete(tenant_id, item_id)
+        items = self._items.get(tenant_id)
+        if items is not None:
+            items.discard(item_id)
+        if tenant_id in self._hnsw_ready:
+            self._hnsw.delete(tenant_id, item_id)
+            if items is None or len(items) < self._threshold:
+                self._hnsw_ready.discard(tenant_id)
 
 
 def build_vector_index(backend: str | None = None) -> Any:
     """Build the vector index backend: ``flat`` (default), ``hnsw`` or ``auto``.
 
-    ``auto`` uses hnswlib when importable, otherwise falls back to the flat
-    exact index. Unknown backend names raise ValueError (fail-closed).
+    ``auto`` wires the threshold switch: exact flat below 10,000 vectors per
+    tenant, HNSW at/above. Unknown backend names raise ValueError.
     """
     from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
 
@@ -126,7 +342,9 @@ def build_vector_index(backend: str | None = None) -> Any:
     if resolved == "flat":
         return InMemoryVectorIndex()
     if resolved == "auto":
-        return HnswVectorIndex() if hnsw_available() else InMemoryVectorIndex()
+        return SwitchingVectorIndex(
+            flat=InMemoryVectorIndex(), hnsw=HnswVectorIndex(), threshold=HNSW_SWITCH_THRESHOLD
+        )
     if resolved == "hnsw":
         return HnswVectorIndex()
     raise ValueError(f"unknown vector backend: {backend!r}")

@@ -175,8 +175,7 @@ class TestFileDisjointnessRotationStateUntouched:
     """
 
     def test_rotation_state_module_still_has_no_archived_transition(self) -> None:
-        from dashanan.domain.rotation_state import guarded_transition
-        from dashanan.domain.rotation_state import RotationTransitionError
+        from dashanan.domain.rotation_state import RotationTransitionError, guarded_transition
 
         with pytest.raises(RotationTransitionError):
             guarded_transition(RotationState.COMPRESSED, RotationState.ARCHIVED)

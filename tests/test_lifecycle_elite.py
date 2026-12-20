@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any, Sequence
+from typing import Any
 
 from dashanan.api.composition import AppContext, build_app_context
 from dashanan.application.provenance_outbox import ProvenanceOutboxRelay
@@ -51,7 +52,6 @@ class _LocalProvider:
 
 def _ctx(provider: object = None) -> AppContext:
     """Build a Shape A context with a mutable clock."""
-    import dataclasses
 
     ctx = build_app_context(
         tenant_credential_signing_key=_TENANT_CREDENTIAL_KEY,
@@ -218,3 +218,44 @@ def test_index_maintenance_without_provider_is_a_noop() -> None:
     """No embedding provider means no index maintenance work."""
     ctx = _ctx(provider=None)
     assert make_index_maintenance_job(ctx)() == {"reindexed": 0, "dropped": 0}
+
+
+def test_recall_increments_episodic_access_count() -> None:
+    """Assembling an episodic candidate bumps its access count for the score."""
+    from dashanan.application.context_assembly_request import ContextAssemblyRequest
+    from dashanan.domain.tenant_credential import sign_tenant_credential
+
+    ctx = _ctx(provider=None)
+    episode = _episode(0, _NOW, token_count=20)
+    ctx.shape_a_episodic.append(episode)
+    assert ctx.shape_a_episodic.access_count("t1", episode.episode_id) == 1
+    credential = sign_tenant_credential(
+        secret=_TENANT_CREDENTIAL_KEY,
+        tenant_id="t1",
+        issued_at=datetime.now(UTC),
+    )
+    ctx.memory_orchestrator.assemble_context(
+        ContextAssemblyRequest(
+            tenant_id="t1",
+            session_id="s1",
+            task="payload",
+            token_budget=512,
+            zones=[ZoneId.EPISODIC],
+            tenant_credential=credential,
+        )
+    )
+    assert ctx.shape_a_episodic.access_count("t1", episode.episode_id) == 2
+
+
+def test_worker_from_env_rejects_invalid_f_cap(monkeypatch) -> None:
+    """DASHANAN_EPISODIC_F_CAP must parse as an integer."""
+    from dashanan.application.shape_a_lifecycle import worker_from_env
+
+    monkeypatch.setenv("DASHANAN_LIFECYCLE_INTERVAL", "5")
+    monkeypatch.setenv("DASHANAN_EPISODIC_F_CAP", "abc")
+    try:
+        worker_from_env(_ctx(provider=None))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid f_cap must raise ValueError")

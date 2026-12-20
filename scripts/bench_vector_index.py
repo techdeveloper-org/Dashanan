@@ -46,7 +46,7 @@ def _bench(index: InMemoryVectorIndex, queries: list[tuple[float, ...]], top_k: 
         samples.append((time.perf_counter() - start) * 1000.0)
     samples.sort()
     p50 = statistics.median(samples)
-    p99 = samples[min(len(samples) - 1, int(round(0.99 * (len(samples) - 1))))]
+    p99 = samples[min(len(samples) - 1, round(0.99 * (len(samples) - 1)))]
     return p50, p99
 
 

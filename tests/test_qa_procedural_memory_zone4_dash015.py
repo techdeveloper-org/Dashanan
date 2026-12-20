@@ -69,7 +69,6 @@ from dashanan.domain.procedural_memory_ports import ProcedureRepositoryPort
 from dashanan.domain.procedure import Procedure, ProcedureState, hash_task_signature
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.in_memory_procedural_memory_repository import (
-    PROJECTION_EVENT_TYPE,
     InMemoryProceduralMemoryRepository,
 )
 from dashanan.infrastructure.noop_event_bus import NoOpEventBus
@@ -139,17 +138,17 @@ class TestProcedureBoundaryMatrix:
     """
 
     def test_rejects_blank_tenant_id(self) -> None:
-        with pytest.raises(ValueError, match="Procedure.tenant_id must not be blank"):
+        with pytest.raises(ValueError, match="Procedure.tenant_id must not be blank"):  # noqa: RUF043
             _procedure(tenant_id="   ")
 
     def test_rejects_blank_task_signature_hash(self) -> None:
         with pytest.raises(
-            ValueError, match="Procedure.task_signature_hash must not be blank"
+            ValueError, match="Procedure.task_signature_hash must not be blank"  # noqa: RUF043
         ):
             _procedure(task_signature_hash="")
 
     def test_rejects_empty_steps(self) -> None:
-        with pytest.raises(ValueError, match="Procedure.steps must not be empty"):
+        with pytest.raises(ValueError, match="Procedure.steps must not be empty"):  # noqa: RUF043
             _procedure(steps=())
 
     def test_rejects_negative_failure_count(self) -> None:

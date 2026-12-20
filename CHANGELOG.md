@@ -4,6 +4,37 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.1] - 2026-12-20
+
+### Follow-up: remaining gaps closed
+
+- **AC-018 promotion-before-eviction**: `make_working_promotion_job` (hld PromoteThreshold 0.70)
+  commits the Zone 2 episode write, publishes `memory.promoted`, then evicts from Zone 1 in that
+  order; promotion reads items without the expiry sweep so an item eligible for both is promoted
+  first. Worker registers `working_promotion` before `evict_expired_working`.
+- **AC-019 regulated identifier tokenization**: `domain/identifier_tokenizer.py` detects Aadhaar
+  (Verhoeff checksum), PAN and Luhn-valid card numbers, replacing them with deterministic
+  `[REGULATED:<kind>:<hash12>]` tokens before any persistence in `POST /memory/write` and MCP
+  `memory_remember`; surrounding text persists unredacted. API episodic/working writes now also
+  create a provenance record (AC-007/AC-010).
+- **AC-020 evidence**: `score:explain` terms bounded in [0,1], weights sum to 1 (test added;
+  per-term placeholder mirror remains documented).
+- **SRS AC definitions**: all 23 AC rows parsed from `SRS.md` into the generated evidence matrix
+  (previously the definitions were missed because SRS.md lives at the repo root).
+- **HNSW without hnswlib**: pure-Python HNSW graph fallback (M=16, efC=200, efS=64, diversity
+  heuristic; recall 1.0 dim=4 / 0.96 dim=12 on clustered test data) + `SwitchingVectorIndex`
+  (flat below 10,000 vectors per tenant, HNSW at/above; `DASHANAN_VECTOR_BACKEND=auto`).
+- **Load test**: `scripts/load_test_api.py` (16 workers x 25 iterations = 1200 requests, 0 errors,
+  193.6 req/s; lexical-only assemble p99 91 ms / write p99 173 ms; with intel-arc embeddings
+  8 workers: assemble p99 177 ms, write p99 156 ms). Recorded p99 exceedance of the 150 ms
+  Profile C SLO under real embeddings concurrency.
+- **Access counts + tuning**: `InMemoryEpisodicRepository.record_access/access_count`,
+  orchestrator reads increment them, rotation sweep uses the count; `DASHANAN_EPISODIC_F_CAP`
+  env override.
+- **Tooling**: ruff clean across `src`, `tests` and `scripts` (218 findings auto-fixed, 13 manual);
+  mypy strict clean (113 files); stray `infra` file removed; version 0.4.1 aligned.
+- **Full suite (Docker up)**: 2010 passed, 0 skipped, 0 failed in 396 s.
+
 ## [0.4.0] - 2026-12-20
 
 ### Elite completion follow-up (verified against `docs/elite/elite-completion-prompt.md`)

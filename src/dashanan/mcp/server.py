@@ -39,6 +39,7 @@ from dashanan.application.audit_log import AuditLogger, audit_logger_from_env
 from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.application.residency_gate import embedding_allowed
 from dashanan.domain.episode import Episode, EpisodeState
+from dashanan.domain.identifier_tokenizer import tokenize_regulated_identifiers
 from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.provenance_record import ProvenanceRecord, SourceType
 from dashanan.domain.tenant_credential import sign_tenant_credential
@@ -46,7 +47,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.0"
+SERVER_VERSION = "0.4.1"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -370,6 +371,7 @@ class DashananMCPServer:
         text = self._require_text(arguments, "text")
         if not text.strip():
             return self._business_error("text must not be blank")
+        text, _tokenized_count = tokenize_regulated_identifiers(text)
         session_id = str(arguments.get("session_id") or "mcp")
         zone_hint = str(arguments.get("zone_hint") or "2-episodic")
         idempotency_key = arguments.get("idempotency_key")

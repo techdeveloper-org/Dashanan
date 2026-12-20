@@ -85,7 +85,6 @@ from dashanan.infrastructure.local_object_store import LocalObjectStore
 from dashanan.infrastructure.local_tenant_bucket_provisioner import (
     LocalTenantBucketProvisioner,
 )
-from dashanan.infrastructure.sql_manifest_repository import SqlManifestRepository
 
 _FIXED_TS = datetime(2026, 1, 1, tzinfo=UTC)
 _TENANT = "tenant-1"
@@ -130,7 +129,7 @@ class FakeCursor:
     coverage -- a permissive fake is what let the original defect ship).
     """
 
-    def __init__(self, store: "FakeSqlStore") -> None:
+    def __init__(self, store: FakeSqlStore) -> None:
         self._store = store
         self._last_result: list[tuple[object, ...]] = []
 
@@ -205,7 +204,7 @@ class _InMemoryManifestPort:
     def find_by_item_id(self, tenant_id: str, item_id: str) -> object | None:
         return self._entries.get((tenant_id, item_id))
 
-    def insert_batch(self, entries) -> None:  # noqa: ANN001 -- Sequence[ManifestEntry]
+    def insert_batch(self, entries) -> None:
         for entry in entries:
             self._entries[(entry.tenant_id, entry.item_id)] = entry
 
@@ -548,10 +547,10 @@ class TestMustNotDeviateItem1NoInPlaceBlobRewrite:
         # Replace the composed Zone8ConsolidationStore with one that raises on
         # any write/read call -- if erase_subject touched either, this would fail.
         class _ExplodingZone8Store:
-            def consolidate_batch(self, items):  # noqa: ANN001, D401
+            def consolidate_batch(self, items):
                 raise AssertionError("erase_subject must never call consolidate_batch")
 
-            def read_blob_range(self, tenant_id, item_id):  # noqa: ANN001, D401
+            def read_blob_range(self, tenant_id, item_id):
                 raise AssertionError("erase_subject must never call read_blob_range")
 
         archiver._zone8_store = _ExplodingZone8Store()  # type: ignore[attr-defined]
@@ -667,13 +666,13 @@ class TestZone8CryptoShreddingStoreErrorPropagation:
         archiver, _, _ = _archiver(tmp_path)
 
         class _ExplodingKeyStore:
-            def get_or_create_key(self, tenant_id, subject_id):  # noqa: ANN001
+            def get_or_create_key(self, tenant_id, subject_id):
                 raise Zone8CryptoShreddingStoreError("key store unreachable")
 
-            def get_key(self, tenant_id, subject_id):  # noqa: ANN001
+            def get_key(self, tenant_id, subject_id):
                 raise Zone8CryptoShreddingStoreError("key store unreachable")
 
-            def destroy_key(self, tenant_id, subject_id):  # noqa: ANN001
+            def destroy_key(self, tenant_id, subject_id):
                 raise Zone8CryptoShreddingStoreError("key store unreachable")
 
         archiver._key_store = _ExplodingKeyStore()  # type: ignore[attr-defined]

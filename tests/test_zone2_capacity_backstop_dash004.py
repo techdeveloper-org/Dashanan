@@ -45,7 +45,6 @@ import pytest
 from dashanan.application.zone2_capacity_backstop_sweep import (
     BackstopSweepResult,
     EvictionFailure,
-    EvictionOutcome,
     Zone2BackstopPortError,
     Zone2CapacityBackstopSweep,
 )
@@ -372,7 +371,7 @@ class TestAC002CAP1SweepCapacityAndMaxAgeTriggers:
             _candidate("keep-high", memory_score=0.9),
             _candidate("evict-low", memory_score=0.1),
         ]
-        sweep, _cfg, _src, eviction, dpdp, bus = _make_sweep(
+        sweep, _cfg, _src, eviction, _dpdp, bus = _make_sweep(
             configs=[_default_config(cap=1)], candidates=candidates
         )
 
@@ -388,7 +387,7 @@ class TestAC002CAP1SweepCapacityAndMaxAgeTriggers:
         candidates = [
             _candidate("aged-compressed", is_compressed=True, age_seconds=200 * 86400)
         ]
-        sweep, *_r, eviction, dpdp, bus = _make_sweep(
+        sweep, *_r, eviction, _dpdp, _bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=180 * 86400)],
             candidates=candidates,
         )
@@ -401,7 +400,7 @@ class TestAC002CAP1SweepCapacityAndMaxAgeTriggers:
 
     def test_zone_under_cap_and_no_stale_items_evicts_nothing(self) -> None:
         candidates = [_candidate("fresh-and-under-cap", memory_score=0.5)]
-        sweep, *_r, eviction, dpdp, bus = _make_sweep(candidates=candidates)
+        sweep, *_r, eviction, _dpdp, bus = _make_sweep(candidates=candidates)
 
         result = sweep.run(_TENANT)
 
@@ -411,7 +410,7 @@ class TestAC002CAP1SweepCapacityAndMaxAgeTriggers:
         assert bus.published == []
 
     def test_empty_zone_evicts_nothing(self) -> None:
-        sweep, *_r, eviction, dpdp, bus = _make_sweep(candidates=[])
+        sweep, *_r, _eviction, _dpdp, bus = _make_sweep(candidates=[])
 
         result = sweep.run(_TENANT)
 
@@ -436,7 +435,7 @@ class TestAC002CAP2ConfigReadFreshPerSweepRun:
         ]
         narrow_max_age = _default_config(cap=100_000, max_age_seconds=50.0)
         widened_max_age = _default_config(cap=100_000, max_age_seconds=100_000.0)
-        sweep, config_port, _src, eviction, _dpdp, _bus = _make_sweep(
+        sweep, config_port, _src, _eviction, _dpdp, _bus = _make_sweep(
             configs=[narrow_max_age, widened_max_age], candidates=candidates
         )
 
@@ -476,7 +475,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypassErasure:
         ]
         dpdp = FakeDpdpPort(pending=frozenset({"subject-item"}))
         eviction = FakeEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _make_sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -499,7 +498,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypassErasure:
         ]
         dpdp = FakeDpdpPort(pending=frozenset())
         eviction = FakeEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _make_sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -521,7 +520,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypassErasure:
         ]
         dpdp = FakeDpdpPort(raise_for=frozenset({"cascade-fails"}))
         eviction = FakeEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _make_sweep(
+        sweep, *_r, _ev_port, _dpdp_port, bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -551,7 +550,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypassErasure:
         ]
         dpdp = FakeDpdpPort(pending=frozenset({"pending-a"}))
         eviction = FakeEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _make_sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -576,7 +575,7 @@ class TestMustNotDeviateItem2EvictionOrderingAtSweepLayer:
             _candidate("lowest", memory_score=0.1, is_compressed=True, age_seconds=999.0),
             _candidate("higher", memory_score=0.5, is_compressed=True, age_seconds=999.0),
         ]
-        sweep, *_r, eviction, dpdp, bus = _make_sweep(
+        sweep, *_r, eviction, _dpdp, bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
         )
@@ -605,7 +604,7 @@ class TestPerItemFailureIsolation:
             _candidate("succeeds", is_compressed=True, age_seconds=999.0),
         ]
         eviction = FakeEvictionPort(raise_for=frozenset({"fails"}))
-        sweep, *_r, ev_port, dpdp_port, bus = _make_sweep(
+        sweep, *_r, _ev_port, _dpdp_port, bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -693,7 +692,7 @@ class TestRetrievalIndexEvictionClosesPartialErasureFinding:
             _candidate("ordinary-item", memory_score=0.1),
         ]
         retrieval_index = FakeRetrievalIndexEviction()
-        sweep, *_r, eviction, dpdp, bus = _make_sweep(
+        sweep, *_r, _eviction, _dpdp, _bus = _make_sweep(
             configs=[_default_config(cap=1)],
             candidates=candidates,
             retrieval_index_eviction=retrieval_index,
@@ -714,7 +713,7 @@ class TestRetrievalIndexEvictionClosesPartialErasureFinding:
         ]
         dpdp = FakeDpdpPort(pending=frozenset({"pending-item"}))
         retrieval_index = FakeRetrievalIndexEviction()
-        sweep, *_r, eviction, dpdp_port, bus = _make_sweep(
+        sweep, *_r, _eviction, _dpdp_port, _bus = _make_sweep(
             configs=[_default_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             dpdp_port=dpdp,
@@ -738,7 +737,7 @@ class TestRetrievalIndexEvictionClosesPartialErasureFinding:
             _candidate("index-succeeds", memory_score=0.2),
         ]
         retrieval_index = FakeRetrievalIndexEviction(raise_for=frozenset({"index-fails"}))
-        sweep, *_r, eviction, dpdp, bus = _make_sweep(
+        sweep, *_r, eviction, _dpdp, _bus = _make_sweep(
             configs=[_default_config(cap=1)],
             candidates=candidates,
             retrieval_index_eviction=retrieval_index,

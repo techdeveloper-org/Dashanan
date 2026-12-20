@@ -53,7 +53,6 @@ from dashanan.application.rotation_engine import (
     RotationEnginePortError,
 )
 from dashanan.domain.rotation_invalidation_trigger import MutatedTerm
-from dashanan.domain.rotation_state import RotationState
 from dashanan.domain.rotation_zone_policy import RotationZonePolicy
 from dashanan.domain.zone import ZoneId
 

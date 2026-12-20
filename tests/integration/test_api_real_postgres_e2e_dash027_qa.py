@@ -113,6 +113,12 @@ import psycopg
 import pytest
 
 from dashanan.application import unified_subject_erasure_orchestrator as orchestrator_module
+from dashanan.application.subject_erasure_cascade import SubjectErasureCascadeService
+from dashanan.application.unified_subject_erasure_orchestrator import (
+    NullSubjectToItemIndex,
+    NullZone1ErasureLeg,
+    UnifiedSubjectErasureOrchestrator,
+)
 from dashanan.application.zone8_consolidation_store import Zone8ConsolidationStore
 from dashanan.application.zone8_crypto_shredding_store import Zone8SubjectKeyedArchiver
 from dashanan.application.zone8_erasure_durability import (
@@ -122,27 +128,20 @@ from dashanan.application.zone8_erasure_durability import (
     SqlErasureMarkerStore,
     recover_pending_erasures,
 )
-from dashanan.application.subject_erasure_cascade import SubjectErasureCascadeService
-from dashanan.application.unified_subject_erasure_orchestrator import (
-    NullSubjectToItemIndex,
-    NullZone1ErasureLeg,
-    UnifiedSubjectErasureOrchestrator,
-)
 from dashanan.domain.consolidated_blob import ArchiveBatchItem
 from dashanan.domain.semantic_memory import SemanticEdge
 from dashanan.domain.subject_erasure import SubjectErasureRequest
 from dashanan.domain.zone import ZoneId
 from dashanan.domain.zone8_crypto_shredding import Zone8CryptoShreddingError, decrypt_payload
-from dashanan.infrastructure.composition_root import build_postgres_connection
 from dashanan.infrastructure.in_memory_subject_erasure_job_store import InMemorySubjectErasureJobStore
 from dashanan.infrastructure.in_memory_subject_key_store import InMemorySubjectKeyStore
 from dashanan.infrastructure.in_memory_zone8_subject_index import InMemoryZone8SubjectIndex
 from dashanan.infrastructure.local_object_store import LocalObjectStore
 from dashanan.infrastructure.migration_runner import SCHEMA_FILES, run_migrations
+from dashanan.infrastructure.settings import PostgresSettings
 from dashanan.infrastructure.sql_entity_memory_repository import SqlEntityMemoryRepository
 from dashanan.infrastructure.sql_manifest_repository import SqlManifestRepository
 from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
-from dashanan.infrastructure.settings import PostgresSettings
 from dashanan.infrastructure.system_clock import SystemClock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -560,7 +559,7 @@ class TestScenario2Zone7AuditTrailNoPii:
             )
             rows = cursor.fetchall()
         assert len(rows) == 1, "exactly one Zone 7 record must confirm this subject's erasure"
-        raw_update_history, source_type, item_id = rows[0]
+        raw_update_history, _source_type, item_id = rows[0]
         update_history = (
             raw_update_history if isinstance(raw_update_history, list)
             else json.loads(str(raw_update_history))

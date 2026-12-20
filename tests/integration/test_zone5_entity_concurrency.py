@@ -31,10 +31,7 @@ from __future__ import annotations
 
 import threading
 
-import pytest
-
 from dashanan.domain.write_gate import WriteAccepted
-
 from tests.integration.conftest import DEFAULT_TENANT_ID
 
 from .conftest_sprint2 import Sprint2WiredSystem

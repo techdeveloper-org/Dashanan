@@ -238,7 +238,7 @@ class AppContext:
     shape_a_semantic: InMemorySemanticRepository
     shape_a_provenance: InMemoryProvenanceRepository
     shape_a_provenance_conflict: ConflictDetectingProvenanceRepository
-    provenance_outbox_relay: object
+    provenance_outbox_relay: Any
     shape_a_semantic_aware: ConflictAwareSemanticRepository
     shape_a_entity_aware: ConflictAwareEntityMemoryRepository
     shape_a_manifest: InMemoryManifestRepository

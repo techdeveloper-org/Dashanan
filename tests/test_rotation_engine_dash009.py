@@ -167,7 +167,7 @@ class TestAc012ActiveToCompressedTransition:
             }
         )
         transition_port = FakeTransitionPort()
-        engine, bus, clock = _make_engine(candidate_port, transition_port)
+        engine, _bus, clock = _make_engine(candidate_port, transition_port)
         engine.schedule_or_pin(
             zone_id=ZoneId.EPISODIC,
             item_id="item-1",
@@ -411,7 +411,7 @@ class TestMustNotDeviatePublishEventNeverDirectReactor:
         """Structural check: RotationEngine's only observer-facing collaborator is the EventBus port."""
         candidate_port = FakeCandidatePort({})
         transition_port = FakeTransitionPort()
-        engine, _, clock = _make_engine(candidate_port, transition_port)
+        engine, _, _clock = _make_engine(candidate_port, transition_port)
         public_attrs = [a for a in vars(engine) if not a.startswith("_")]
         assert public_attrs == []
 
@@ -603,7 +603,7 @@ class TestPerItemFailureIsolation:
 
 class TestRunSweepInputValidation:
     def test_blank_tenant_id_raises_value_error(self) -> None:
-        engine, _, clock = _make_engine(FakeCandidatePort({}), FakeTransitionPort())
+        engine, _, _clock = _make_engine(FakeCandidatePort({}), FakeTransitionPort())
         with pytest.raises(ValueError, match="tenant_id"):
             engine.run_sweep("   ", ZoneId.EPISODIC, _episodic_policy())
 

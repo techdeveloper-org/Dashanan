@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -22,7 +22,6 @@ from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.write_gate import (
-    UserTurnAttestation,
     WriteAccepted,
     WriteRejected,
     WriteRequest,
@@ -31,10 +30,10 @@ from dashanan.domain.write_gate import (
 from dashanan.domain.zone import ZoneId
 
 from .conftest import (
+    _TEST_ONLY_USER_TURN_SIGNING_KEY,
     DEFAULT_TENANT_ID,
     PLACEHOLDER_PAYLOAD,
     WiredSystem,
-    _TEST_ONLY_USER_TURN_SIGNING_KEY,
 )
 
 

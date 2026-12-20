@@ -89,7 +89,6 @@ from dashanan.api import app as app_module
 from dashanan.api import composition
 from dashanan.api.composition import (
     AppContext,
-    PostgresPoolExhaustedError,
     PostgresUnavailableError,
     build_app_context,
     make_pooled_connection_dependency,
@@ -809,18 +808,17 @@ class TestAC028QA4QueryErrorDoesNotTripBreaker:
                     )
                 connection.commit()
 
-                with pytest.raises(psycopg.errors.UniqueViolation):
-                    with connection.cursor() as cursor:
-                        cursor.execute(
-                            "INSERT INTO episodic_entries "
-                            "(tenant_id, session_id, episode_id, seq, occurred_at, "
-                            " written_at, payload, token_count) "
-                            "VALUES (%s, %s, %s, %s, now(), now(), %s, %s)",
-                            (
-                                _TENANT_ID, "s-dup-probe-2", episode_id, attempt + 1000,
-                                "duplicate-key-attempt", 1,
-                            ),
-                        )
+                with pytest.raises(psycopg.errors.UniqueViolation), connection.cursor() as cursor:
+                    cursor.execute(
+                        "INSERT INTO episodic_entries "
+                        "(tenant_id, session_id, episode_id, seq, occurred_at, "
+                        " written_at, payload, token_count) "
+                        "VALUES (%s, %s, %s, %s, now(), now(), %s, %s)",
+                        (
+                            _TENANT_ID, "s-dup-probe-2", episode_id, attempt + 1000,
+                            "duplicate-key-attempt", 1,
+                        ),
+                    )
                 connection.rollback()
 
         assert breaker.state is BreakerState.CLOSED, (

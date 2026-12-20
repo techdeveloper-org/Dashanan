@@ -30,8 +30,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-import pytest
-
 from dashanan.application.zone2_capacity_backstop_sweep import (
     Zone2BackstopConfigPort,
     Zone2CandidateSource,

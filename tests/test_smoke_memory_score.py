@@ -18,7 +18,6 @@ synthetic-realistic, appears anywhere below.
 from __future__ import annotations
 
 import inspect
-import math
 from dataclasses import FrozenInstanceError
 
 import pytest
@@ -286,7 +285,7 @@ class TestScoreWeightsValidation:
         assert weights.w_recency == 0.5
 
     def test_weights_not_summing_to_one_are_rejected(self) -> None:
-        with pytest.raises(ValueError, match="sum to 1.0"):
+        with pytest.raises(ValueError, match="sum to 1.0"):  # noqa: RUF043
             ScoreWeights(
                 w_recency=0.5,
                 w_frequency=0.5,

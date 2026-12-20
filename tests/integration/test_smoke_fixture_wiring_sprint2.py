@@ -37,7 +37,6 @@ from dashanan.domain.zone4_capacity_backstop import (
     ProcedureEvictionCandidate,
     Zone4BackstopConfig,
 )
-
 from tests.integration.conftest import DEFAULT_TENANT_ID, PLACEHOLDER_PAYLOAD
 
 from .conftest_sprint2 import Sprint2WiredSystem

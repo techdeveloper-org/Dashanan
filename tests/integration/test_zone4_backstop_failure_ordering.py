@@ -50,9 +50,7 @@ conversational content appears anywhere in this file.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
-import pytest
+from datetime import UTC, datetime
 
 from dashanan.application.zone4_capacity_backstop_sweep import (
     Zone4BackstopPortError,
@@ -63,7 +61,6 @@ from dashanan.domain.zone4_capacity_backstop import (
     ProcedureEvictionCandidate,
     Zone4BackstopConfig,
 )
-
 from tests.integration.conftest import DEFAULT_TENANT_ID
 
 from .conftest_sprint2 import (
@@ -75,7 +72,7 @@ from .conftest_sprint2 import (
 
 pytest_plugins = ["tests.integration.conftest_sprint2"]
 
-_FIXED_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
+_FIXED_EPOCH = datetime(2026, 1, 1, tzinfo=UTC)
 _FAILING_ITEM_ID = "task-signature-hash-fails-zone6-delete"
 _SURVIVING_ITEM_ID = "task-signature-hash-survives-zone6-delete"
 
@@ -195,7 +192,7 @@ class TestZone4BackstopLeavesFailedItemUntouchedInWiredStore:
 
         # (b) the item is reported in the sweep's failed/retryable set,
         # not silently evicted.
-        assert [f.item_id for f in result.evicted if f.item_id == _FAILING_ITEM_ID] == []  # noqa: E501
+        assert [f.item_id for f in result.evicted if f.item_id == _FAILING_ITEM_ID] == []
         evicted_ids = [outcome.item_id for outcome in result.evicted]
         assert _FAILING_ITEM_ID not in evicted_ids, (
             f"the failing item must never appear in `evicted`, got: {evicted_ids}"
@@ -228,7 +225,7 @@ class TestZone4BackstopLeavesFailedItemUntouchedInWiredStore:
         # proves evict() was skipped; this additionally proves
         # delete_item WAS attempted, so the skip is caused by the
         # documented ordering, not by the decision never running at all.
-        assert (DEFAULT_TENANT_ID, _FAILING_ITEM_ID) in raising_retrieval_index.delete_calls  # noqa: E501
+        assert (DEFAULT_TENANT_ID, _FAILING_ITEM_ID) in raising_retrieval_index.delete_calls
 
         # The surviving (higher-scored) candidate was never selected for
         # eviction at cap=1, so it is untouched by either port -- sanity

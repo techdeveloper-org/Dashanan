@@ -131,7 +131,6 @@ from dashanan.application.rotation_engine import (
     RotationEngine,
     RotationEnginePortError,
     RotationFailure,
-    RotationSkip,
     RotationTransitionOutcome,
 )
 from dashanan.domain.rotation_deadline import compute_rotation_deadline
@@ -312,7 +311,7 @@ class TestAC012HappyPath:
     """AC-012 happy-path: Active -> Compressed transition, retrievable, event published."""
 
     def test_active_item_at_or_below_threshold_transitions_to_compressed(self) -> None:
-        engine, transition_port, candidate_port, bus, clk = _engine(
+        engine, transition_port, _candidate_port, bus, clk = _engine(
             candidate_port=QaCandidatePort(
                 {"item-1": RotationCandidateSnapshot(
                     lifecycle_state=RotationState.ACTIVE, memory_score=0.10
@@ -387,7 +386,7 @@ class TestAC012BoundaryCases:
     """AC-012 boundaries: re-score guard's exact threshold, Archived unreachability."""
 
     def test_score_exactly_at_threshold_still_transitions(self) -> None:
-        engine, transition_port, _cp, _bus, clk = _engine(
+        engine, _transition_port, _cp, _bus, clk = _engine(
             candidate_port=QaCandidatePort(
                 {"item-boundary": RotationCandidateSnapshot(
                     lifecycle_state=RotationState.ACTIVE, memory_score=0.35
@@ -471,7 +470,7 @@ class TestAC012AdverseCases:
         assert bus.published == []
 
     def test_candidate_port_failure_is_recorded_as_failure_not_abort(self) -> None:
-        engine, transition_port, candidate_port, bus, clk = _engine(
+        engine, _transition_port, _candidate_port, _bus, clk = _engine(
             candidate_port=QaCandidatePort(
                 snapshots={
                     "ok-item": RotationCandidateSnapshot(
@@ -505,7 +504,7 @@ class TestAC012AdverseCases:
     def test_transition_port_failure_is_recorded_as_failure_no_event_published(
         self,
     ) -> None:
-        engine, transition_port, candidate_port, bus, clk = _engine(
+        engine, _transition_port, _candidate_port, bus, clk = _engine(
             transition_port=QaTransitionPort(raise_for=frozenset({"unreachable-store"})),
             candidate_port=QaCandidatePort(
                 {"unreachable-store": RotationCandidateSnapshot(
@@ -530,7 +529,7 @@ class TestAC012AdverseCases:
         """Golden regression case (one per AC, per this story's own
         dev-suite convention): a single item scheduled via schedule_or_pin,
         swept, transitioned, and published, end to end."""
-        engine, transition_port, candidate_port, bus, clk = _engine(
+        engine, transition_port, _candidate_port, bus, clk = _engine(
             candidate_port=QaCandidatePort(
                 {"golden-item": RotationCandidateSnapshot(
                     lifecycle_state=RotationState.ACTIVE, memory_score=0.20
@@ -572,7 +571,7 @@ class TestAC012ROT1HappyPath:
     def test_compressed_item_is_not_rescheduled_after_successful_transition(
         self,
     ) -> None:
-        engine, transition_port, candidate_port, bus, clk = _engine(
+        engine, transition_port, _candidate_port, _bus, clk = _engine(
             candidate_port=QaCandidatePort(
                 {"dwelling-item": RotationCandidateSnapshot(
                     lifecycle_state=RotationState.ACTIVE, memory_score=0.0
@@ -772,9 +771,8 @@ class TestArchitectureFitnessScopedToStory:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     @pytest.mark.parametrize(
@@ -816,7 +814,7 @@ class TestArchitectureFitnessScopedToStory:
         import dataclasses
 
         assert dataclasses.is_dataclass(RotationZonePolicy)
-        params = getattr(RotationZonePolicy, "__dataclass_params__")
+        params = RotationZonePolicy.__dataclass_params__
         assert params.frozen is True
 
     def test_rotation_state_enum_has_exactly_three_members(self) -> None:

@@ -65,7 +65,10 @@ from pathlib import Path
 
 import pytest
 
-from dashanan.domain.exceptions import ZoneRepositoryError
+from dashanan.application.retrieval_index_cost_estimator import (
+    Zone6CostInputs,
+    compute_zone6_cost_report,
+)
 from dashanan.domain.lexical_doc import LexicalDoc
 from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.retrieval_fusion import (
@@ -79,10 +82,6 @@ from dashanan.infrastructure.hybrid_retrieval_index_repository import (
 )
 from dashanan.infrastructure.in_memory_lexical_index import InMemoryLexicalIndex
 from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
-from dashanan.application.retrieval_index_cost_estimator import (
-    Zone6CostInputs,
-    compute_zone6_cost_report,
-)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = REPO_ROOT / "src" / "dashanan"
@@ -96,12 +95,7 @@ STORY_DOMAIN_FILES = [
     DOMAIN_DIR / "retrieval_fusion.py",
     DOMAIN_DIR / "retrieval_index_ports.py",
 ]
-STORY_ALL_NEW_FILES = STORY_DOMAIN_FILES + [
-    INFRASTRUCTURE_DIR / "in_memory_vector_index.py",
-    INFRASTRUCTURE_DIR / "in_memory_lexical_index.py",
-    INFRASTRUCTURE_DIR / "hybrid_retrieval_index_repository.py",
-    APPLICATION_DIR / "retrieval_index_cost_estimator.py",
-]
+STORY_ALL_NEW_FILES = [*STORY_DOMAIN_FILES, INFRASTRUCTURE_DIR / "in_memory_vector_index.py", INFRASTRUCTURE_DIR / "in_memory_lexical_index.py", INFRASTRUCTURE_DIR / "hybrid_retrieval_index_repository.py", APPLICATION_DIR / "retrieval_index_cost_estimator.py"]
 
 _UNSET = object()
 
@@ -143,9 +137,8 @@ class TestArchitectureFitnessScopedToStory:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     @pytest.mark.parametrize("source_path", STORY_DOMAIN_FILES)
@@ -171,7 +164,7 @@ class TestArchitectureFitnessScopedToStory:
 
         for cls in (VectorEntry, LexicalDoc):
             assert dataclasses.is_dataclass(cls)
-            params = getattr(cls, "__dataclass_params__")
+            params = cls.__dataclass_params__
             assert params.frozen is True, f"{cls.__name__} must be frozen (value object)"
 
 
@@ -297,7 +290,7 @@ class TestAC006BoundaryAndAdversarial:
         future change that silently adds or removes a zone from
         INDEXABLE_ZONES fails here first.
         """
-        assert INDEXABLE_ZONES == frozenset(
+        assert frozenset(
             {
                 ZoneId.EPISODIC,
                 ZoneId.SEMANTIC,
@@ -305,7 +298,7 @@ class TestAC006BoundaryAndAdversarial:
                 ZoneId.ENTITY,
                 ZoneId.CONSOLIDATION,
             }
-        )
+        ) == INDEXABLE_ZONES
 
     def test_ac006_golden_regression_item_surfaces_in_top_k(
         self, repo: HybridRetrievalIndexRepository

@@ -57,7 +57,6 @@ from dashanan.infrastructure.in_memory_subject_erasure_job_store import (
     InMemorySubjectErasureJobStore,
 )
 from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
-
 from tests.integration.conftest import DEFAULT_TENANT_ID, PLACEHOLDER_PAYLOAD, InMemoryZone2Store
 
 from .conftest_sprint2 import Sprint2WiredSystem

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import io
 import json
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from dashanan.api.composition import build_app_context
-from dashanan.mcp.server import DashananMCPServer, TOOL_DESCRIPTORS, run_stdio
+from dashanan.mcp.server import TOOL_DESCRIPTORS, DashananMCPServer, run_stdio
 
 _JWT_KEY = bytes(range(32))
 _TENANT_CREDENTIAL_KEY = bytes(range(32, 64))

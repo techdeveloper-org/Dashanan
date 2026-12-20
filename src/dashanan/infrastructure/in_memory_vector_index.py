@@ -151,6 +151,11 @@ class InMemoryVectorIndex:
         order = _np.lexsort((_np.asarray(ids), -timestamps, -similarities))
         return [ids[int(index)] for index in order[:top_k]]
 
+    def entries(self, tenant_id: str) -> list[VectorEntry]:
+        """Return copies of the tenant's vector entries (for index rebuilds)."""
+        collection = self._collections.get(tenant_id, {})
+        return list(collection.values())
+
     def delete(self, tenant_id: str, item_id: str) -> None:
         """Remove one vector entry from `tenant_id`'s own collection, if present.
 

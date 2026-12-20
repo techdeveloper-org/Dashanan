@@ -85,7 +85,7 @@ class PrivilegeEnforcingCursor:
     for a role the schema's `REVOKE` applies to.
     """
 
-    def __init__(self, store: "PrivilegeEnforcingStore") -> None:
+    def __init__(self, store: PrivilegeEnforcingStore) -> None:
         self._store = store
         self._last_result: list[tuple[object, ...]] = []
 

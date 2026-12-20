@@ -435,9 +435,8 @@ class TestArchitectureFitnessInvariant1:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     def test_domain_modules_exist_to_check(self) -> None:

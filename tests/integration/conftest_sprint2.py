@@ -123,7 +123,6 @@ from dashanan.infrastructure.local_tenant_bucket_provisioner import (
 )
 from dashanan.infrastructure.sql_manifest_repository import SqlManifestRepository
 from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
-
 from tests.integration.conftest import RecordingEventBus, SeedableClock
 from tests.test_smoke_episodic import RecordingConnection
 

@@ -27,7 +27,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         length = int(self.headers.get("content-length") or 0)
-        body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+        json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
         if self.mode == "ok":
             payload = {"object": "list", "data": [{"embedding": [0.5, -0.25, 0.125]}]}
             data = json.dumps(payload).encode("utf-8")

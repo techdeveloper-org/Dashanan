@@ -252,7 +252,7 @@ class TestDegradedModeCVar:
         assert c_var_eff == pytest.approx(expected)
 
     def test_rates_summing_over_one_raises(self) -> None:
-        with pytest.raises(ValueError, match="<= 1.0"):
+        with pytest.raises(ValueError, match="<= 1.0"):  # noqa: RUF043
             degraded_c_var(_profile_b_inputs(), 0.6, 0.6)
 
     def test_rate_outside_unit_interval_raises(self) -> None:

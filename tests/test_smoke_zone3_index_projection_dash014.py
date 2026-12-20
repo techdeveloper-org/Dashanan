@@ -27,6 +27,7 @@ import logging
 
 import pytest
 
+import dashanan.application.zone3_index_projection as zone3_index_projection_module
 from dashanan.application.zone3_index_projection import (
     EVENT_TYPE_GENERAL_FACT_PROJECTED,
     EVENT_TYPE_SEMANTIC_EDGE_PROJECTED,
@@ -35,8 +36,6 @@ from dashanan.application.zone3_index_projection import (
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.semantic_memory import GeneralFact, SemanticEdge
 from dashanan.domain.zone import ZoneId
-
-import dashanan.application.zone3_index_projection as zone3_index_projection_module
 
 
 class RecordingSink:

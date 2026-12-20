@@ -10,6 +10,7 @@ from dashanan.application.assembly_result import AssemblyResult
 from dashanan.application.context_assembly_builder import ContextAssemblyBuilder
 from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.domain.exceptions import ZoneRepositoryError
+from dashanan.domain.memory_item import MemoryItem
 from dashanan.domain.ports import Clock, EventBus, ZoneQuery, ZoneRepository
 from dashanan.domain.tenant_credential import (
     TenantAuthenticationError,
@@ -237,6 +238,7 @@ class MemoryOrchestrator:
 
         try:
             candidates = repository.fetch(zone_query)
+            self._record_accesses(zone, zone_query.tenant_id, candidates)
         except ZoneRepositoryError:
             logger.exception(
                 "zone repository fetch failed",
@@ -250,6 +252,18 @@ class MemoryOrchestrator:
             return
 
         builder.add_candidates(candidates)
+
+    def _record_accesses(self, zone: ZoneId, tenant_id: str, candidates: list[MemoryItem]) -> None:
+        """Increment read-triggered access counts on the owning Zone 2 repository."""
+        repository = self._zone_repositories.get(zone)
+        recorder = getattr(repository, "record_access", None)
+        if recorder is None:
+            return
+        for item in candidates:
+            try:
+                recorder(tenant_id, item.item_id)
+            except Exception:  # noqa: BLE001 -- derived metric, never fail assembly
+                logger.warning("access count update failed", extra={"zone": zone.value})
 
     def _publish_assembled_event(self, result: AssemblyResult) -> None:
         """Publish a `context.assembled` event summarizing this assembly."""

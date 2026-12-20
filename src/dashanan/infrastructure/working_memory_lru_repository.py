@@ -261,6 +261,21 @@ class WorkingMemoryLRURepository(ZoneRepository):
                     removed = True
         return removed
 
+    def items_for_session(
+        self, tenant_id: str, session_id: str, *, sweep_expired: bool = True
+    ) -> list[WorkingItem]:
+        """Return a snapshot of one session's items, oldest first."""
+        self._require_non_blank("tenant_id", tenant_id)
+        self._require_non_blank("session_id", session_id)
+        with self._lock_for_session(tenant_id, session_id):
+            with self._sessions_guard:
+                session_items = self._sessions.get((tenant_id, session_id))
+            if session_items is None:
+                return []
+            if sweep_expired:
+                self._evict_expired_locked(session_items)
+            return list(session_items.values())
+
     def sessions(self) -> list[tuple[str, str]]:
         """Return every (tenant_id, session_id) pair known to this repository."""
         with self._sessions_guard:

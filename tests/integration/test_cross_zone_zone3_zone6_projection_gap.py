@@ -55,7 +55,6 @@ from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.hybrid_retrieval_index_repository import (
     HybridRetrievalIndexRepository,
 )
-
 from tests.integration.conftest import DEFAULT_TENANT_ID
 from tests.integration.conftest_sprint2 import Sprint2WiredSystem
 

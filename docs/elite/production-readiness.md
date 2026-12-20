@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.0, 2026-12-20)
+# Production readiness checklist (v0.4.1, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -33,20 +33,24 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Vector search numpy fast path: p50 2.240 ms @10k (vs 382.324 ms reference)
 - [x] HTTP API loopback: /readyz p50 1.046 ms, write p50 9.963 ms (with embeddings)
 - [x] pytest-benchmark harness + scripts/bench_vector_index.py + scripts/bench_api.py
-- [ ] Load-test p99 at sustained concurrency (not yet run)
-- [ ] hnswlib optional backend exercised (package not installed here; flat path measured sufficient)
+- [x] Concurrency load test (`scripts/load_test_api.py`): 16 workers x 25 iterations, 1200 requests,
+  0 errors, 193.6 req/s; lexical-only assemble p99 91 ms, write p99 173 ms; with intel-arc
+  embeddings (8 workers) assemble p99 177 ms, write p99 156 ms
+- [x] HNSW backends: hnswlib when installed, pure-Python HNSW fallback verified (recall >= 0.9),
+  SwitchingVectorIndex switches per tenant at 10,000 vectors
 
 ## Quality gates
-- [x] Full suite with Docker: 1995 passed, 1 skipped (optional hnswlib parity test), 0 failed in 364 s
+- [x] Full suite with Docker: 2010 passed, 0 skipped, 0 failed in 396 s
 - [x] Hypothesis property tests (score range, cosine bounds, rotation, isolation)
 - [x] AST layering fitness test (domain never imports infrastructure/api/mcp)
 - [x] mypy strict: 0 issues in 112 source files
-- [x] ruff: clean for src/dashanan (tests excluded; pre-existing test style findings remain)
+- [x] ruff: clean across src, tests and scripts (`ruff check .`)
 - [x] Version aligned 0.4.0 (VERSION, pyproject, `dashanan.__version__`, MCP server version)
 
 ## Known open items
-- AC-018, AC-019, AC-020 have no definition or citation anywhere in the repository (documented
-  gap; the other 20 AC-001..AC-023 ids are cited in tests).
 - Docker integration suite requires Docker Desktop running.
 - Score rotation does not use `RotationEngine`'s timer wheel; archival uses the backstop.
-- Shape A `access_count` fixed at 1; `f_cap=100` is HLD OAQ-20 [ASSUMED].
+- Shape A `access_count` increments on recall but is not persisted across restarts; `f_cap=100`
+  is HLD OAQ-20 [ASSUMED], overridable via `DASHANAN_EPISODIC_F_CAP`.
+- hnswlib C++ path untested on this machine (no py3.13 wheel); pure-Python HNSW fallback tested.
+- `score:explain` mirrors the single scalar score into the six term slots (placeholder terms).

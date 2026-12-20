@@ -59,6 +59,7 @@ class InMemoryEpisodicRepository:
         self._clock = clock
         self._episodes: dict[tuple[str, str, int], Episode] = {}
         self._by_episode_id: dict[str, Episode] = {}
+        self._access_counts: dict[str, int] = {}
 
     def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
         """Return tenant-wide recency candidates as ``MemoryItem`` objects.
@@ -208,6 +209,23 @@ class InMemoryEpisodicRepository:
         self._episodes[key] = episode
         self._by_episode_id[episode.episode_id] = episode
 
+    def record_access(self, tenant_id: str, episode_id: str) -> bool:
+        """Increment the read-triggered access count for one episode."""
+        self._require_tenant(tenant_id)
+        episode = self._by_episode_id.get(episode_id)
+        if episode is None or episode.tenant_id != tenant_id:
+            return False
+        self._access_counts[episode_id] = self._access_counts.get(episode_id, 1) + 1
+        return True
+
+    def access_count(self, tenant_id: str, episode_id: str) -> int:
+        """Return the episode's access count (a write counts as one access)."""
+        self._require_tenant(tenant_id)
+        episode = self._by_episode_id.get(episode_id)
+        if episode is None or episode.tenant_id != tenant_id:
+            return 0
+        return self._access_counts.get(episode_id, 1)
+
     def tenants(self) -> frozenset[str]:
         """Return every tenant id currently holding at least one episode."""
         return frozenset(episode.tenant_id for episode in self._episodes.values())
@@ -240,6 +258,7 @@ class InMemoryEpisodicRepository:
         if episode is None or episode.tenant_id != tenant_id:
             return False
         self._by_episode_id.pop(episode_id, None)
+        self._access_counts.pop(episode_id, None)
         self._episodes.pop((episode.tenant_id, episode.session_id, episode.seq), None)
         return True
 

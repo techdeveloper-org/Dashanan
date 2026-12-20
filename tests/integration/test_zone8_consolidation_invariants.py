@@ -30,7 +30,6 @@ import pytest
 
 from dashanan.domain.consolidated_blob import ArchiveBatchItem, Zone8ConsolidationError, compute_blob_id
 from dashanan.domain.zone import ZoneId
-
 from tests.integration.conftest import DEFAULT_TENANT_ID
 
 from .conftest_sprint2 import Sprint2WiredSystem

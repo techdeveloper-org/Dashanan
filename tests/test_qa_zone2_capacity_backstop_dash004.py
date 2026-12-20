@@ -105,15 +105,13 @@ real PII content, anywhere below.
 from __future__ import annotations
 
 import ast
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from dashanan.application.zone2_capacity_backstop_sweep import (
-    BackstopSweepResult,
     EvictionFailure,
-    EvictionOutcome,
     Zone2BackstopPortError,
     Zone2CapacityBackstopSweep,
 )
@@ -404,7 +402,7 @@ class TestAC002CAP1BoundaryCases:
             _candidate("b", memory_score=0.5),
             _candidate("c", memory_score=0.1),
         ]
-        sweep, *_r, eviction, _dpdp, bus = _sweep(
+        sweep, *_r, _eviction, _dpdp, _bus = _sweep(
             configs=[_config(cap=2)], candidates=candidates
         )
 
@@ -415,7 +413,7 @@ class TestAC002CAP1BoundaryCases:
 
     def test_age_exactly_equal_to_max_age_is_not_evicted(self) -> None:
         candidates = [_candidate("boundary-item", is_compressed=True, age_seconds=100.0)]
-        sweep, *_r, eviction, _dpdp, bus = _sweep(
+        sweep, *_r, eviction, _dpdp, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
         )
@@ -427,7 +425,7 @@ class TestAC002CAP1BoundaryCases:
 
     def test_age_one_unit_past_max_age_is_evicted(self) -> None:
         candidates = [_candidate("just-over", is_compressed=True, age_seconds=100.0 + 1e-6)]
-        sweep, *_r, eviction, _dpdp, bus = _sweep(
+        sweep, *_r, _eviction, _dpdp, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
         )
@@ -444,7 +442,7 @@ class TestAC002CAP1AdverseCases:
         candidates = [
             _candidate("ancient-but-active", is_compressed=False, age_seconds=10_000 * 86400)
         ]
-        sweep, *_r, eviction, _dpdp, bus = _sweep(
+        sweep, *_r, eviction, _dpdp, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=1.0)],
             candidates=candidates,
         )
@@ -498,7 +496,7 @@ class TestAC002CAP2ConfigIsFreshDeploymentConfig:
         ]
         permissive = _config(cap=100_000)
         tightened = _config(cap=1)
-        sweep, config_port, _src, eviction, _dpdp, _bus = _sweep(
+        sweep, config_port, _src, _eviction, _dpdp, _bus = _sweep(
             configs=[permissive, tightened], candidates=candidates
         )
 
@@ -543,7 +541,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypass:
         candidates = [_candidate("has-obligation", is_compressed=True, age_seconds=999.0)]
         dpdp = QaDpdpPort(pending=frozenset({"has-obligation"}))
         eviction = QaEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -566,7 +564,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypass:
         candidates = [_candidate("no-obligation", is_compressed=True, age_seconds=999.0)]
         dpdp = QaDpdpPort(pending=frozenset())
         eviction = QaEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -586,7 +584,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypass:
         candidates = [_candidate("cascade-unreachable", is_compressed=True, age_seconds=999.0)]
         dpdp = QaDpdpPort(raise_for=frozenset({"cascade-unreachable"}))
         eviction = QaEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _sweep(
+        sweep, *_r, _ev_port, _dpdp_port, bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -653,7 +651,7 @@ class TestAC002CAPDPDP1SatisfyNeverBypass:
         ]
         dpdp = QaDpdpPort(pending=frozenset({"golden-pending"}))
         eviction = QaEvictionPort()
-        sweep, *_r, ev_port, dpdp_port, bus = _sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -706,7 +704,7 @@ class TestPerItemFailureIsolationAtQaLayer:
             _candidate("will-succeed-2", is_compressed=True, age_seconds=999.0),
         ]
         eviction = QaEvictionPort(raise_for=frozenset({"will-fail"}))
-        sweep, *_r, ev_port, dpdp_port, bus = _sweep(
+        sweep, *_r, _ev_port, _dpdp_port, _bus = _sweep(
             configs=[_config(cap=100_000, max_age_seconds=100.0)],
             candidates=candidates,
             eviction_port=eviction,
@@ -786,9 +784,8 @@ class TestArchitectureFitnessScopedToStory:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     @pytest.mark.parametrize("source_path", [DOMAIN_FILE, APPLICATION_FILE])
@@ -827,7 +824,7 @@ class TestArchitectureFitnessScopedToStory:
         import dataclasses
 
         assert dataclasses.is_dataclass(Zone2BackstopConfig)
-        params = getattr(Zone2BackstopConfig, "__dataclass_params__")
+        params = Zone2BackstopConfig.__dataclass_params__
         assert params.frozen is True
 
     def test_eviction_reason_enum_has_no_ttl_member(self) -> None:

@@ -15,7 +15,6 @@ import pytest
 from dashanan.application.zone8_consolidation_store import Zone8StorePortError
 from dashanan.domain.consolidated_blob import ByteRange, ManifestEntry
 from dashanan.domain.episode import Episode, EpisodeState
-from dashanan.domain.episodic_query import EpisodicCursor
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.provenance_record import ProvenanceRecord, SourceType

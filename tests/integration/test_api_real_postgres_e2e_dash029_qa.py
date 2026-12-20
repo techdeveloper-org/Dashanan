@@ -628,26 +628,24 @@ class TestAC029QA2PrivilegeBoundary:
         self, erasure_role_connection: psycopg.Connection
     ) -> None:
         """INSERT is `dashanan_entity_role`'s own exclusive grant -- the erasure role lacks it."""
-        with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            with erasure_role_connection.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO entity_attributes "
-                    "(tenant_id, entity_id, attribute_name, value, provenance_id, updated_at) "
-                    "VALUES (%s, %s, %s, %s, %s, now())",
-                    (_TENANT_ID, "privilege-probe", "attr", "value", "prov"),
-                )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), erasure_role_connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO entity_attributes "
+                "(tenant_id, entity_id, attribute_name, value, provenance_id, updated_at) "
+                "VALUES (%s, %s, %s, %s, %s, now())",
+                (_TENANT_ID, "privilege-probe", "attr", "value", "prov"),
+            )
         erasure_role_connection.rollback()
 
     def test_compliance_erasure_role_rejected_on_update_entity_attributes(
         self, erasure_role_connection: psycopg.Connection
     ) -> None:
         """UPDATE is `dashanan_entity_role`'s own exclusive grant -- the erasure role lacks it."""
-        with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            with erasure_role_connection.cursor() as cursor:
-                cursor.execute(
-                    "UPDATE entity_attributes SET value = %s WHERE tenant_id = %s",
-                    ("new-value", _TENANT_ID),
-                )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), erasure_role_connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE entity_attributes SET value = %s WHERE tenant_id = %s",
+                ("new-value", _TENANT_ID),
+            )
         erasure_role_connection.rollback()
 
     def test_entity_role_can_perform_full_ordinary_crud(

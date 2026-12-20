@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from dashanan.api.composition import build_app_context
 from dashanan.application.audit_log import AuditLogger

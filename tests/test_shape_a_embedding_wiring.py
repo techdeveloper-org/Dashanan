@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Iterator
-from typing import Sequence
+from collections.abc import Sequence
 
 import jwt
-import pytest
 from fastapi.testclient import TestClient
 
 from dashanan.api import app as app_module

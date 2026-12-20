@@ -74,7 +74,6 @@ from dashanan.api.composition import AppContext, build_app_context
 from dashanan.application.subject_erasure_cascade import SubjectErasureJobStatus
 from dashanan.application.zone8_consolidation_store import Zone8ConsolidationStore
 from dashanan.application.zone8_crypto_shredding_store import Zone8SubjectKeyedArchiver
-from dashanan.infrastructure.sql_manifest_repository import SqlManifestRepository
 from dashanan.domain.consolidated_blob import ArchiveBatchItem
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.composition_root import (
@@ -83,6 +82,7 @@ from dashanan.infrastructure.composition_root import (
 )
 from dashanan.infrastructure.migration_runner import SCHEMA_FILES, run_migrations
 from dashanan.infrastructure.settings import PostgresSettings
+from dashanan.infrastructure.sql_manifest_repository import SqlManifestRepository
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"

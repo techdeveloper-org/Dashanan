@@ -107,7 +107,7 @@ class TestLocalObjectStorePutIfAbsent:
 
     def test_creates_root_dir_if_missing(self, tmp_path: Path) -> None:
         nested = tmp_path / "does" / "not" / "exist"
-        store = LocalObjectStore(nested)
+        LocalObjectStore(nested)
         assert nested.is_dir()
 
     def test_unwritable_root_dir_raises_unavailable(self, tmp_path: Path) -> None:

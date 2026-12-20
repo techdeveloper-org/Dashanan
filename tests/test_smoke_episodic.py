@@ -148,7 +148,7 @@ class TestAC002DecayAttribute:
         assert episode.decay(two_days_later) == pytest.approx(0.5, rel=1e-3)
 
     def test_decay_uses_the_hld_cited_lambda_constant(self) -> None:
-        assert EPISODIC_LAMBDA_ZONE == pytest.approx(4.01e-6, rel=1e-3)
+        assert pytest.approx(4.01e-6, rel=1e-3) == EPISODIC_LAMBDA_ZONE
 
     def test_decay_clamps_negative_elapsed_time_to_one(self) -> None:
         """Clock skew: as_of before occurred_at must not exceed decay=1.0."""

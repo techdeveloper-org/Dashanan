@@ -53,8 +53,8 @@ from dashanan.application.rotation_engine import (
     RotationScheduleOutcome,
 )
 from dashanan.domain.rotation_invalidation_trigger import MutatedTerm
-from dashanan.domain.zone import ZoneId
 from dashanan.domain.rotation_zone_policy import RotationZonePolicy
+from dashanan.domain.zone import ZoneId
 
 _FIXED_TS = datetime(2026, 6, 1, tzinfo=UTC)
 _T_HALF_SECONDS = 172_800.0
@@ -376,7 +376,7 @@ class TestACInvalNoStaleDeadlineWindow:
         service.on_operator_override(
             **_schedule_kwargs(ZoneId.EPISODIC, "item-stale-1", _c_weighted(importance=0.07))
         )
-        wheel = engine._wheel_for(ZoneId.EPISODIC)  # noqa test-internal introspection
+        wheel = engine._wheel_for(ZoneId.EPISODIC)
         assert wheel.size == 1
 
     def test_pop_due_returns_only_the_latest_deadline_for_repeatedly_mutated_item(
@@ -389,7 +389,7 @@ class TestACInvalNoStaleDeadlineWindow:
             **_schedule_kwargs(ZoneId.EPISODIC, "item-stale-2", _c_weighted(frequency=0.1))
         )
         assert first.due_at is not None and second.due_at is not None
-        wheel = engine._wheel_for(ZoneId.EPISODIC)  # noqa test-internal introspection
+        wheel = engine._wheel_for(ZoneId.EPISODIC)
         due = wheel.pop_due(second.due_at + timedelta(seconds=1))
         matching = [entry for entry in due if entry.item_id == "item-stale-2"]
         assert len(matching) == 1
@@ -401,7 +401,7 @@ class TestACInvalNoStaleDeadlineWindow:
         service.on_access(
             **_schedule_kwargs(ZoneId.EPISODIC, "item-stale-3", _c_weighted(frequency=0.05))
         )
-        wheel = engine._wheel_for(ZoneId.EPISODIC)  # noqa test-internal introspection
+        wheel = engine._wheel_for(ZoneId.EPISODIC)
         assert wheel.size == 1
         service.on_operator_override(
             **_schedule_kwargs(
@@ -421,7 +421,7 @@ class TestACInvalNoStaleDeadlineWindow:
         service.on_access(
             **_schedule_kwargs(ZoneId.EPISODIC, "item-stale-4b", _c_weighted(frequency=0.05))
         )
-        wheel = engine._wheel_for(ZoneId.EPISODIC)  # noqa test-internal introspection
+        wheel = engine._wheel_for(ZoneId.EPISODIC)
         assert wheel.size == 2
 
 
@@ -470,7 +470,7 @@ class TestACInvalNoUnexpectedPortOrEventBusInvocation:
         service.on_operator_override(
             **_schedule_kwargs(ZoneId.EPISODIC, "item-noevent-3", _c_weighted(importance=0.05))
         )
-        event_bus = engine._event_bus  # noqa test-internal introspection
+        event_bus = engine._event_bus
         assert event_bus.published == []
 
     def test_candidate_and_transition_ports_are_never_invoked(

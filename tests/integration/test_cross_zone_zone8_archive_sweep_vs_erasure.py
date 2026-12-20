@@ -62,7 +62,6 @@ from dashanan.application.archive_engine import (
 )
 from dashanan.domain.rotation_state import RotationState
 from dashanan.domain.zone import ZoneId
-
 from tests.integration.conftest import DEFAULT_TENANT_ID
 
 from .conftest_sprint2 import Sprint2WiredSystem

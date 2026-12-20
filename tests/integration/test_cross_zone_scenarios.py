@@ -30,8 +30,6 @@ import threading
 from datetime import UTC, datetime
 from uuid import uuid4
 
-import pytest
-
 from dashanan.application.context_assembly_request import ContextAssemblyRequest
 from dashanan.application.memory_score_engine import ScoreInputs
 from dashanan.application.provenance_write_gate import (

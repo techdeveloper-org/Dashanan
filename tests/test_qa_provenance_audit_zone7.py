@@ -107,7 +107,7 @@ class FakeProvenanceCursor:
     a real driver round-trip would.
     """
 
-    def __init__(self, store: "FakeProvenanceStore") -> None:
+    def __init__(self, store: FakeProvenanceStore) -> None:
         self._store = store
         self.executed: list[tuple[str, tuple[object, ...]]] = []
         self._last_result: list[tuple[object, ...]] = []
@@ -702,9 +702,8 @@ class TestArchitectureFitnessScopedToStory:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     def test_domain_module_exists(self) -> None:

@@ -1,6 +1,8 @@
-"""Optional hnswlib vector index adapter tests (skipped when not installed)."""
+"""HNSW adapter tests: both backends, parity, switching threshold, isolation."""
 
 from __future__ import annotations
+
+import random
 
 import pytest
 
@@ -8,8 +10,9 @@ from dashanan.domain.vector_entry import VectorEntry
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.hnsw_vector_index import (
     HnswVectorIndex,
+    SwitchingVectorIndex,
     build_vector_index,
-    hnsw_available,
+    hnsw_backend,
 )
 from dashanan.infrastructure.in_memory_vector_index import InMemoryVectorIndex
 
@@ -37,22 +40,70 @@ def test_build_vector_index_rejects_unknown_backend() -> None:
         build_vector_index("qdrant-ish")
 
 
-def test_build_vector_index_auto_falls_back_without_hnswlib() -> None:
-    """auto returns hnsw when available, flat otherwise."""
-    built = build_vector_index("auto")
-    if hnsw_available():
-        assert isinstance(built, HnswVectorIndex)
-    else:
-        assert isinstance(built, InMemoryVectorIndex)
+def test_build_vector_index_hnsw_and_auto_construct_without_wheel() -> None:
+    """hnsw backend works via pure-Python fallback; auto wires the threshold switch."""
+    assert isinstance(build_vector_index("hnsw"), HnswVectorIndex)
+    assert isinstance(build_vector_index("auto"), SwitchingVectorIndex)
+    assert hnsw_backend() in {"hnswlib", "pure-python"}
 
 
-@pytest.mark.skipif(not hnsw_available(), reason="hnswlib is not installed")
-def test_hnsw_search_matches_flat_ranking_and_isolates_tenants() -> None:
-    """With hnswlib installed, search returns the nearest item per tenant only."""
+def test_hnsw_search_isolates_tenants_and_is_accurate() -> None:
+    """HNSW search returns the nearest item per tenant only."""
+    index = HnswVectorIndex()
+    index.upsert(_entry("t1", "t1-near", (1.0, 0.0)))
+    index.upsert(_entry("t1", "t1-far", (0.0, 1.0)))
+    index.upsert(_entry("t2", "t2-near", (1.0, 0.0)))
+    assert index.search("t1", (1.0, 0.0), top_k=1) == ["t1-near"]
+    assert index.search("t2", (1.0, 0.0), top_k=1) == ["t2-near"]
+
+
+def test_hnsw_delete_removes_item_from_results() -> None:
+    """Deleting an HNSW item stops it surfacing in searches."""
+    index = HnswVectorIndex()
+    index.upsert(_entry("t1", "a", (1.0, 0.0)))
+    index.upsert(_entry("t1", "b", (0.0, 1.0)))
+    index.delete("t1", "a")
+    assert index.search("t1", (1.0, 0.0), top_k=1) == ["b"]
+
+
+def test_hnsw_recall_matches_exact_flat_search_on_clustered_data() -> None:
+    """On 200 clustered vectors, HNSW top-5 matches brute-force flat top-5."""
+    rng = random.Random(42)
+    dim = 4
+    centers = [(1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (-1.0, 0.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0)]
+    flat = InMemoryVectorIndex()
     hnsw = HnswVectorIndex()
-    for tenant in ("t1", "t2"):
-        hnsw.upsert(_entry(tenant, f"{tenant}-a", (1.0, 0.0)))
-        hnsw.upsert(_entry(tenant, f"{tenant}-b", (0.0, 1.0)))
-    assert hnsw.search("t1", (1.0, 0.0), top_k=1) == ["t1-a"]
-    hnsw.delete("t1", "t1-a")
-    assert hnsw.search("t1", (1.0, 0.0), top_k=1) == ["t1-b"]
+    for i in range(200):
+        center = centers[i % len(centers)]
+        vector = tuple(center[d] + rng.uniform(-0.3, 0.3) for d in range(dim))
+        entry = _entry("t1", f"v{i}", vector)
+        flat.upsert(entry)
+        hnsw.upsert(entry)
+    hits = 0
+    queries = [
+        tuple(center[d] + rng.uniform(-0.5, 0.5) for d in range(dim))
+        for center in (rng.choice(centers) for _ in range(10))
+    ]
+    for query in queries:
+        exact = set(flat.search("t1", query, top_k=5))
+        approx = set(hnsw.search("t1", query, top_k=5))
+        hits += len(exact & approx)
+    assert hits / (10 * 5) >= 0.9
+
+
+def test_switching_index_uses_hnsw_at_threshold_and_flat_below() -> None:
+    """SwitchingVectorIndex switches per tenant and stays accurate across it."""
+    flat = InMemoryVectorIndex()
+    hnsw = HnswVectorIndex()
+    switching = SwitchingVectorIndex(flat=flat, hnsw=hnsw, threshold=3)
+    assert switching.search("t1", (1.0, 0.0), top_k=1) == []
+    switching.upsert(_entry("t1", "a", (1.0, 0.0)))
+    switching.upsert(_entry("t1", "b", (0.0, 1.0)))
+    assert switching.search("t1", (1.0, 0.0), top_k=1) == ["a"]
+    assert "t1" not in switching._hnsw_ready
+    switching.upsert(_entry("t1", "c", (0.9, 0.1)))
+    assert "t1" in switching._hnsw_ready
+    assert switching.search("t1", (1.0, 0.0), top_k=1)[0] in {"a", "c"}
+    switching.delete("t1", "a")
+    assert "t1" not in switching._hnsw_ready
+    assert "a" not in switching.search("t1", (1.0, 0.0), top_k=3)

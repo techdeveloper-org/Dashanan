@@ -83,3 +83,32 @@ All fix-order items were implemented and verified (see CHANGELOG [0.4.0]):
 9. tests/acceptance/test_acceptance_matrix.py; scripts/e2e_offline_demo.py verified live with intel-arc; docs/elite/production-readiness.md.
 
 Remaining honest gaps after v0.4.0: AC-018/019/020 undefined in repo; hnswlib not installed; load-test p99 at concurrency not run; ruff on tests/ has 202 pre-existing findings; score rotation does not use the timer wheel (backstop handles archival).
+
+
+## Follow-up round 2 (2026-12-20, post-v0.4.0)
+
+The remaining gaps listed above were closed after finding the AC definitions in `SRS.md`
+(repo root, not under `docs/`):
+
+- AC-018 implemented: `make_working_promotion_job` commits the Zone 2 write, publishes
+  `memory.promoted`, then evicts from Zone 1 in that order; promotion reads without the
+  expiry sweep so a promoted item is never TTL-evicted first. Tests:
+  `tests/test_ac018_ac019_ac020.py`.
+- AC-019 implemented: `domain/identifier_tokenizer.py` tokenizes Aadhaar (Verhoeff), PAN and
+  Luhn-valid card numbers with `[REGULATED:<kind>:<hash12>]` tokens before any persistence in
+  `POST /memory/write` and MCP `memory_remember`; surrounding text stays unredacted. API
+  episodic/working writes now also record a provenance record.
+- AC-020 test: `score:explain` returns terms in [0,1] and weights summing to 1 (per-term
+  contributions remain a pre-existing placeholder).
+- HNSW: pure-Python HNSW fallback (`_PyHnswGraph`) plus `SwitchingVectorIndex` (flat below
+  10,000 vectors/tenant, HNSW at/above); hnswlib remains optional.
+- Load test: `scripts/load_test_api.py` measured 16 workers x 25 iterations (1200 requests,
+  0 errors, 193.6 req/s; lexical-only assemble p99 91 ms; embeddings 8-worker assemble p99
+  177 ms vs 150 ms SLO).
+- Access counts: `InMemoryEpisodicRepository.record_access/access_count`, incremented by
+  orchestrator reads and used by the rotation sweep; `DASHANAN_EPISODIC_F_CAP` env override.
+- ruff clean across `src`, `tests`, `scripts`; the `infra` stray file was removed.
+
+Remaining honest gaps: hnswlib C++ path untested here; assemble p99 with real embeddings under
+8-way concurrency exceeds the 150 ms SLO; access_count not persisted; rotation sweep has no
+timer wheel; `score:explain` per-term values are a placeholder mirror.

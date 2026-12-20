@@ -146,9 +146,8 @@ class TestArchitectureFitnessScopedToStory:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names.extend(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                if node.module is not None:
-                    names.append(node.module)
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.append(node.module)
         return names
 
     def test_working_item_module_exists(self) -> None:
@@ -172,7 +171,7 @@ class TestArchitectureFitnessScopedToStory:
         Value-Object convention (frozen dataclass), matching `MemoryItem`.
         """
         assert dataclasses.is_dataclass(WorkingItem)
-        params = getattr(WorkingItem, "__dataclass_params__")
+        params = WorkingItem.__dataclass_params__
         assert params.frozen is True
 
 

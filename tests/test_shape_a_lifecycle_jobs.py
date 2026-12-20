@@ -14,7 +14,6 @@ from dashanan.application.shape_a_lifecycle import (
     worker_from_env,
 )
 from dashanan.domain.episode import Episode, EpisodeState
-from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.working_memory_lru_repository import (
     WorkingMemoryLRURepository,
@@ -178,6 +177,7 @@ def test_worker_from_env_builds_worker_with_configured_jobs(monkeypatch) -> None
     assert worker is not None
     assert worker.interval_seconds == 5.0
     assert worker.status()["jobs"] == [
+        "working_promotion",
         "evict_expired_working",
         "episodic_rotation_sweep",
         "episodic_fast_track",
@@ -192,6 +192,7 @@ def test_build_shape_a_lifecycle_worker_registers_both_jobs() -> None:
     worker = build_shape_a_lifecycle_worker(_ctx(), interval_seconds=2.5)
     outcomes = worker.run_once()
     assert [o.name for o in outcomes] == [
+        "working_promotion",
         "evict_expired_working",
         "episodic_rotation_sweep",
         "episodic_fast_track",

@@ -41,6 +41,7 @@ Zone 1/2/4 case) falls through to the unchanged branch below, unaffected
 by this story (AC-026-DEV-2).
 """
 
+import hashlib
 import logging
 import uuid
 from collections.abc import Callable
@@ -97,7 +98,8 @@ from dashanan.domain.entity_ownership_specification import (
     classify,
 )
 from dashanan.domain.exceptions import ZoneRepositoryError
-from dashanan.domain.provenance_record import SourceType
+from dashanan.domain.identifier_tokenizer import tokenize_regulated_identifiers
+from dashanan.domain.provenance_record import ProvenanceRecord, SourceType
 from dashanan.domain.subject_erasure import SubjectErasureRequest
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.composition_root import (
@@ -715,6 +717,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             limited = _error(429, "RATE_LIMITED", "write rate limit exceeded for this tenant")
             limited.headers["Retry-After"] = str(int(retry_after))
             return limited, None
+        tokenized_text, _tokenized_count = tokenize_regulated_identifiers(body.content.text or "")
+        if body.content.text is not None and tokenized_text != body.content.text:
+            body = body.model_copy(
+                update={"content": body.content.model_copy(update={"text": tokenized_text})}
+            )
         resolved_source_type_raw = _resolve_source_type(body)
         if resolved_source_type_raw is None:
             return _error(
@@ -819,6 +826,19 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             except ZoneRepositoryError:
                 logger.warning("Zone 1 durability mirror failed", extra={"write_id": write_id})
 
+        provenance_record = ProvenanceRecord.create(
+            tenant_id=caller.tenant_id,
+            provenance_id=str(uuid.uuid4()),
+            item_id=item_id,
+            source_zone=source_zone,
+            source_type=SourceType(resolved_source_type_raw),
+            write_timestamp=ctx.clock.now(),
+            actor="api",
+            change="memory_write",
+            retrieval_context_hash=body.provenance.retrieval_context_hash
+            or hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        )
+        ctx.provenance_outbox_relay.submit(provenance_record)
         item_registry.put(
             st.RegisteredItem(
                 item_id=item_id, tenant_id=caller.tenant_id, source_zone=source_zone,

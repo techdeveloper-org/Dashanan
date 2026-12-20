@@ -26,7 +26,7 @@ class _FakeResponse:
         """Return the scripted body."""
         return self._body
 
-    def __enter__(self) -> "_FakeResponse":
+    def __enter__(self) -> _FakeResponse:
         """Enter the context manager."""
         return self
 

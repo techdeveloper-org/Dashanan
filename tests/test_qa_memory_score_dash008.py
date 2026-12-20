@@ -102,7 +102,7 @@ class TestAC017OperatorWeightProfile:
     def test_operator_weight_profile_flows_through_identical_code_path(self) -> None:
         """No branch on default-vs-custom: MemoryScore.compute is the single
         composition path for both (must-not-deviate item 3)."""
-        engine = MemoryScoreEngine()
+        MemoryScoreEngine()
         operator_weights = ScoreWeights(
             w_recency=0.3,
             w_frequency=0.3,
@@ -145,7 +145,7 @@ class TestAC017OperatorWeightProfile:
         assert custom.w_recency == 0.2
 
     def test_weight_profile_not_summing_to_one_is_rejected(self) -> None:
-        with pytest.raises(ValueError, match="sum to 1.0"):
+        with pytest.raises(ValueError, match="sum to 1.0"):  # noqa: RUF043
             ScoreWeights(
                 w_recency=0.5,
                 w_frequency=0.5,
@@ -389,7 +389,7 @@ class TestMustNotDeviateImmutableValueObjects:
             provenance_confidence=0.5,
         )
         with pytest.raises(AttributeError):
-            terms.__dict__  # type: ignore[attr-defined]
+            _ = terms.__dict__
 
 
 # ---------------------------------------------------------------------------

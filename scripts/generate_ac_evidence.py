@@ -17,12 +17,28 @@ TESTS = ROOT / "tests"
 AC_RE = re.compile(r"AC-\d{3}")
 TEST_RE = re.compile(r"^\s*def (test_\w+)")
 
+
+def load_srs_definitions() -> dict[str, tuple[str, str]]:
+    """Parse the AC table in SRS.md into ac_id -> (source, definition)."""
+    definitions: dict[str, tuple[str, str]] = {}
+    srs = ROOT / "SRS.md"
+    if not srs.exists():
+        return definitions
+    for line in srs.read_text(encoding="utf-8").splitlines():
+        parts = [part.strip() for part in line.strip().strip("|").split("|")]
+        if len(parts) >= 3 and AC_RE.fullmatch(parts[0]):
+            definition = " ".join(parts[2].split())
+            if len(definition) > 160:
+                definition = definition[:157] + "..."
+            definitions[parts[0]] = (parts[1], definition)
+    return definitions
+
 ac_files: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 ac_tests: dict[str, list[str]] = defaultdict(list)
 
 for path in sorted(TESTS.rglob("*.py")):
     text = path.read_text(encoding="utf-8", errors="replace")
-    for line_no, line in enumerate(text.splitlines(), 1):
+    for _line_no, line in enumerate(text.splitlines(), 1):
         for ac in AC_RE.findall(line):
             ac_files[ac][path.name] += 1
     lines = text.splitlines()
@@ -38,15 +54,19 @@ for path in sorted(TESTS.rglob("*.py")):
                 if current_test not in ac_tests[ac]:
                     ac_tests[ac].append(current_test)
 
+definitions = load_srs_definitions()
 out = ROOT / "docs" / "elite" / "ac-evidence-matrix.md"
 rows = []
-for ac in sorted(ac_files):
-    files = ac_files[ac]
+for ac in sorted(set(ac_files) | set(definitions)):
+    files = ac_files.get(ac, {})
     total = sum(files.values())
     tests = ac_tests.get(ac, [])
-    file_list = ", ".join(f"`{name}` ({count})" for name, count in sorted(files.items()))
-    sample = ", ".join(f"`{t}`" for t in tests[:4]) + (" ..." if len(tests) > 4 else "")
-    rows.append(f"| {ac} | {len(files)} | {total} | {file_list} | {sample} |")
+    source, definition = definitions.get(ac, ("-", "(no SRS definition found)"))
+    file_list = ", ".join(f"`{name}` ({count})" for name, count in sorted(files.items())) or "-"
+    sample = ", ".join(f"`{t}`" for t in tests[:3]) + (" ..." if len(tests) > 3 else "")
+    rows.append(
+        f"| {ac} | {source} | {definition} | {len(files)} | {total} | {file_list} | {sample} |"
+    )
 
 md = """# Acceptance criteria evidence matrix
 
@@ -58,8 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.0): **1995 passed, 1 skipped, 0 failed** in 364.42 s.
-  The 1 skip is the optional hnswlib parity test (`hnswlib` is not installed).
+- Last recorded result (v0.4.1): **2010 passed, 0 skipped, 0 failed** in 396.44 s.
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -88,24 +107,28 @@ listed as a gap at the bottom.
 
 ## AC citation table
 
-| AC | files citing | citing lines | test files (line count) | representative tests |
-|:--|--:|--:|:--|:--|
+| AC | SRS source | SRS definition (truncated) | files citing | citing lines | test files (line count) | representative tests |
+|:--|:--|:--|--:|--:|:--|:--|
 """ + "\n".join(rows) + """
 
 ## Known gaps at generation time (honest)
 
-- No canonical AC-001..AC-023 definition catalogue exists under `docs/`; rows
-  above are citations found in tests, not validated requirement titles.
-- Theme-based AC ids beyond AC-023 (AC-021..AC-029 observed) appear in tests
-  but were not in the original G7 list.
-- The score-driven Shape A sweep applies the `ACTIVE -> COMPRESSED` transition
-  directly in the episodic store; it does not use `RotationEngine`'s timer
-  wheel and `ArchiveEngine` / Zone 8 consolidation for `COMPRESSED -> ARCHIVED`
-  (OAQ-4 backstop covers archival). `f_cap = 100` is the HLD OAQ-20 [ASSUMED]
-  starting value; access_count is fixed at 1 because Shape A does not track
-  per-item reads yet.
-- HTTP p99 numbers include host/GC noise measured on a shared machine; treat
-  p50 as the stable signal.
+- `hnswlib` cannot be built on this machine (no py3.13 wheel / no MSVC); the
+  `hnsw`/`auto` backends run the pure-Python HNSW fallback (recall verified
+  >= 0.9 on clustered data), while the hnswlib C++ path itself is untested
+  here.
+- HTTP assemble p99 under 8 concurrent workers with real intel-arc embeddings
+  measured 177 ms (150 ms Profile C SLO); lexical-only 16-worker assemble p99
+  is 91 ms.
+- Shape A `access_count` lives in memory (not persisted across restart);
+  `f_cap = 100` is the HLD OAQ-20 [ASSUMED] value, overridable via
+  DASHANAN_EPISODIC_F_CAP.
+- Score rotation applies ACTIVE -> COMPRESSED directly; it does not use
+  RotationEngine's timer wheel, and archival uses the OAQ-4 backstop.
+- `score:explain` mirrors the single scalar score into all six term slots
+  (pre-existing placeholder noted in api/app.py); terms and weights are
+  bounded and visible per AC-020, but per-term contributions are not yet
+  individually computed by the API host.
 """
 out.write_text(md, encoding="utf-8", newline="\n")
 print(f"wrote {out} with {len(rows)} AC rows")

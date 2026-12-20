@@ -58,7 +58,6 @@ from dashanan.application.subject_erasure_cascade import SubjectErasureJobStatus
 from dashanan.domain.semantic_memory import SemanticEdge
 from dashanan.domain.subject_erasure import SubjectErasureRequest
 from dashanan.domain.write_gate import WriteAccepted
-
 from tests.integration.conftest import DEFAULT_TENANT_ID, PLACEHOLDER_PAYLOAD
 
 from .conftest_sprint2 import Sprint2WiredSystem

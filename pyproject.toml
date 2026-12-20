@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dashanan"
-version = "0.4.0"
+version = "0.4.1"
 description = "Dashanan - multi-zone memory system for AI hosts. Memory Orchestrator core facade and unified context-assembly API (DASH-STORY-001)."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -70,9 +70,6 @@ strict = true
 
 [tool.ruff]
 line-length = 120
-# Test files carry pre-existing style findings (unused unpacked vars in fixtures
-# etc.); src/dashanan is the enforced lint target.
-extend-exclude = ["tests", "scripts"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF", "G", "BLE"]

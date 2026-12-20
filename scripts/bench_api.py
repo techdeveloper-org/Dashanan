@@ -52,7 +52,7 @@ def _request(url: str, data: bytes | None, headers: dict[str, str]) -> float:
 def _summarize(name: str, samples: list[float]) -> str:
     ordered = sorted(samples)
     p50 = statistics.median(ordered)
-    p99 = ordered[min(len(ordered) - 1, int(round(0.99 * (len(ordered) - 1))))]
+    p99 = ordered[min(len(ordered) - 1, round(0.99 * (len(ordered) - 1)))]
     return f"{name:<28} n={len(samples):<4} p50={p50:8.3f} ms  p99={p99:8.3f} ms  mean={statistics.mean(ordered):8.3f} ms"
 
 

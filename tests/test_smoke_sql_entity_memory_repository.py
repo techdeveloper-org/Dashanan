@@ -13,7 +13,7 @@ style placeholders, never a real or HLD-sourced example value.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -42,7 +42,7 @@ _SCHEMA_SQL_PATH = (
     / "infrastructure"
     / "entity_schema.sql"
 )
-_FIXED_NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
+_FIXED_NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class FixedClock:

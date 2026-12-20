@@ -49,7 +49,6 @@ from dashanan.application.archive_engine import (
     ArchiveCandidateSnapshot,
     ArchiveEngine,
     ArchiveEnginePortError,
-    ArchiveFailure,
     ArchiveMarkResult,
     ArchiveSkip,
     ArchiveSweepResult,

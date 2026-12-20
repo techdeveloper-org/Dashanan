@@ -45,7 +45,6 @@ from dashanan.infrastructure.in_memory_zone8_subject_index import InMemoryZone8S
 from dashanan.infrastructure.sql_zone8_subject_index_repository import (
     SqlZone8SubjectIndexRepository,
 )
-
 from tests.integration.conftest import DEFAULT_TENANT_ID
 
 from .conftest_sprint2 import Sprint2WiredSystem

@@ -29,10 +29,10 @@ from dashanan.infrastructure.composition_root import (
     build_conflict_aware_semantic_repository,
 )
 from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
-
-from .conftest import DEFAULT_TENANT_ID, SeedableClock
 from tests.test_smoke_episodic import RecordingConnection as ProvenanceRecordingConnection
 from tests.test_smoke_semantic import RecordingConnection as SemanticRecordingConnection
+
+from .conftest import DEFAULT_TENANT_ID, SeedableClock
 
 _PLACEHOLDER_CONTEXT_HASH = hashlib.sha256(b"<PII_EXAMPLE_REDACTED>").hexdigest()
 

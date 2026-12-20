@@ -21,12 +21,13 @@ from typing import Any, Protocol
 from dashanan.application.lifecycle_worker import LifecycleWorker
 from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
 from dashanan.application.residency_gate import embedding_allowed
-from dashanan.domain.episode import EpisodeState
+from dashanan.domain.episode import Episode, EpisodeState
 from dashanan.domain.rotation_state import (
     RotationState,
     RotationTransitionError,
     guarded_transition,
 )
+from dashanan.domain.zone import ZoneId
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +39,15 @@ class ShapeAContextPort(Protocol):
     shape_a_episodic: Any
     shape_a_retrieval_index: Any
     shape_a_provenance_conflict: Any
+    event_bus: Any
+    embedding_provider: Any
 
 
 DEFAULT_EPISODIC_CAPACITY_PER_TENANT = 100_000
 EPISODIC_HALF_LIFE_SECONDS = 172_800.0
 EPISODIC_COMPRESS_THRESHOLD = 0.35
 EPISODIC_F_CAP = 100
+WORKING_PROMOTE_THRESHOLD = 0.70
 EPISODIC_FAST_TRACK_TOKEN_THRESHOLD = 64
 EPISODIC_FAST_TRACK_MAX_AGE_SECONDS = 3600.0
 
@@ -200,10 +204,16 @@ def make_episodic_rotation_sweep_job(
                     continue
                 record = provenance.find_latest_by_item_id(tenant_id, episode.episode_id)
                 confidence = float(record.confidence) if record is not None else 0.5
+                access_lookup = getattr(episodic, "access_count", None)
+                episode_accesses = (
+                    max(1, int(access_lookup(tenant_id, episode.episode_id)))
+                    if access_lookup is not None
+                    else access_count
+                )
                 inputs = ScoreInputs(
                     dt_seconds=(now - episode.occurred_at).total_seconds(),
                     half_life_seconds=half_life_seconds,
-                    access_count=access_count,
+                    access_count=episode_accesses,
                     f_cap=f_cap,
                     importance_tag=None,
                     provenance_confidence=confidence,
@@ -231,6 +241,100 @@ def make_episodic_rotation_sweep_job(
             "compressed": compressed,
             "skipped": skipped,
         }
+
+    return job
+
+
+def make_working_promotion_job(
+    context: ShapeAContextPort,
+    *,
+    promote_threshold: float = WORKING_PROMOTE_THRESHOLD,
+) -> Callable[[], dict[str, Any]]:
+    """Build the AC-018 promotion sweep: commit target write, publish, then evict.
+
+    For each Working Memory item whose score (`mean(score_terms)`, 0.0 when no
+    terms) reaches ``promote_threshold`` (HLD 12A default 0.70, OAQ-2):
+
+    1. append the episode to Zone 2 (durable target-zone write);
+    2. publish ``memory.promoted`` on the context event bus;
+    3. best-effort Zone 6 index the promoted payload;
+    4. only then remove the item from Zone 1.
+
+    An append failure leaves the item in Zone 1 (never lost), because the
+    exception propagates out of the job before the eviction step.
+
+    Args:
+        context: Shape A application context.
+        promote_threshold: Score at/above which an item is promoted.
+
+    Returns:
+        Callable[[], dict[str, Any]]: Job returning promoted count.
+    """
+    if not (0.0 <= promote_threshold <= 1.0):
+        raise ValueError(
+            f"promote_threshold must be in [0, 1], got {promote_threshold}"
+        )
+
+    def job() -> dict[str, Any]:
+        working = context.working_repository
+        episodic = context.shape_a_episodic
+        index = context.shape_a_retrieval_index
+        provider = getattr(context, "embedding_provider", None)
+        promoted = 0
+        for tenant_id, session_id in working.sessions():
+            for item in working.items_for_session(tenant_id, session_id, sweep_expired=False):
+                if not item.score_terms:
+                    continue
+                score = sum(item.score_terms.values()) / len(item.score_terms)
+                if score < promote_threshold:
+                    continue
+                page = episodic.fetch_page(tenant_id, session_id, 1)
+                seq = page.items[0].seq + 1 if page.items else 0
+                episode = Episode(
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    episode_id=item.item_id,
+                    seq=seq,
+                    occurred_at=item.written_at,
+                    written_at=context.clock.now(),
+                    payload=item.payload,
+                    actors=(),
+                    token_count=item.token_count,
+                    state=EpisodeState.ACTIVE,
+                    score_terms=dict(item.score_terms),
+                )
+                episodic.append(episode)
+                context.event_bus.publish(
+                    "memory.promoted",
+                    {
+                        "tenant_id": tenant_id,
+                        "session_id": session_id,
+                        "item_id": item.item_id,
+                        "from_zone": "working",
+                        "to_zone": "episodic",
+                        "score": score,
+                    },
+                )
+                if (
+                    provider is not None
+                    and embedding_allowed(provider=provider, embedding_residency=None)
+                ):
+                    try:
+                        vector = tuple(provider.embed_text(item.payload))
+                        index.index_item(
+                            tenant_id=tenant_id,
+                            item_id=item.item_id,
+                            source_zone=ZoneId.EPISODIC,
+                            text=item.payload,
+                            vector=vector,
+                            model_id=str(getattr(provider, "model_id", "unknown")),
+                            updated_at=context.clock.now(),
+                        )
+                    except Exception:  # noqa: BLE001 -- derived projection
+                        logger.warning("promoted item index failed", extra={"item_id": item.item_id})
+                working.delete_item(tenant_id, item.item_id)
+                promoted += 1
+        return {"promoted": promoted}
 
     return job
 
@@ -381,6 +485,7 @@ def build_shape_a_lifecycle_worker(
     interval_seconds: float = 30.0,
     capacity_per_tenant: int = DEFAULT_EPISODIC_CAPACITY_PER_TENANT,
     max_age_seconds: float | None = None,
+    episodic_f_cap: int = EPISODIC_F_CAP,
 ) -> LifecycleWorker:
     """Build a worker with the Shape A lifecycle jobs registered.
 
@@ -395,8 +500,11 @@ def build_shape_a_lifecycle_worker(
     """
     return LifecycleWorker(
         {
+            "working_promotion": make_working_promotion_job(context),
             "evict_expired_working": make_evict_expired_working_job(context),
-            "episodic_rotation_sweep": make_episodic_rotation_sweep_job(context),
+            "episodic_rotation_sweep": make_episodic_rotation_sweep_job(
+                context, f_cap=episodic_f_cap
+            ),
             "episodic_fast_track": make_episodic_fast_track_job(context),
             "episodic_backstop": make_episodic_backstop_job(
                 context,
@@ -441,9 +549,12 @@ def worker_from_env(context: ShapeAContextPort) -> LifecycleWorker | None:
     )
     raw_max_age = os.environ.get("DASHANAN_LIFECYCLE_EPISODIC_MAX_AGE", "").strip()
     max_age = float(raw_max_age) if raw_max_age else None
+    raw_f_cap = os.environ.get("DASHANAN_EPISODIC_F_CAP", "").strip()
+    f_cap = int(raw_f_cap) if raw_f_cap else EPISODIC_F_CAP
     return build_shape_a_lifecycle_worker(
         context,
         interval_seconds=interval,
         capacity_per_tenant=capacity,
         max_age_seconds=max_age,
+        episodic_f_cap=f_cap,
     )

@@ -47,8 +47,6 @@ import pytest
 
 from dashanan.application.zone8_consolidation_store import (
     ArchiveDeferred,
-    ArchiveRejected,
-    ArchiveWritten,
     ConsolidationBatchResult,
     Zone8ConsolidationStore,
     Zone8ObjectStoreUnavailableError,
@@ -188,9 +186,9 @@ class TestDomainValidateSourceZone:
             validate_source_zone(ZoneId.CONSOLIDATION)
 
     def test_allowed_source_zones_contains_exactly_four_zones(self) -> None:
-        assert ALLOWED_SOURCE_ZONES == frozenset(
+        assert frozenset(
             {ZoneId.EPISODIC, ZoneId.SEMANTIC, ZoneId.PROCEDURAL, ZoneId.ENTITY}
-        )
+        ) == ALLOWED_SOURCE_ZONES
 
 
 class TestMustNotDeviateItem5AllFourZonesValidatedNotJustZone2:
@@ -204,19 +202,19 @@ class TestMustNotDeviateItem5AllFourZonesValidatedNotJustZone2:
     """
 
     def test_zone_3_semantic_is_accepted(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         result = store.consolidate_batch([_item("i1", source_zone=ZoneId.SEMANTIC)])
         assert len(result.written) == 1
         assert result.rejected == ()
 
     def test_zone_4_procedural_is_accepted(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         result = store.consolidate_batch([_item("i1", source_zone=ZoneId.PROCEDURAL)])
         assert len(result.written) == 1
         assert result.rejected == ()
 
     def test_zone_5_entity_is_accepted(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         result = store.consolidate_batch([_item("i1", source_zone=ZoneId.ENTITY)])
         assert len(result.written) == 1
         assert result.rejected == ()
@@ -350,13 +348,13 @@ class TestAC008_1ManifestResolutionSingleLookupOneRangedGet:
     """AC-008-1: item_id -> (blob_id, byte_range, compression_generation)."""
 
     def test_resolve_manifest_returns_none_for_never_archived_item(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, man = _make_store()
 
         assert store.resolve_manifest(_TENANT, "never-archived") is None
         assert man.find_calls == [(_TENANT, "never-archived")]
 
     def test_resolve_manifest_issues_exactly_one_lookup_call(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, man = _make_store()
         store.consolidate_batch([_item("i1")])
 
         store.resolve_manifest(_TENANT, "i1")
@@ -364,7 +362,7 @@ class TestAC008_1ManifestResolutionSingleLookupOneRangedGet:
         assert man.find_calls == [(_TENANT, "i1")]
 
     def test_resolve_manifest_returns_blob_id_byte_range_and_generation(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         store.consolidate_batch([_item("i1", payload=b"abc")])
 
         entry = store.resolve_manifest(_TENANT, "i1")
@@ -375,7 +373,7 @@ class TestAC008_1ManifestResolutionSingleLookupOneRangedGet:
         assert entry.compression_generation == 0
 
     def test_read_blob_range_issues_exactly_one_ranged_get(self) -> None:
-        store, obj, man = _make_store()
+        store, obj, _man = _make_store()
         store.consolidate_batch([_item("i1", payload=b"hello-world")])
 
         content = store.read_blob_range(_TENANT, "i1")
@@ -384,7 +382,7 @@ class TestAC008_1ManifestResolutionSingleLookupOneRangedGet:
         assert len(obj.get_calls) == 1
 
     def test_read_blob_range_of_never_archived_item_raises(self) -> None:
-        store, obj, man = _make_store()
+        store, obj, _man = _make_store()
 
         with pytest.raises(Zone8ConsolidationError, match="never archived"):
             store.read_blob_range(_TENANT, "ghost-item")
@@ -393,7 +391,7 @@ class TestAC008_1ManifestResolutionSingleLookupOneRangedGet:
     def test_manifest_lookup_uses_indexed_point_query_not_a_scan(self) -> None:
         """FakeManifestPort itself is dict-keyed (O(1)); this asserts the
         Facade never calls anything resembling a list-all/scan method."""
-        store, obj, man = _make_store()
+        store, _obj, man = _make_store()
         assert not hasattr(man, "list_all")
         assert not hasattr(man, "find_all")
         store.resolve_manifest(_TENANT, "i1")
@@ -403,7 +401,7 @@ class TestAC008_2SourceZoneAcceptance:
     """AC-008-2 at the Facade layer: accept Zones 2-5, reject Zone 1 and 6/7."""
 
     def test_zone_2_episodic_item_is_written(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         result = store.consolidate_batch([_item("i1", source_zone=ZoneId.EPISODIC)])
         assert [w.item_id for w in result.written] == ["i1"]
 
@@ -446,7 +444,7 @@ class TestAC008_3CrossTenantBatchFailsClosedNotJustWarns:
         )
 
     def test_three_way_cross_tenant_batch_also_raises(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         items = [
             _item("a", tenant_id="tenant-1"),
             _item("b", tenant_id="tenant-2"),
@@ -456,7 +454,7 @@ class TestAC008_3CrossTenantBatchFailsClosedNotJustWarns:
             store.consolidate_batch(items)
 
     def test_single_tenant_batch_of_several_items_succeeds(self) -> None:
-        store, obj, man = _make_store()
+        store, obj, _man = _make_store()
         items = [_item("a"), _item("b"), _item("c")]
 
         result = store.consolidate_batch(items)
@@ -487,7 +485,7 @@ class TestAC008_4DegradedModeDeferOnObjectStoreUnavailable:
 
     def test_deferred_outcome_carries_a_pii_free_reason_string(self) -> None:
         obj = FakeObjectStore(unavailable=True)
-        store, obj, man = _make_store(object_store=obj)
+        store, obj, _man = _make_store(object_store=obj)
 
         result = store.consolidate_batch([_item("a")])
 
@@ -501,7 +499,7 @@ class TestAC008_4DegradedModeDeferOnObjectStoreUnavailable:
         outage must fail only this item's read, never raise for the whole
         manifest/store."""
         healthy_obj = FakeObjectStore()
-        store, healthy_obj, man = _make_store(object_store=healthy_obj)
+        store, healthy_obj, _man = _make_store(object_store=healthy_obj)
         store.consolidate_batch([_item("archived-item", payload=b"content")])
 
         healthy_obj._unavailable = True
@@ -511,7 +509,7 @@ class TestAC008_4DegradedModeDeferOnObjectStoreUnavailable:
 
     def test_read_unavailable_error_names_the_one_affected_item_context(self) -> None:
         healthy_obj = FakeObjectStore()
-        store, healthy_obj, man = _make_store(object_store=healthy_obj)
+        store, healthy_obj, _man = _make_store(object_store=healthy_obj)
         store.consolidate_batch(
             [_item("item-x", payload=b"content"), _item("item-y", payload=b"more")]
         )
@@ -526,7 +524,7 @@ class TestAC008_4DegradedModeDeferOnObjectStoreUnavailable:
 
     def test_recovered_object_store_allows_a_retry_to_succeed(self) -> None:
         obj = FakeObjectStore(unavailable=True)
-        store, obj, man = _make_store(object_store=obj)
+        store, obj, _man = _make_store(object_store=obj)
         deferred_result = store.consolidate_batch([_item("a")])
         assert deferred_result.deferred != ()
 
@@ -546,7 +544,7 @@ class TestMustNotDeviateItem3ImmutableContentAddressedNeverOverwritten:
         assert not hasattr(obj, "update")
 
     def test_reconsolidating_identical_content_is_a_no_op_same_blob_id(self) -> None:
-        store, obj, man = _make_store()
+        store, obj, _man = _make_store()
         store.consolidate_batch([_item("a", payload=b"same-content")])
         first_blob_id = obj.put_calls[0][0]
 
@@ -599,14 +597,14 @@ class TestBoundaryAndNegativeCases:
             store.resolve_manifest("   ", "item-1")
 
     def test_single_item_batch_uses_full_payload_as_byte_range(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         result = store.consolidate_batch([_item("solo", payload=b"12345")])
 
         entry = result.written[0].manifest_entry
         assert entry.byte_range == ByteRange(0, 5)
 
     def test_multi_item_batch_assigns_non_overlapping_consecutive_ranges(self) -> None:
-        store, obj, man = _make_store()
+        store, _obj, _man = _make_store()
         result = store.consolidate_batch(
             [_item("first", payload=b"aaa"), _item("second", payload=b"bb")]
         )

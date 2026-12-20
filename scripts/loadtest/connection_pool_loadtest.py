@@ -136,7 +136,7 @@ def run_level(
                 with lock:
                     result.total_acquisitions += 1
                     result.timeouts += 1
-            except Exception:
+            except Exception:  # noqa: BLE001
                 with lock:
                     result.total_acquisitions += 1
                     result.other_errors += 1
