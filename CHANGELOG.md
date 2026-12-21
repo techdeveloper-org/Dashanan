@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.17] - 2026-12-21
+
+### Audit v12 fixes
+
+- MCP `handle()` now writes hashed-actor audit entries for every protocol path (initialize,
+  notifications, ping, tools/list, resources/list, resources/read, pre-init rejections,
+  unknown methods, protocol/internal errors, and tools/call protocol errors), not only
+  successful stdio tool calls.
+- Automatic Zone 6 model-change rebuild: `zone6_needs_model_rebuild()` detects stale
+  `model_id` entries and `create_app` queues an incremental full rebuild from owning source
+  zones through `BackgroundJobRunner` at startup (no manual reindex needed after model swap).
+- Tests: `tests/test_audit_v12_fixes.py` (2 tests: MCP audit coverage, automatic startup
+  rebuild with persisted SQLite Zone 6 cache).
+- Full suite with Docker + live Postgres/Qdrant/OpenSearch/MinIO/Redis: **2178 passed,
+  0 skipped, 0 failed** in 502.60 s. Version 0.4.17.
+
 ## [0.4.16] - 2026-12-21
 
 ### Audit v11 fixes

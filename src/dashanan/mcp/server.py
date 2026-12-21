@@ -49,7 +49,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.16"
+SERVER_VERSION = "0.4.17"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -344,38 +344,86 @@ class DashananMCPServer:
             Optional[dict[str, Any]]: The JSON-RPC response, or None for a notification.
         """
         if not isinstance(message, dict):
+            self._audit.record(route="mcp.invalid_request", actor=self._tenant_id, outcome="error")
             return self._error(None, -32600, "Invalid Request")
         msg_id = message.get("id")
         method = message.get("method")
         params = message.get("params") or {}
         if not isinstance(method, str):
+            self._audit.record(route="mcp.invalid_request", actor=self._tenant_id, outcome="error")
             return self._error(msg_id, -32600, "Invalid Request")
         if method == "notifications/initialized":
             self._initialized = True
+            self._audit.record(
+                route="mcp.notifications.initialized",
+                actor=self._tenant_id,
+                outcome="ok",
+            )
             return None
         if msg_id is None:
             return None
         if method != "initialize" and not self._initialized:
+            self._audit.record(
+                route=f"mcp.method.{method.replace(chr(47), chr(46))}",
+                actor=self._tenant_id,
+                outcome="not_initialized",
+            )
             return self._error(
                 msg_id, -32002, "Server not initialized: send initialize then notifications/initialized"
             )
         try:
             if method == "initialize":
-                return self._result(msg_id, self._initialize(params))
+                result = self._result(msg_id, self._initialize(params))
+                self._audit.record(
+                    route="mcp.method.initialize", actor=self._tenant_id, outcome="ok"
+                )
+                return result
             if method == "ping":
+                self._audit.record(route="mcp.method.ping", actor=self._tenant_id, outcome="ok")
                 return self._result(msg_id, {})
             if method == "tools/list":
+                self._audit.record(
+                    route="mcp.method.tools.list", actor=self._tenant_id, outcome="ok"
+                )
                 return self._result(msg_id, {"tools": TOOL_DESCRIPTORS})
             if method == "tools/call":
-                return self._result(msg_id, self._call_tool(params))
+                tool_name = params.get("name") if isinstance(params, dict) else None
+                try:
+                    result = self._call_tool(params)
+                except _ProtocolError as exc:
+                    self._audit.record(
+                        route=f"mcp.tools.call.{tool_name or 'unknown'}",
+                        actor=self._tenant_id,
+                        outcome=f"protocol_error:{exc.code}",
+                    )
+                    raise
+                return self._result(msg_id, result)
             if method == "resources/list":
+                self._audit.record(
+                    route="mcp.method.resources.list", actor=self._tenant_id, outcome="ok"
+                )
                 return self._result(msg_id, {"resources": [RESOURCE_ZONES]})
             if method == "resources/read":
-                return self._result(msg_id, self._read_resource(params))
+                result = self._result(msg_id, self._read_resource(params))
+                self._audit.record(
+                    route="mcp.method.resources.read", actor=self._tenant_id, outcome="ok"
+                )
+                return result
+            self._audit.record(
+                route=f"mcp.method.{method.replace(chr(47), chr(46))}", actor=self._tenant_id, outcome="method_not_found"
+            )
             return self._error(msg_id, -32601, f"Method not found: {method}")
         except _ProtocolError as exc:
+            self._audit.record(
+                route=f"mcp.method.{method.replace(chr(47), chr(46))}",
+                actor=self._tenant_id,
+                outcome=f"protocol_error:{exc.code}",
+            )
             return self._error(msg_id, exc.code, str(exc))
         except Exception as exc:  # noqa: BLE001 -- protocol envelope for unexpected failures
+            self._audit.record(
+                route=f"mcp.method.{method.replace(chr(47), chr(46))}", actor=self._tenant_id, outcome="internal_error"
+            )
             return self._error(msg_id, -32603, f"Internal error: {exc}")
 
     def _initialize(self, params: dict[str, Any]) -> dict[str, Any]:

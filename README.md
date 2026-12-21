@@ -10,7 +10,7 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 >
 > Full rationale: [`docs/orchestration/01-vision-and-prd.md`](docs/orchestration/01-vision-and-prd.md).
 
-> ⚠️ **Status (updated 2026-12-21, v0.4.16 — see [`CHANGELOG.md`](CHANGELOG.md) for the full version
+> ⚠️ **Status (updated 2026-12-21, v0.4.17 — see [`CHANGELOG.md`](CHANGELOG.md) for the full version
 > history):** Three sprints are implemented and merged. **Sprint 1** (Working/Episodic/
 > Retrieval-Index/Provenance zones, Memory Score, rotation state machine, WAL/outbox gate) landed
 > 2026-09-19. **Sprint 2** (Semantic/Procedural/Entity/Consolidation zones — Zones 3/4/5/8) landed
@@ -35,6 +35,10 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 > `AR1-S3-G3` — the API host shares one `psycopg.Connection` across zones, not safe for concurrent
 > writes without real pooling (FR-015 follow-up, not started).
 
+> **v0.4.17 status update:** audit v12 fixes: MCP protocol methods/errors ab audit log me
+> (hashed actor), aur startup par embedding model change detect hote hi Zone 6 automatic
+> incremental full rebuild hota hai (source zones se). See `docs/elite/elite-audit-v12.md`.
+>
 > **v0.4.16 status update:** audit v11 fixes: `/zones` + `/zones/{zone}` real per-zone item
 > counts/capacity/utilization and real Shape A/B health; `forceZoneSweep` executes real
 > lifecycle jobs asynchronously; HNSW AC-023 tie-break (newest updated_at, lowest item_id)

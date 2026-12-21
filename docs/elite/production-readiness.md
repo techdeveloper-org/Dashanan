@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.16, 2026-12-21)
+# Production readiness checklist (v0.4.17, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,12 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.17 additions
+- [x] MCP audit log covers protocol methods/notifications/rejections/unknown methods and
+  tool protocol errors with hashed actor and outcome.
+- [x] Embedded provider model change triggers automatic incremental Zone 6 rebuild from
+  source zones at app startup (`zone6_needs_model_rebuild` + BackgroundJobRunner).
 
 ## v0.4.16 additions
 - [x] `/zones` and `/zones/{zone}` return real tenant item counts, capacity utilization and

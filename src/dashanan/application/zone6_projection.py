@@ -162,6 +162,20 @@ def collect_source_projections(context: Any, tenant_id: str) -> dict[str, Source
     return desired
 
 
+def zone6_needs_model_rebuild(context: Any) -> bool:
+    """True when any indexed Zone 6 entry was produced by a different model id."""
+    provider = getattr(context, "embedding_provider", None)
+    if provider is None or not embedding_allowed(provider=provider, embedding_residency=None):
+        return False
+    model_id = str(getattr(provider, "model_id", "unknown"))
+    index = context.shape_a_retrieval_index
+    for tenant in collect_source_tenants(context):
+        for entry in index.catalog_snapshot(tenant):
+            if entry.get("model_id") != model_id:
+                return True
+    return False
+
+
 def rebuild_zone6_from_sources(
     context: Any,
     *,

@@ -106,7 +106,10 @@ from dashanan.application.shape_a_lifecycle import worker_from_env
 from dashanan.application.unified_subject_erasure_orchestrator import (
     UnifiedSubjectErasureOrchestrator,
 )
-from dashanan.application.zone6_projection import rebuild_zone6_from_sources
+from dashanan.application.zone6_projection import (
+    rebuild_zone6_from_sources,
+    zone6_needs_model_rebuild,
+)
 from dashanan.domain.entity_ownership_specification import (
     CandidateFact,
     GeneralFactRouting,
@@ -372,6 +375,15 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     from dashanan.application.search_snapshots import SearchSnapshotStore
 
     job_runner = BackgroundJobRunner()
+    try:
+        stale_zone6_models = zone6_needs_model_rebuild(ctx)
+    except Exception:  # noqa: BLE001 -- startup check must never block serving
+        stale_zone6_models = False
+    if stale_zone6_models:
+        job_runner.submit(
+            "startup-zone6-model-rebuild",
+            lambda: rebuild_zone6_from_sources(ctx, force=False, fail_on_error=False),
+        )
     search_snapshots = SearchSnapshotStore(
         ttl_seconds=float(os.environ.get("DASHANAN_SEARCH_SNAPSHOT_TTL_SECONDS", "120")),
         max_snapshots=int(os.environ.get("DASHANAN_SEARCH_SNAPSHOT_MAX", "64")),
