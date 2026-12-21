@@ -125,6 +125,13 @@ class VectorEntry:
             )
 
 
+def normalized_cosine(similarity: float, cos_min: float, cos_max: float) -> float:
+    """Adapter-calibrated min-max normalization of a raw cosine into [0, 1] (HLD 12G)."""
+    if cos_max <= cos_min:
+        return 0.0
+    return max(0.0, min(1.0, (similarity - cos_min) / (cos_max - cos_min)))
+
+
 def cosine_similarity(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     """Standard cosine similarity between two vectors, in `[-1, 1]`.
 

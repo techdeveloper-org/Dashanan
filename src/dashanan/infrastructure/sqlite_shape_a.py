@@ -347,6 +347,17 @@ class SqliteSemanticRepository(InMemorySemanticRepository):
             )
         return deleted
 
+    def update_score_terms(self, tenant_id: str, fact_id: str, terms: Any) -> bool:
+        """Update in memory and persist the fact row."""
+        updated = InMemorySemanticRepository.update_score_terms(self, tenant_id, fact_id, terms)
+        if updated:
+            fact = self._facts.get((tenant_id, fact_id))
+            self._db.execute(
+                "UPDATE semantic_facts SET data = ? WHERE tenant_id = ? AND fact_id = ?",
+                (json.dumps(encode_value(fact)), tenant_id, fact_id),
+            )
+        return updated
+
     def delete_facts_by_subject_scope(
         self, tenant_id: str, subject_scope: str
     ) -> tuple[str, ...]:
@@ -556,6 +567,14 @@ class SqliteWorkingMemoryRepository(WorkingMemoryLRURepository):
         items = WorkingMemoryLRURepository.fetch(self, query)
         self._flush()
         return items
+
+    def update_score_terms(
+        self, tenant_id: str, item_id: str, terms: Any
+    ) -> bool:
+        """Update in memory then flush to SQLite."""
+        updated = WorkingMemoryLRURepository.update_score_terms(self, tenant_id, item_id, terms)
+        self._flush()
+        return updated
 
     def items_for_session(
         self, tenant_id: str, session_id: str, *, sweep_expired: bool = True

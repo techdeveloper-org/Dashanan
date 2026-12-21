@@ -129,7 +129,9 @@ class InMemoryVectorIndex:
             if dimension == 0 or any(len(v) != dimension for v in vectors):
                 return None
             try:
-                matrix = _np.asarray(vectors, dtype=_np.float32)
+                # Column-major (Fortran order) float32: each coordinate is contiguous
+                # across vectors -- structure-of-arrays layout for SIMD/BLAS dot products.
+                matrix = _np.asarray(vectors, dtype=_np.float32, order="F")
             except (TypeError, ValueError):
                 return None
             norms = _np.sqrt(_np.einsum("ij,ij->i", matrix, matrix)).astype(_np.float32)
@@ -157,6 +159,10 @@ class InMemoryVectorIndex:
                 similarities = _np.where(denominators == 0.0, 0.0, dots / denominators)
         order = _np.lexsort((_np.asarray(ids), -timestamps, -similarities))
         return [ids[int(index)] for index in order[:top_k]]
+
+    def get_entry(self, tenant_id: str, item_id: str) -> VectorEntry | None:
+        """Return the stored VectorEntry for (tenant, item) or None."""
+        return self._collections.get(tenant_id, {}).get(item_id)
 
     def cache_nbytes(self, tenant_id: str) -> int:
         """Return the bytes held by the tenant's numpy fast-path cache (0 if unbuilt)."""

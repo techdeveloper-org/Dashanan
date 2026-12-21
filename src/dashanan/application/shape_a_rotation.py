@@ -10,6 +10,7 @@ append; the lifecycle sweep re-schedules live items and runs the engine sweep.
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from typing import Any
 
 from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
@@ -256,7 +257,17 @@ class ShapeARotationRuntime:
             cos_min=cos_min,
             cos_max=cos_max,
         )
-        return MemoryScoreEngine().score(inputs, self._weights_for(tenant_id))
+        score = MemoryScoreEngine().score(inputs, self._weights_for(tenant_id))
+        overrides = {
+            name: max(0.0, min(1.0, float(episode.score_terms[name])))
+            for name in ("task_relevance", "user_affinity")
+            if getattr(episode, "score_terms", None) and name in episode.score_terms
+        }
+        if overrides:
+            from dashanan.domain.memory_score import MemoryScore
+
+            return MemoryScore.compute(replace(score.terms, **overrides), score.weights)
+        return score
 
     def schedule_episode(self, episode: Any) -> RotationScheduleOutcome:
         """Schedule one episode's deadline from its write instant on the wheel."""

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import timedelta
 
@@ -275,6 +276,25 @@ class WorkingMemoryLRURepository(ZoneRepository):
             if sweep_expired:
                 self._evict_expired_locked(session_items)
             return list(session_items.values())
+
+    def update_score_terms(self, tenant_id: str, item_id: str, terms: Mapping[str, float]) -> bool:
+        """Merge computed score terms into one working item."""
+        self._require_non_blank("tenant_id", tenant_id)
+        self._require_non_blank("item_id", item_id)
+        with self._sessions_guard:
+            keys = [key for key in self._sessions if key[0] == tenant_id]
+        updated = False
+        for key in keys:
+            with self._lock_for_session(key[0], key[1]):
+                with self._sessions_guard:
+                    session_items = self._sessions.get(key)
+                if session_items is not None and item_id in session_items:
+                    existing = session_items[item_id]
+                    merged = dict(existing.score_terms)
+                    merged.update({str(name): float(value) for name, value in terms.items()})
+                    session_items[item_id] = replace(existing, score_terms=merged)
+                    updated = True
+        return updated
 
     def sessions(self) -> list[tuple[str, str]]:
         """Return every (tenant_id, session_id) pair known to this repository."""

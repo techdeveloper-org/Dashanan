@@ -10,7 +10,7 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 >
 > Full rationale: [`docs/orchestration/01-vision-and-prd.md`](docs/orchestration/01-vision-and-prd.md).
 
-> ⚠️ **Status (updated 2026-12-20, v0.4.7 — see [`CHANGELOG.md`](CHANGELOG.md) for the full version
+> ⚠️ **Status (updated 2026-12-20, v0.4.8 — see [`CHANGELOG.md`](CHANGELOG.md) for the full version
 > history):** Three sprints are implemented and merged. **Sprint 1** (Working/Episodic/
 > Retrieval-Index/Provenance zones, Memory Score, rotation state machine, WAL/outbox gate) landed
 > 2026-09-19. **Sprint 2** (Semantic/Procedural/Entity/Consolidation zones — Zones 3/4/5/8) landed
@@ -35,7 +35,7 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 > `AR1-S3-G3` — the API host shares one `psycopg.Connection` across zones, not safe for concurrent
 > writes without real pooling (FR-015 follow-up, not started).
 
-> **v0.4.7 status update:** Shape A is fully offline and complete (8-zone `/readyz` probes,
+> **v0.4.8 status update:** Shape A is fully offline and complete (8-zone `/readyz` probes,
 > SQLite persistence for Working/Episodic/Semantic/Provenance/manifest incl. subject erasure,
 > local intel-arc embeddings with calibration + L1 cache + optional Redis L2, lifecycle workers
 > with RotationEngine timer wheel, MCP server over stdio and compliant Streamable HTTP with

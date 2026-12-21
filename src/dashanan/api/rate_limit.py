@@ -23,6 +23,10 @@ ENV_WRITE_RATE_CAPACITY = "DASHANAN_WRITE_RATE_CAPACITY"
 ENV_WRITE_RATE_REFILL = "DASHANAN_WRITE_RATE_REFILL_PER_SECOND"
 DEFAULT_WRITE_RATE_CAPACITY = 120.0
 DEFAULT_WRITE_RATE_REFILL_PER_SECOND = 2.0
+ENV_READ_RATE_CAPACITY = "DASHANAN_READ_RATE_CAPACITY"
+ENV_READ_RATE_REFILL = "DASHANAN_READ_RATE_REFILL_PER_SECOND"
+DEFAULT_READ_RATE_CAPACITY = 600.0
+DEFAULT_READ_RATE_REFILL_PER_SECOND = 20.0
 
 
 def write_rate_config_from_env() -> TokenBucketConfig:
@@ -78,3 +82,10 @@ class WriteRateLimiter:
             return True, 0.0
         retry_after = math.ceil(1.0 / self._config.refill_per_second)
         return False, float(max(1, retry_after))
+
+
+def read_rate_config_from_env() -> TokenBucketConfig:
+    """Build the read-path rate-limit config from the environment (validated)."""
+    capacity = _env_positive(ENV_READ_RATE_CAPACITY, DEFAULT_READ_RATE_CAPACITY)
+    refill = _env_positive(ENV_READ_RATE_REFILL, DEFAULT_READ_RATE_REFILL_PER_SECOND)
+    return TokenBucketConfig(capacity=capacity, refill_per_second=refill)

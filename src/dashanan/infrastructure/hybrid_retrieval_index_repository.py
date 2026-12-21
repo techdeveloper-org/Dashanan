@@ -289,6 +289,18 @@ class HybridRetrievalIndexRepository:
         self._catalog.pop(catalog_key, None)
         self._models.pop(catalog_key, None)
 
+    def item_vector(self, tenant_id: str, item_id: str) -> tuple[float, ...] | None:
+        """Return the stored embedding for one item when the vector backend exposes it."""
+        getter = getattr(self._vector_index, "get_entry", None)
+        entry = getter(tenant_id, item_id) if getter is not None else None
+        return tuple(entry.vector) if entry is not None else None
+
+    def item_model_id(self, tenant_id: str, item_id: str) -> str | None:
+        """Return the model_id recorded with one item's vector."""
+        getter = getattr(self._vector_index, "get_entry", None)
+        entry = getter(tenant_id, item_id) if getter is not None else None
+        return entry.model_id if entry is not None else None
+
     def catalog_snapshot(self, tenant_id: str) -> list[dict[str, Any]]:
         """Return the tenant's indexed items with model id and text for rebuilds.
 

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Mapping
+from dataclasses import replace
 
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.memory_item import MemoryItem
@@ -144,6 +146,22 @@ class InMemoryProceduralMemoryRepository(ZoneRepository, ProcedureRepositoryPort
                 "item_id": procedure.task_signature_hash,
             },
         )
+
+    def update_score_terms(
+        self, tenant_id: str, task_signature_hash: str, terms: Mapping[str, float]
+    ) -> bool:
+        """Merge computed score terms into one procedure."""
+        self._require_non_blank("tenant_id", tenant_id)
+        self._require_non_blank("task_signature_hash", task_signature_hash)
+        with self._guard:
+            key = (tenant_id, task_signature_hash)
+            procedure = self._procedures.get(key)
+            if procedure is None:
+                return False
+            merged = dict(procedure.score_terms)
+            merged.update({str(name): float(value) for name, value in terms.items()})
+            self._procedures[key] = replace(procedure, score_terms=merged)
+            return True
 
     def delete_by_task_signature_hash(
         self, tenant_id: str, task_signature_hash: str

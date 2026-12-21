@@ -342,6 +342,11 @@ class SwitchingVectorIndex:
             self._hnsw.upsert(existing)
         self._hnsw_ready.add(tenant_id)
 
+    def get_entry(self, tenant_id: str, item_id: str) -> VectorEntry | None:
+        """Delegate entry lookup to the flat store (source of truth)."""
+        getter = getattr(self._flat, "get_entry", None)
+        return getter(tenant_id, item_id) if getter is not None else None
+
     def search(self, tenant_id: str, query_vector: tuple[float, ...], top_k: int) -> list[str]:
         """Search via HNSW when the tenant is over threshold, flat otherwise."""
         if tenant_id in self._hnsw_ready:

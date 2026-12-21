@@ -78,7 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.7): **2081 passed, 0 skipped, 0 failed** in 469.66 s (Redis L2 live tests included).
+- Last recorded result (v0.4.8): **2105 passed, 0 skipped, 0 failed** in 419.12 s (Redis L2 live tests included).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -112,6 +112,9 @@ listed as a gap at the bottom.
 | MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
 | Shape B Redis L2 cache (real Redis 7 verified; builtin RESP client fallback + local auto-detect) | `infrastructure/redis_assembled_context_cache.py`, `tests/test_redis_l2_cache.py` (8, live tests against redis:7-alpine on 6380) |
 | f_cap telemetry calibration + adaptive runtime (HLD OAQ-20) | `domain/f_cap_calibration.py`, `scripts/calibrate_f_cap.py`, runtime resolution explicit > config > telemetry (>=30 episodes with a read) > default; `tests/test_f_cap_calibration.py` (8); synthetic workload 85 episodes -> suggested 4 |
+| TaskRelevance/UserAffinity real cosine pipeline | `application/session_embeddings.py`, `orchestrator._persist_query_terms`, `tests/test_task_relevance_user_affinity.py` (5) |
+| OWASP API Top 10 tests + security headers + read rate limiting | `tests/test_owasp_api_top10.py` (10), `api/middleware.py`, `tests/test_remaining_partials.py` (9) |
+| float32 SoA cache + HLD 12E budget assertions | `in_memory_vector_index.py` (`order="F"`), `tests/test_remaining_partials.py` |
 | Offline Shape A DPDP erasure cascade (AC-013) | `application/shape_a_erasure.py`, `tests/test_shape_a_erasure_cascade.py`, `tests/test_audit_v4_fixes.py` (SQLite restart) |
 | MCP Streamable HTTP compliance (Origin/Accept/session/DELETE/batch) | `mcp/http_transport.py`, `tests/test_dashanan_mcp_http.py` (12) |
 | Real /metrics + live 8-zone /readyz probes | `api/metrics.py`, `MetricsMiddleware`, `tests/test_elite_v3_fixes.py` |
@@ -131,14 +134,16 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- `f_cap` is adaptive when a tenant has >= 30 episodes with at least one observed read
-  (`max(1, ceil(p95))`), with operator overrides via zone config or
-  `DASHANAN_EPISODIC_F_CAP`; below that sample size the HLD OAQ-20 default 100 applies.
-- Redis L2 is enabled by `DASHANAN_REDIS_URL` or opt-in auto-detection (`DASHANAN_REDIS_AUTO=1`,
-  probe `DASHANAN_REDIS_AUTO_URL` or `redis://127.0.0.1:6379/0`) and works with or without the
-  redis-py package via the builtin RESP2 client; an unreachable server falls back in-process.
-- Upstream `hnswlib` 0.8.0 builds from source on Python 3.13 Windows with MSVC Build Tools
-  (no upstream cp313 wheel exists); pure-Python HNSW fallback covers machines without a compiler.
+- `f_cap` is adaptive once a tenant has >= 30 episodes with at least one observed read
+  (`max(1, ceil(p95))`), operator-overridable via zone config or `DASHANAN_EPISODIC_F_CAP`;
+  below that sample size the HLD OAQ-20 default 100 applies.
+- Redis L2 is enabled by `DASHANAN_REDIS_URL` or opt-in `DASHANAN_REDIS_AUTO=1`; it works with
+  or without redis-py (builtin RESP2 client) and falls back in-process if unreachable.
+- Upstream `hnswlib` 0.8.0 builds from source on Python 3.13 Windows with MSVC Build Tools;
+  pure-Python HNSW fallback covers machines without a compiler.
+- Offline erasure attributes items via `provenance.subject_id`, `entity_refs` subject roles,
+  entity/semantic subject keys and manifest `subject_id`; rows written with no subject link
+  cannot be attributed to a subject.
 """
 out.write_text(md, encoding="utf-8", newline="\n")
 print(f"wrote {out} with {len(rows)} AC rows")

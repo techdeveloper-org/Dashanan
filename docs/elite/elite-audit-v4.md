@@ -36,7 +36,7 @@ were missing or partial in v0.4.6 and were closed in this round.
 - Evidence: AC-001..AC-023 all cited with executable tests, SRS definitions in the matrix, real
   stdio MCP e2e with intel-arc chat answer, Docker integration suite green.
 
-## Residual partials (honest, not hidden)
+## Residual partials (as of v0.4.7 -- all closed in v0.4.8, see below)
 
 1. `TaskRelevance` / `UserAffinity` cosine inputs are `None` in the Shape A write/rotation
    scoring path (no query/session embeddings are persisted per item yet), so those two terms
@@ -54,3 +54,31 @@ were missing or partial in v0.4.6 and were closed in this round.
    residency) rather than a full ten-category penetration test.
 7. Offline erasure attributes data via `provenance.subject_id`, entity/semantic subject keys and
    manifest `subject_id`; rows written without any subject link cannot be attributed.
+
+
+## Follow-up round 6 (v0.4.8): residual partials closed
+
+1. **TaskRelevance / UserAffinity real cosines**: `SessionEmbeddingStore` keeps running
+   per-(tenant, session, model) query-embedding means (SQLite-persisted when Shape A DB is set).
+   After assembly, `MemoryOrchestrator._persist_query_terms` computes the raw calibrated cosine
+   between query embedding and each item's stored vector (never the RRF rank) plus the session
+   affinity cosine against the mean of other sessions, and persists them via
+   `update_score_terms` on episodic/working/semantic/procedural stores. Rotation scoring honours
+   the persisted terms and `score:explain` merges them for episodic items.
+2. **NumPy layout**: float32 matrix is column-major (`order="F"`), i.e. each coordinate is
+   contiguous across vectors (structure-of-arrays); asserted in tests.
+3. **Budget assertions**: `tests/test_remaining_partials.py` measures median latencies and
+   asserts HLD 12E budgets (vector search < 20 ms at n=1000, lexical assemble < 150 ms).
+4. **MCP idempotency persistence**: `idempotency_path_from_env()` defaults the idempotency file
+   to `<DASHANAN_SHAPE_A_DB>.mcp-idempotency.json` when the Shape A DB is configured (explicit
+   `DASHANAN_MCP_IDEMPOTENCY_FILE` still wins); replay across server instances tested.
+5. **Read rate limiting**: `DASHANAN_READ_RATE_CAPACITY` / `..._REFILL_PER_SECOND`
+   (defaults 600 / 20 per second) applied to `context:read` routes with 429 + Retry-After while
+   write limits stay independent.
+6. **OWASP API Top 10**: explicit one-per-category tests in `tests/test_owasp_api_top10.py`
+   (BOLA, broken auth, BOPLA, resource consumption, BFLA, mass assignment, SSRF/residency,
+   misconfiguration + security headers middleware, inventory protection, unsafe upstream
+   consumption).
+7. **Erasure attribution**: writes also attribute items via `entity_refs` subject roles
+   (including offline Zone 3/5 writes) and MCP `memory_remember` accepts an optional
+   `subject_id`; both tested through the offline erasure cascade.

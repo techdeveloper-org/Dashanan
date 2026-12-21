@@ -33,7 +33,7 @@ lifetime, matching the other in-memory Shape A adapters already in the tree.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from dashanan.application.zone8_consolidation_store import Zone8StorePortError
@@ -248,6 +248,18 @@ class InMemoryEpisodicRepository:
         self.replace_episode(replace(episode, state=EpisodeState.COMPRESSED))
         return generation, episode.token_count, episode.token_count
 
+    def update_score_terms(
+        self, tenant_id: str, episode_id: str, terms: Mapping[str, float]
+    ) -> bool:
+        """Merge computed score terms (e.g. TaskRelevance) into an episode."""
+        episode = self.get_episode(tenant_id, episode_id)
+        if episode is None:
+            return False
+        merged = dict(episode.score_terms)
+        merged.update({str(key): float(value) for key, value in terms.items()})
+        self.replace_episode(replace(episode, score_terms=merged))
+        return True
+
     def access_count_sample(self, tenant_id: str) -> list[int]:
         """Return one observed access count per episode of the tenant."""
         self._require_tenant(tenant_id)
@@ -449,6 +461,20 @@ class InMemorySemanticRepository:
         for key in doomed:
             del self._facts[key]
         return tuple(deleted)
+
+    def update_score_terms(
+        self, tenant_id: str, fact_id: str, terms: Mapping[str, float]
+    ) -> bool:
+        """Merge computed score terms into one general fact."""
+        self._require_tenant(tenant_id)
+        key = (tenant_id, fact_id)
+        fact = self._facts.get(key)
+        if fact is None:
+            return False
+        merged = dict(fact.score_terms)
+        merged.update({str(name): float(value) for name, value in terms.items()})
+        self._facts[key] = replace(fact, score_terms=merged)
+        return True
 
     def insert_edge(self, edge: SemanticEdge) -> None:
         """Insert one semantic edge.

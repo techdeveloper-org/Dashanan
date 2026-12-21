@@ -254,6 +254,7 @@ class AppContext:
     metrics_registry: Any = None
     shape_a_consolidation: Any = None
     shape_a_subject_index: Any = None
+    session_embedding_store: Any = None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -409,13 +410,6 @@ def build_app_context(
         zone_repositories[ZoneId.RETRIEVAL_INDEX] = shape_a_retrieval_index
         zone_repositories[ZoneId.PROVENANCE] = shape_a_provenance
         zone_repositories[ZoneId.CONSOLIDATION] = shape_a_consolidation
-    memory_orchestrator = composition_root.build_memory_orchestrator(
-        zone_repositories=zone_repositories,
-        event_bus=event_bus,
-        clock=clock,
-        tenant_credential_signing_key=tenant_credential_signing_key,
-    )
-
     if embedding_provider is _EMBEDDING_PROVIDER_UNSET:
         configured_url = os.environ.get("DASHANAN_EMBEDDING_URL", "").strip()
         resolved_provider: EmbeddingProvider | None = (
@@ -433,6 +427,20 @@ def build_app_context(
         )
     else:
         resolved_provider = embedding_provider  # type: ignore[assignment]
+
+    from dashanan.application.session_embeddings import SessionEmbeddingStore
+
+    session_embedding_store = SessionEmbeddingStore(_shape_a_db_path or None)
+    memory_orchestrator = composition_root.build_memory_orchestrator(
+        zone_repositories=zone_repositories,
+        event_bus=event_bus,
+        clock=clock,
+        tenant_credential_signing_key=tenant_credential_signing_key,
+        embedding_provider=resolved_provider,
+        session_embedding_store=session_embedding_store,
+    )
+
+
 
     ctx = AppContext(
         clock=clock,

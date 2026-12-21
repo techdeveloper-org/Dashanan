@@ -75,9 +75,14 @@ from dashanan.api.middleware import (
     AuditMiddleware,
     BodySizeLimitMiddleware,
     MetricsMiddleware,
+    SecurityHeadersMiddleware,
     max_body_bytes_from_env,
 )
-from dashanan.api.rate_limit import WriteRateLimiter, write_rate_config_from_env
+from dashanan.api.rate_limit import (
+    WriteRateLimiter,
+    read_rate_config_from_env,
+    write_rate_config_from_env,
+)
 from dashanan.api.security import (
     AuthenticatedCaller,
     TenantAuthenticationError,
@@ -244,6 +249,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         jwt_signing_key=load_jwt_signing_key_from_env(),
     )
     write_rate_limiter = WriteRateLimiter(write_rate_config_from_env())
+    read_rate_limiter = WriteRateLimiter(read_rate_config_from_env())
 
     # DASH-STORY-028-DEV: per-request Postgres dependency chain, bound to
     # this `ctx` -- mirrors `_require_scope`'s own bound-closure convention
@@ -297,6 +303,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     )
     app.add_middleware(AuditMiddleware, audit_logger=audit_logger_from_env())
     app.add_middleware(MetricsMiddleware, registry=metrics_registry)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     @app.exception_handler(PostgresUnavailableError)
     async def _handle_postgres_unavailable(
@@ -336,7 +343,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 raise HTTPException(status_code=401, detail="missing bearer token")
             token = authorization.split(" ", 1)[1].strip()
             try:
-                return verify_bearer_token(
+                caller = verify_bearer_token(
                     token,
                     jwt_signing_key=ctx.jwt_signing_key,
                     tenant_credential_signing_key=ctx.tenant_credential_signing_key,
@@ -346,6 +353,15 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             except TenantAuthenticationError as exc:
                 status = 403 if "scope" in exc.reason else 401
                 raise HTTPException(status_code=status, detail=exc.reason) from exc
+            if scope == "context:read":
+                allowed, retry_after = read_rate_limiter.check(caller.tenant_id)
+                if not allowed:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="read rate limit exceeded for this tenant",
+                        headers={"Retry-After": str(int(retry_after))},
+                    )
+            return caller
 
         return _dependency
 
@@ -545,6 +561,15 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             return _error(404, "NOT_FOUND", "item not found")
         scoring = scoring_config_store.get(caller.tenant_id)
         stored = record.score_terms
+        episodic_repo = getattr(ctx, "shape_a_episodic", None)
+        if episodic_repo is not None:
+            episode_row = episodic_repo.get_episode(caller.tenant_id, item_id)
+            if episode_row is not None and episode_row.score_terms:
+                merged = dict(stored)
+                for term_name in ("task_relevance", "user_affinity"):
+                    if term_name in episode_row.score_terms:
+                        merged[term_name] = float(episode_row.score_terms[term_name])
+                stored = merged
         explanation = sc.ScoreExplanation(
             item_id=item_id,
             score=record.score,
@@ -722,6 +747,21 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 ), None
 
         write_id = str(uuid.uuid4())
+        subject_index = getattr(ctx, "shape_a_subject_index", None)
+        if subject_index is not None:
+            written_item_ids: list[str] = list(zone3_edges_written)
+            if isinstance(routing, GeneralFactRouting):
+                written_item_ids.append(routing.fact.fact_id)
+            if zone5_written and subjects:
+                written_item_ids.append(f"{subjects[0]}:{candidate_fact.predicate}")
+            subject_keys: list[str] = []
+            provenance_subject = getattr(body.provenance, "subject_id", None)
+            if provenance_subject:
+                subject_keys.append(provenance_subject)
+            subject_keys.extend(subjects)
+            for subject_key in dict.fromkeys(subject_keys):
+                for written_item_id in written_item_ids:
+                    subject_index.add(caller.tenant_id, subject_key, written_item_id)
         status: Literal["accepted", "partial"] = "partial" if zone3_edges_failed else "accepted"
         receipt = sc.WriteReceipt(
             write_id=write_id,
@@ -913,9 +953,19 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             or hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
         ctx.provenance_outbox_relay.submit(provenance_record)
-        subject_id_value = getattr(body.provenance, "subject_id", None)
-        if subject_id_value and getattr(ctx, "shape_a_subject_index", None) is not None:
-            ctx.shape_a_subject_index.add(caller.tenant_id, subject_id_value, item_id)
+        subject_index = getattr(ctx, "shape_a_subject_index", None)
+        if subject_index is not None:
+            subject_ids: list[str] = []
+            subject_id_value = getattr(body.provenance, "subject_id", None)
+            if subject_id_value:
+                subject_ids.append(subject_id_value)
+            subject_ids.extend(
+                ref.entity_id
+                for ref in body.content.entity_refs
+                if getattr(ref, "role", None) == "subject"
+            )
+            for subject_key in dict.fromkeys(subject_ids):
+                subject_index.add(caller.tenant_id, subject_key, item_id)
         if written_episode is not None:
             rotation_runtime = getattr(ctx, "episodic_rotation_runtime", None)
             if rotation_runtime is not None:

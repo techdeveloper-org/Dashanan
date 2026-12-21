@@ -31,6 +31,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Mapping
+from typing import Any
 
 import psycopg
 from psycopg_pool import ConnectionPool
@@ -160,6 +161,8 @@ def build_memory_orchestrator(
     *,
     tenant_credential_signing_key: bytes | None = None,
     env: Mapping[str, str] | None = None,
+    embedding_provider: Any = None,
+    session_embedding_store: Any = None,
 ) -> MemoryOrchestrator:
     """Build a `MemoryOrchestrator` with HLD Threat S-1 verification ON by default.
 
@@ -206,6 +209,8 @@ def build_memory_orchestrator(
         event_bus=event_bus,
         clock=clock,
         tenant_credential_signing_key=key,
+        embedding_provider=embedding_provider,
+        session_embedding_store=session_embedding_store,
     )
 
 

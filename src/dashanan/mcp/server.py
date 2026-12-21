@@ -48,7 +48,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.7"
+SERVER_VERSION = "0.4.8"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -89,6 +89,13 @@ TOOL_DESCRIPTORS: list[dict[str, Any]] = [
                     "description": (
                         "Client-generated key for one logical write; retries with the same key "
                         "return the original outcome instead of writing again."
+                    ),
+                },
+                "subject_id": {
+                    "type": "string",
+                    "description": (
+                        "Optional DPDP data-subject id; attributes this item so a subject "
+                        "erasure cascade removes it."
                     ),
                 },
             },
@@ -431,6 +438,13 @@ class DashananMCPServer:
             retrieval_context_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
         self._record_provenance(record)
+        subject_id = arguments.get("subject_id")
+        if subject_id is not None:
+            if not isinstance(subject_id, str) or not subject_id.strip():
+                raise _ProtocolError(-32602, "subject_id must be a non-blank string")
+            subject_index = getattr(self._ctx, "shape_a_subject_index", None)
+            if subject_index is not None:
+                subject_index.add(self._tenant_id, subject_id, item_id)
         if created_episode is not None:
             rotation_runtime = getattr(self._ctx, "episodic_rotation_runtime", None)
             if rotation_runtime is not None:
@@ -653,6 +667,17 @@ def run_stdio(server: DashananMCPServer, stdin: Any = None, stdout: Any = None) 
             output_stream.flush()
 
 
+def idempotency_path_from_env() -> str | None:
+    """Resolve idempotency persistence: explicit env file, else next to the Shape A DB."""
+    explicit = os.environ.get("DASHANAN_MCP_IDEMPOTENCY_FILE", "").strip()
+    if explicit:
+        return explicit
+    shape_a_db = os.environ.get("DASHANAN_SHAPE_A_DB", "").strip()
+    if shape_a_db:
+        return f"{shape_a_db}.mcp-idempotency.json"
+    return None
+
+
 def main() -> None:
     """Entry point: build a Shape A context from the environment and serve stdio."""
     tenant_credential_key = os.environ.get("DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY", "").strip()
@@ -665,7 +690,7 @@ def main() -> None:
         postgres_pool=None,
     )
     tenant_id = os.environ.get("DASHANAN_MCP_TENANT", "mcp-default").strip() or "mcp-default"
-    idempotency_path = os.environ.get("DASHANAN_MCP_IDEMPOTENCY_FILE", "").strip() or None
+    idempotency_path = idempotency_path_from_env()
     server = DashananMCPServer(context, tenant_id=tenant_id, idempotency_path=idempotency_path)
     transport = os.environ.get("DASHANAN_MCP_TRANSPORT", "stdio").strip().lower() or "stdio"
     if transport == "http":

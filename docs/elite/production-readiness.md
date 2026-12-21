@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.7, 2026-12-20)
+# Production readiness checklist (v0.4.8, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -49,7 +49,7 @@ Every line was verified by a test, a command or a measured run in this repo.
   pure-Python HNSW fallback and SwitchingVectorIndex (flat < 10,000 per tenant, HNSW at/above)
 
 ## Quality gates
-- [x] Full suite with Docker: 2047 passed, 0 skipped, 0 failed (Redis L2 live tests included)
+- [x] Full suite with Docker + Redis 7: 2105 passed, 0 skipped, 0 failed
 - [x] Hypothesis property tests (score range, cosine bounds, rotation, isolation)
 - [x] AST layering fitness test (domain never imports infrastructure/api/mcp)
 - [x] mypy strict: 0 issues in 112 source files
@@ -80,3 +80,14 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] `DASHANAN_SHAPE=A` explicit offline mode; default vector backend `auto` (flat < 10,000,
   HNSW at/above); SQLite explicit secondary indexes; lifecycle worker single-writer run lock.
 - [x] E2E script drives the real stdio MCP subprocess (verified live).
+
+## v0.4.8 additions (all previous residual partials closed)
+- [x] TaskRelevance/UserAffinity computed from raw calibrated cosines and persisted per item
+  (session embedding store SQLite-persisted); rotation + explain consume them.
+- [x] float32 column-major (SoA) numpy cache; HLD 12E budget assertions in tests
+  (vector <20 ms, assemble <150 ms medians).
+- [x] MCP idempotency defaults to a file beside `DASHANAN_SHAPE_A_DB`; read routes rate-limited
+  (429 + Retry-After, independent write/read buckets).
+- [x] Security headers middleware; one test per OWASP API Top 10 category.
+- [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
+  retrieval_context_hash is supplied) and MCP `subject_id` argument.

@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.8] - 2026-12-20
+
+### Residual audit-v4 partials closed
+
+- **TaskRelevance/UserAffinity real cosines**: `SessionEmbeddingStore` (running session-embedding
+  means, SQLite-persisted) + `MemoryOrchestrator._persist_query_terms` store the raw
+  adapter-calibrated cosine (OAQ-5, never RRF rank) and session-affinity cosine on assembled
+  items via repository `update_score_terms`; rotation scoring and `score:explain` consume the
+  persisted terms.
+- **NumPy SoA**: float32 cache matrix is column-major (`order="F"`), each coordinate contiguous
+  across vectors; layout asserted in tests.
+- **Budget assertions**: HLD 12E median budgets asserted in tests (vector search < 20 ms at
+  n=1000; lexical assemble < 150 ms).
+- **MCP idempotency default path**: derived next to `DASHANAN_SHAPE_A_DB` when no explicit file
+  env is set; replay across restarts tested.
+- **Read rate limiting**: `DASHANAN_READ_RATE_CAPACITY` / `..._REFILL_PER_SECOND` (600 / 20)
+  on `context:read` routes returning 429 + Retry-After; write bucket unchanged.
+- **OWASP API Top 10**: one explicit test per category in `tests/test_owasp_api_top10.py` plus
+  `SecurityHeadersMiddleware` (nosniff, DENY, no-referrer, no-store).
+- **Erasure attribution**: `entity_refs` subject roles (including offline Zone 3/5 writes) and
+  MCP `memory_remember.subject_id` feed the offline erasure cascade.
+- Version 0.4.8.
+- **Full suite (Docker + Redis 7): 2105 passed, 0 skipped, 0 failed** in 419.12 s; mypy
+  strict 0 issues (121 files); ruff clean.
+
 ## [0.4.7] - 2026-12-20
 
 ### Elite audit v4 fixes

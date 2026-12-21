@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from typing import Any
 from uuid import uuid4
 
 from dashanan.application.assembly_result import AssemblyResult
@@ -16,6 +17,7 @@ from dashanan.domain.tenant_credential import (
     TenantAuthenticationError,
     verify_tenant_credential,
 )
+from dashanan.domain.vector_entry import cosine_similarity, normalized_cosine
 from dashanan.domain.zone import ZoneId
 
 logger = logging.getLogger(__name__)
@@ -50,6 +52,8 @@ class MemoryOrchestrator:
         clock: Clock,
         *,
         tenant_credential_signing_key: bytes | None,
+        embedding_provider: Any = None,
+        session_embedding_store: Any = None,
     ) -> None:
         """Compose the Orchestrator from its ports.
 
@@ -99,6 +103,8 @@ class MemoryOrchestrator:
                 f"least {_MIN_SIGNING_KEY_BYTES} bytes, got "
                 f"{len(tenant_credential_signing_key)}"
             )
+        self._embedding_provider = embedding_provider
+        self._session_embedding_store = session_embedding_store
         self._zone_repositories: dict[ZoneId, ZoneRepository] = dict(
             zone_repositories
         )
@@ -178,6 +184,7 @@ class MemoryOrchestrator:
             self._fetch_zone(zone, zone_query, builder, assembly_id, trace_id)
 
         result = builder.build()
+        self._persist_query_terms(request, result)
         self._publish_assembled_event(result)
         return result
 
@@ -252,6 +259,69 @@ class MemoryOrchestrator:
             return
 
         builder.add_candidates(candidates)
+
+    def _persist_query_terms(self, request: Any, result: Any) -> None:
+        """Persist raw normalized-cosine TaskRelevance/UserAffinity for assembled items.
+
+        OAQ-5: TaskRelevance uses the raw adapter-calibrated cosine between
+        the query embedding and the item vector, never the set-relative RRF
+        rank. Each item's owning repository receives the term through its
+        optional `update_score_terms` method; failures never break assembly.
+        """
+        query_embedding = getattr(request, "query_embedding", None)
+        if not query_embedding:
+            return
+        retrieval = self._zone_repositories.get(ZoneId.RETRIEVAL_INDEX)
+        vector_for = getattr(retrieval, "item_vector", None)
+        if retrieval is None or vector_for is None:
+            return
+        provider = self._embedding_provider
+        calibration = getattr(provider, "cosine_calibration", None)
+        cos_min, cos_max = calibration if calibration else (0.0, 1.0)
+        model_id = getattr(provider, "model_id", None) if provider is not None else None
+        query = tuple(float(value) for value in query_embedding)
+        user_cosine = None
+        store = self._session_embedding_store
+        if store is not None and model_id:
+            try:
+                user_cosine = store.user_affinity_cosine(
+                    request.tenant_id, request.session_id, model_id, query
+                )
+                store.record(request.tenant_id, request.session_id, model_id, query)
+            except Exception:  # noqa: BLE001 -- affinity telemetry is best effort
+                logger.warning("session embedding update failed")
+        model_for = getattr(retrieval, "item_model_id", None)
+        for item in result.items:
+            vector = vector_for(request.tenant_id, item.item_id)
+            if vector is None or len(vector) != len(query):
+                continue
+            if model_id and model_for is not None:
+                stored_model = model_for(request.tenant_id, item.item_id)
+                if stored_model and stored_model != model_id:
+                    continue
+            task_cosine = cosine_similarity(query, tuple(vector))
+            updates = {"task_relevance": normalized_cosine(task_cosine, cos_min, cos_max)}
+            repository = self._zone_repositories.get(item.source_zone)
+            if user_cosine is not None:
+                get_episode = getattr(repository, "get_episode", None)
+                same_session = True
+                if get_episode is not None:
+                    episode_row = get_episode(request.tenant_id, item.item_id)
+                    same_session = (
+                        episode_row is not None
+                        and episode_row.session_id == request.session_id
+                    )
+                if same_session:
+                    updates["user_affinity"] = normalized_cosine(
+                        user_cosine, cos_min, cos_max
+                    )
+            updater = getattr(repository, "update_score_terms", None)
+            if updater is None:
+                continue
+            try:
+                updater(request.tenant_id, item.item_id, updates)
+            except Exception:  # noqa: BLE001 -- derived score terms never break assembly
+                logger.warning("score term persistence failed", extra={"item_id": item.item_id})
 
     def _record_accesses(self, zone: ZoneId, tenant_id: str, candidates: list[MemoryItem]) -> None:
         """Increment read-triggered access counts on the owning Zone 2 repository."""
