@@ -9,6 +9,7 @@ append; the lifecycle sweep re-schedules live items and runs the engine sweep.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from dashanan.application.memory_score_engine import MemoryScoreEngine, ScoreInputs
@@ -20,6 +21,7 @@ from dashanan.application.rotation_engine import (
     RotationScheduleOutcome,
     RotationSweepResult,
 )
+from dashanan.domain.f_cap_calibration import calibrate_f_cap
 from dashanan.domain.memory_score import ScoreWeights
 from dashanan.domain.rotation_deadline import weighted_non_recency_sum
 from dashanan.domain.rotation_state import RotationState
@@ -30,6 +32,8 @@ DEFAULT_EPISODIC_HALF_LIFE_SECONDS = 172_800.0
 DEFAULT_EPISODIC_COMPRESS_THRESHOLD = 0.35
 DEFAULT_EPISODIC_F_CAP = 100
 DEFAULT_EPISODIC_MAX_AGE_SECONDS = 2_592_000.0
+MIN_F_CAP_TELEMETRY_SAMPLE = 30
+F_CAP_TELEMETRY_CACHE_SECONDS = 30.0
 
 
 class _SchedulingClock:
@@ -128,6 +132,7 @@ class ShapeARotationRuntime:
         self._default_threshold = compress_threshold
         self._explicit_f_cap = f_cap
         self._default_max_age = max_age_seconds
+        self._telemetry_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._scheduling_clock = _SchedulingClock(context)
         self._engine = RotationEngine(
             transition_port=ShapeAEpisodicTransitionPort(context.shape_a_episodic),
@@ -160,14 +165,51 @@ class ShapeARotationRuntime:
             max_age_seconds=max_age,
         )
 
-    def f_cap_for(self, tenant_id: str) -> int:
-        """Frequency cap: explicit runtime value, tenant config, else 100."""
+    def f_cap_resolution(self, tenant_id: str) -> dict[str, Any]:
+        """Resolve f_cap with its source: explicit > config > telemetry (>=30) > default."""
         if self._explicit_f_cap is not None:
-            return self._explicit_f_cap
+            return {"f_cap": int(self._explicit_f_cap), "source": "explicit"}
         cfg = self._zone_config(tenant_id)
-        if cfg is not None and getattr(cfg, "f_cap", None):
-            return int(cfg.f_cap)
-        return DEFAULT_EPISODIC_F_CAP
+        if cfg is not None and getattr(cfg, "f_cap_configured", False):
+            return {"f_cap": int(cfg.f_cap), "source": "config"}
+        now = time.monotonic()
+        cached = self._telemetry_cache.get(tenant_id)
+        if cached is not None and now - cached[0] < F_CAP_TELEMETRY_CACHE_SECONDS:
+            stats = cached[1]
+        else:
+            sampler = getattr(self._context.shape_a_episodic, "access_count_sample", None)
+            sample: list[int] = []
+            if sampler is not None:
+                try:
+                    sample = list(sampler(tenant_id))
+                except Exception:  # noqa: BLE001 -- telemetry is best effort
+                    sample = []
+            stats = calibrate_f_cap(sample)
+            self._telemetry_cache[tenant_id] = (now, stats)
+        if (
+            stats.get("suggested_f_cap") is not None
+            and int(stats.get("sample_size", 0)) >= MIN_F_CAP_TELEMETRY_SAMPLE
+            and int(stats.get("max", 1)) > 1
+        ):
+            return {
+                "f_cap": int(stats["suggested_f_cap"]),
+                "source": "telemetry",
+                "telemetry_sample": int(stats["sample_size"]),
+            }
+        fallback = (
+            int(cfg.f_cap)
+            if cfg is not None and getattr(cfg, "f_cap", None)
+            else DEFAULT_EPISODIC_F_CAP
+        )
+        return {
+            "f_cap": fallback,
+            "source": "default",
+            "telemetry_sample": int(stats.get("sample_size", 0)),
+        }
+
+    def f_cap_for(self, tenant_id: str) -> int:
+        """Effective f_cap for the tenant (see f_cap_resolution)."""
+        return int(self.f_cap_resolution(tenant_id)["f_cap"])
 
     def _weights_for(self, tenant_id: str) -> ScoreWeights | None:
         """Tenant scoring weights from ScoringConfigStore when attached."""

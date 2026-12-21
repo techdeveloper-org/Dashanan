@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dashanan"
-version = "0.4.5"
+version = "0.4.6"
 description = "Dashanan - multi-zone memory system for AI hosts. Memory Orchestrator core facade and unified context-assembly API (DASH-STORY-001)."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -56,6 +56,11 @@ dev = [
     "pytest-cov>=5.0",
     "httpx>=0.27",
 ]
+# Upstream hnswlib 0.8.0 builds from source on Python 3.13 Windows with MSVC
+# Build Tools (verified in this repo); a pure-Python HNSW fallback stays built in.
+hnsw = ["hnswlib>=0.8.0"]
+# Optional Shape B L2 assembled-context cache client (DASHANAN_REDIS_URL).
+redis = ["redis>=5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

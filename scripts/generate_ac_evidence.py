@@ -78,7 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.5): **2065 passed, 0 skipped, 0 failed** in 357.74 s (Redis L2 live tests included).
+- Last recorded result (v0.4.6): **2071 passed, 0 skipped, 0 failed** in 395.86 s (Redis L2 live tests included).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -110,12 +110,12 @@ listed as a gap at the bottom.
 | L2 assembled-context cache (TTL 5 s +-10% jitter, LRU, tenant-prefixed) | `src/dashanan/application/assembled_context_cache.py`, `tests/test_l2_cache_and_runtime.py` |
 | Write-path rotation scheduling (shared runtime) + zone config f_cap + scoring weights | `ShapeARotationRuntime`, `tests/test_l2_cache_and_runtime.py` (10) |
 | MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
-| Shape B Redis L2 cache (real Redis 7 verified) | `infrastructure/redis_assembled_context_cache.py`, `tests/test_redis_l2_cache.py` (6, live tests against redis:7-alpine on 6380) |
-| f_cap telemetry calibration (HLD OAQ-20) | `domain/f_cap_calibration.py`, `scripts/calibrate_f_cap.py`, `tests/test_f_cap_calibration.py` (6); measured synthetic workload: 85 episodes, p50 1, p95 4, mean 1.32 -> suggested 4 |
+| Shape B Redis L2 cache (real Redis 7 verified; builtin RESP client fallback + local auto-detect) | `infrastructure/redis_assembled_context_cache.py`, `tests/test_redis_l2_cache.py` (8, live tests against redis:7-alpine on 6380) |
+| f_cap telemetry calibration + adaptive runtime (HLD OAQ-20) | `domain/f_cap_calibration.py`, `scripts/calibrate_f_cap.py`, runtime resolution explicit > config > telemetry (>=30 episodes with a read) > default; `tests/test_f_cap_calibration.py` (8); synthetic workload 85 episodes -> suggested 4 |
 | Real /metrics + live 8-zone /readyz probes | `api/metrics.py`, `MetricsMiddleware`, `tests/test_elite_v3_fixes.py` |
 | Embedding dimension checks + cosine calibration (live: -0.0755/0.4468) | `tests/test_elite_v3_fixes.py`, `scripts/calibrate_embeddings.py` |
 | Float32 numpy cache + memory footprint | `scripts/bench_vector_index.py` (10k: cache 15,078 KB, p50 2.589 ms) |
-| hnswlib provenance pin | `hnsw_backend_info()` -> provider chroma-hnswlib 0.7.6, `hnswlib.cp313-win_amd64.pyd`, `tests/test_hnsw_optional.py` |
+| hnswlib provenance | `hnsw_backend_info()` -> provider upstream `hnswlib` 0.8.0 built from source with MSVC, `hnswlib.cp313-win_amd64.pyd`, `tests/test_hnsw_optional.py` |
 | Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
 | HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |
 | Concurrency load test (`scripts/load_test_api.py`) | lexical-only 16w x 25: 217.3 req/s, 0 errors, assemble p99 92.7 ms; embeddings 8w x 10: 148.4 req/s, 0 errors, assemble p99 82.7 ms (SLO 150 ms), write p99 138.1 ms |
@@ -129,14 +129,14 @@ listed as a gap at the bottom.
 
 ## Known gaps at generation time (honest)
 
-- `f_cap = 100` stays the HLD OAQ-20 [ASSUMED] default until production access telemetry is
-  collected; `scripts/calibrate_f_cap.py` measures a suggestion from persisted access counts
-  (example synthetic local workload: 85 episodes -> p95 4 -> suggested 4) and the operator
-  applies it via PUT zone config or `DASHANAN_EPISODIC_F_CAP`.
-- Redis L2 cache needs `pip install ".[redis]"` and a reachable Redis server
-  (`DASHANAN_REDIS_URL`); without them the in-process cache is used.
-- `hnswlib` on Python 3.13 Windows is the pinned `chroma-hnswlib==0.7.6` fork (same compiled
-  `hnswlib` C++ module); upstream hnswlib has no cp313 wheel.
+- `f_cap` is adaptive when a tenant has >= 30 episodes with at least one observed read
+  (`max(1, ceil(p95))`), with operator overrides via zone config or
+  `DASHANAN_EPISODIC_F_CAP`; below that sample size the HLD OAQ-20 default 100 applies.
+- Redis L2 is enabled by `DASHANAN_REDIS_URL` or opt-in auto-detection (`DASHANAN_REDIS_AUTO=1`,
+  probe `DASHANAN_REDIS_AUTO_URL` or `redis://127.0.0.1:6379/0`) and works with or without the
+  redis-py package via the builtin RESP2 client; an unreachable server falls back in-process.
+- Upstream `hnswlib` 0.8.0 builds from source on Python 3.13 Windows with MSVC Build Tools
+  (no upstream cp313 wheel exists); pure-Python HNSW fallback covers machines without a compiler.
 """
 out.write_text(md, encoding="utf-8", newline="\n")
 print(f"wrote {out} with {len(rows)} AC rows")

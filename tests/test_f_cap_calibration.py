@@ -108,3 +108,63 @@ def test_calibrate_script_prints_json_report_for_db(tmp_path: Path, capsys) -> N
     assert output["tenants"]["t1"]["suggested_f_cap"] == 8
     assert "PUT /zones/2-episodic/config" in output["apply_hint"]
     assert calibrate_main(["--db", str(tmp_path / "missing.db")]) == 2
+
+
+def test_runtime_f_cap_uses_telemetry_when_sample_is_sufficient() -> None:
+    """With >=30 observed episodes, effective f_cap comes from measured p95."""
+    from dashanan.api.composition import build_app_context
+
+    ctx = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    for seq in range(30):
+        ctx.shape_a_episodic.append(_episode(seq))
+    assert ctx.episodic_rotation_runtime.f_cap_resolution("t1")["source"] == "default"
+    assert ctx.episodic_rotation_runtime.f_cap_for("t1") == 100
+    for episode in ctx.shape_a_episodic.all_episodes("t1"):
+        ctx.shape_a_episodic.record_access("t1", episode.episode_id)
+        ctx.shape_a_episodic.record_access("t1", episode.episode_id)
+    fresh = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    fresh.shape_a_episodic = ctx.shape_a_episodic
+    from dashanan.application.shape_a_rotation import ShapeARotationRuntime
+
+    runtime = ShapeARotationRuntime(fresh)
+    resolution = runtime.f_cap_resolution("t1")
+    assert resolution["source"] == "telemetry"
+    assert resolution["telemetry_sample"] == 30
+    assert resolution["f_cap"] == 3
+    assert runtime.f_cap_for("t1") == 3
+
+
+def test_runtime_f_cap_explicit_config_and_explicit_param_override_telemetry() -> None:
+    """Operator overrides (zone config PUT or explicit runtime param) beat telemetry."""
+    from dashanan.api.composition import build_app_context
+    from dashanan.application.shape_a_rotation import ShapeARotationRuntime
+
+    ctx = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    for seq in range(40):
+        ctx.shape_a_episodic.append(_episode(seq))
+        for _ in range(2):
+            ctx.shape_a_episodic.record_access("t1", f"ep-{seq}")
+    store = st.ZoneConfigStore()
+    entry = store.get("t1", ZoneId.EPISODIC)
+    assert entry.f_cap == 100 and entry.f_cap_configured is False
+    import dataclasses
+
+    store.put("t1", dataclasses.replace(entry, f_cap=77))
+    ctx.zone_config_store = store
+    runtime = ShapeARotationRuntime(ctx)
+    config_resolution = runtime.f_cap_resolution("t1")
+    assert config_resolution == {"f_cap": 77, "source": "config"}
+    explicit_runtime = ShapeARotationRuntime(ctx, f_cap=42)
+    assert explicit_runtime.f_cap_resolution("t1") == {"f_cap": 42, "source": "explicit"}

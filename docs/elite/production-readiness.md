@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.5, 2026-12-20)
+# Production readiness checklist (v0.4.6, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -44,9 +44,9 @@ Every line was verified by a test, a command or a measured run in this repo.
   1200 requests, 0 errors, 217.3 req/s, assemble p99 92.7 ms, write p99 160.6 ms;
   with intel-arc embeddings (8 workers, L1 query-embedding cache) assemble p99 82.7 ms
   (inside the 150 ms Profile C SLO), write p99 138.1 ms, 0 errors
-- [x] HNSW: hnswlib C++ path via `chroma-hnswlib==0.7.6` (pinned extra `[hnsw]`), provenance
-  check reports provider/version/compiled `.pyd`/API symbols; pure-Python HNSW fallback and
-  SwitchingVectorIndex (flat < 10,000 per tenant, HNSW at/above) retained
+- [x] HNSW: upstream `hnswlib` 0.8.0 built from source with MSVC Build Tools (pinned extra
+  `[hnsw]`), provenance check reports provider `hnswlib` 0.8.0, compiled `.pyd`, API symbols;
+  pure-Python HNSW fallback and SwitchingVectorIndex (flat < 10,000 per tenant, HNSW at/above)
 
 ## Quality gates
 - [x] Full suite with Docker: 2047 passed, 0 skipped, 0 failed (Redis L2 live tests included)
@@ -59,13 +59,13 @@ Every line was verified by a test, a command or a measured run in this repo.
 ## Known open items
 - Docker integration suite requires Docker Desktop running.
 - Score rotation does not use `RotationEngine`'s timer wheel; archival uses the backstop.
-- `f_cap=100` remains the HLD OAQ-20 [ASSUMED] default; the calibration script derives a
-  suggestion from real access-count telemetry (measured example from a synthetic local workload:
-  85 episodes -> p95 4 -> suggested 4; production telemetry still needed to lock the default).
-- Redis L2 cache requires redis-py (`pip install ".[redis]"`) and a reachable Redis server;
-  without it Shape A uses the in-process cache.
-- `hnswlib` on Python 3.13 Windows is the pinned `chroma-hnswlib==0.7.6` fork (compiled
-  `hnswlib.cp313-win_amd64.pyd`); upstream hnswlib has no cp313 wheel.
+- `f_cap=100` is the fallback until a tenant has >=30 episodes with at least one observed read;
+  then the runtime uses the measured `max(1, ceil(p95))` automatically (operator config/env
+  still overrides).
+- Redis L2 is enabled by `DASHANAN_REDIS_URL`, or opt-in auto-detection with
+  `DASHANAN_REDIS_AUTO=1`; an unreachable server keeps the in-process cache.
+- `hnswlib` 0.8.0 must be built from source on Python 3.13 Windows (MSVC Build Tools; upstream
+  has no cp313 wheel); the package's `[hnsw]` extra installs it, pure-Python fallback otherwise.
 
 ## v0.4.5 additions
 - [x] Real `/metrics`: Prometheus counters + latency histogram buckets for HTTP routes, MCP tool

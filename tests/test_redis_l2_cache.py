@@ -209,3 +209,71 @@ def test_live_redis_api_assemble_second_call_hits_redis(monkeypatch) -> None:
     assert first.status_code == 200 and second.status_code == 200
     assert first.json()["assembly_id"] == second.json()["assembly_id"]
     assert ctx.assembled_context_cache.size() >= 1
+
+
+@requires_redis
+def test_builtin_resp_client_works_without_redis_py(monkeypatch) -> None:
+    """When redis-py is unavailable the built-in RESP client still talks to Redis."""
+    from dashanan.infrastructure import redis_assembled_context_cache as module
+
+    monkeypatch.setattr(module, "_redis", None)
+    cache = RedisAssembledContextCache(_LIVE_URL, ttl_seconds=0.5, jitter_fraction=0.0, socket_timeout=1.0)
+    assert cache.client_provider == "builtin-resp"
+    key = f"builtin:{uuid.uuid4().hex}"
+    cache.put(key, _result("builtin-asm"))
+    assert cache.get(key).assembly_id == "builtin-asm"
+    assert cache.size() >= 1
+    time.sleep(0.7)
+    assert cache.get(key) is None
+
+
+@requires_redis
+def test_redis_auto_detection_selects_redis_when_reachable(monkeypatch) -> None:
+    """Without DASHANAN_REDIS_URL, a reachable local Redis is auto-detected."""
+    from dashanan.api.app import create_app
+    from dashanan.api.composition import build_app_context
+
+    monkeypatch.delenv("DASHANAN_REDIS_URL", raising=False)
+    monkeypatch.setenv("DASHANAN_REDIS_AUTO", "1")
+    monkeypatch.setenv("DASHANAN_REDIS_AUTO_URL", _LIVE_URL)
+    ctx = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    assert isinstance(ctx.assembled_context_cache, RedisAssembledContextCache)
+    create_app(ctx)
+
+
+def test_redis_auto_detection_falls_back_to_in_process_when_unreachable(monkeypatch) -> None:
+    """An unreachable auto-detected Redis keeps the in-process cache."""
+    from dashanan.api.composition import build_app_context
+    from dashanan.infrastructure import redis_assembled_context_cache as module
+
+    monkeypatch.delenv("DASHANAN_REDIS_URL", raising=False)
+    monkeypatch.setenv("DASHANAN_REDIS_AUTO", "1")
+    monkeypatch.setattr(module, "redis_reachable", lambda *_a, **_k: False)
+    ctx = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    assert isinstance(ctx.assembled_context_cache, AssembledContextCache)
+    assert not isinstance(ctx.assembled_context_cache, RedisAssembledContextCache)
+
+
+@requires_redis
+def test_redis_auto_detection_is_opt_in_by_default(monkeypatch) -> None:
+    """Without DASHANAN_REDIS_URL or DASHANAN_REDIS_AUTO=1 the in-process cache is used."""
+    from dashanan.api.composition import build_app_context
+
+    monkeypatch.delenv("DASHANAN_REDIS_URL", raising=False)
+    monkeypatch.delenv("DASHANAN_REDIS_AUTO", raising=False)
+    monkeypatch.setenv("DASHANAN_REDIS_AUTO_URL", _LIVE_URL)
+    ctx = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    assert isinstance(ctx.assembled_context_cache, AssembledContextCache)
+    assert not isinstance(ctx.assembled_context_cache, RedisAssembledContextCache)

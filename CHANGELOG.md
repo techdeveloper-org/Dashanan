@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.6] - 2026-12-20
+
+### Residual notes closed
+
+- **Adaptive f_cap (HLD OAQ-20)**: runtime resolves explicit > operator zone-config
+  (`f_cap_configured`) > telemetry (>= 30 observed episodes with at least one read,
+  `max(1, ceil(p95))`, 30 s cache) > default 100, and reports the source via
+  `f_cap_resolution`.
+- **Redis L2 without redis-py**: builtin zero-dependency RESP2 client fallback (GET/SET PX/
+  SCAN/PING, AUTH/SELECT) and local Redis auto-detection (opt-in `DASHANAN_REDIS_AUTO=1`,
+  `redis://127.0.0.1:6379/0`, override `DASHANAN_REDIS_AUTO_URL`) with in-process fallback;
+  verified against Redis 7 with both clients.
+- **Upstream hnswlib 0.8.0**: built from source with MSVC 2019 Build Tools; provider is now
+  `hnswlib` 0.8.0 (compiled `.pyd`), `[hnsw]` extra pinned to `hnswlib>=0.8.0`, chroma fork
+  removed; pure-Python HNSW fallback retained.
+- Version 0.4.6; audit v3 follow-up + production readiness updated.
+- **Full suite (Docker + Redis 7): 2071 passed, 0 skipped, 0 failed** in 395.86 s; mypy
+  strict 0 issues (118 files); ruff clean.
+
 ## [0.4.5] - 2026-12-20
 
 ### Elite audit v3 fixes

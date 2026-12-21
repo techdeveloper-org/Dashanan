@@ -53,3 +53,21 @@ residual).
 - Float32 numpy benchmark (`scripts/bench_vector_index.py`): n=10,000 dim=384 p50 2.589 ms
   (p99 4.628 ms, 225x reference), cache footprint 15,078 KB vs 15,000 KB raw float32 payload.
 - Full test suite, mypy strict and ruff run at commit time (see CHANGELOG 0.4.5).
+
+
+## Follow-up round 4 (v0.4.6): the three residual notes closed
+
+- **f_cap (OAQ-20) is now adaptive**: `ShapeARotationRuntime.f_cap_resolution` resolves
+  priority explicit > operator zone-config (`f_cap_configured`) > telemetry (>= 30 observed
+  episodes with at least one read; `max(1, ceil(p95))`, cached 30 s) > default 100.
+  `f_cap_resolution` reports the source (`explicit` / `config` / `telemetry` / `default`).
+- **Redis L2 no longer needs redis-py**: a zero-dependency RESP2 client (`_MiniRedisClient`)
+  is used when the `redis` package is absent (same GET/SET PX/SCAN/PING, AUTH/SELECT support),
+  and composition auto-detects a reachable local Redis (opt-in `DASHANAN_REDIS_AUTO=1`,
+  probe `redis://127.0.0.1:6379/0`, override `DASHANAN_REDIS_AUTO_URL`) before falling back to
+  the in-process cache. Verified against Redis 7 both with redis-py and the builtin client.
+- **Upstream hnswlib 0.8.0 built from source**: using the MSVC 2019 Build Tools found on the
+  machine (`vcvars64.bat` + pip build), upstream `hnswlib-0.8.0-cp313-cp313-win_amd64.whl`
+  installed; `hnsw_backend_info()` now reports provider `hnswlib` 0.8.0 with compiled
+  `hnswlib.cp313-win_amd64.pyd`; the `[hnsw]` extra pins `hnswlib>=0.8.0` (chroma-hnswlib
+  removed). Pure-Python fallback remains for machines without a compiler.

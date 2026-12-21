@@ -12,7 +12,10 @@ from __future__ import annotations
 import json
 import logging
 import random
+import socket
+from collections.abc import Iterator
 from typing import Any
+from urllib.parse import urlparse
 
 from dashanan.application.assembled_context_cache import AssembledContextCache
 from dashanan.application.assembly_result import AssemblyResult
@@ -76,6 +79,98 @@ def deserialize_result(raw: str) -> AssemblyResult:
     )
 
 
+class _MiniRedisClient:
+    """Zero-dependency RESP2 client used when redis-py is not installed."""
+
+    def __init__(self, url: str, timeout: float = 0.5) -> None:
+        parsed = urlparse(url)
+        self._host = parsed.hostname or "127.0.0.1"
+        self._port = parsed.port or 6379
+        self._password = parsed.password or ""
+        self._db = int((parsed.path or "").lstrip("/") or 0)
+        self._timeout = timeout
+
+    def _command(self, *parts: str) -> Any:
+        commands: list[tuple[str, ...]] = []
+        if self._password:
+            commands.append(("AUTH", self._password))
+        if self._db:
+            commands.append(("SELECT", str(self._db)))
+        commands.append(parts)
+        payload = b"".join(
+            f"*{len(command)}\r\n".encode()
+            + b"".join(
+                f"${len(part.encode('utf-8'))}\r\n".encode() + part.encode("utf-8") + b"\r\n"
+                for part in command
+            )
+            for command in commands
+        )
+        with socket.create_connection((self._host, self._port), timeout=self._timeout) as sock:
+            sock.sendall(payload)
+            reader = sock.makefile("rb")
+            reply: Any = None
+            for _ in commands:
+                reply = self._read_reply(reader)
+            return reply
+
+    @staticmethod
+    def _read_reply(reader: Any) -> Any:
+        line = reader.readline()
+        if not line:
+            raise ConnectionError("redis connection closed")
+        prefix, _, _rest = line.partition(b"\r\n")
+        kind = prefix[:1]
+        body = prefix[1:]
+        if kind == b"+":
+            return body.decode("utf-8")
+        if kind == b"-":
+            raise ConnectionError(body.decode("utf-8", "replace"))
+        if kind == b":":
+            return int(body)
+        if kind == b"$":
+            length = int(body)
+            if length == -1:
+                return None
+            data = reader.read(length + 2)
+            return data[:-2].decode("utf-8")
+        if kind == b"*":
+            count = int(body)
+            if count == -1:
+                return None
+            return [_MiniRedisClient._read_reply(reader) for _ in range(count)]
+        raise ConnectionError(f"unexpected RESP reply: {prefix!r}")
+
+    def ping(self) -> bool:
+        return bool(self._command("PING") == "PONG")
+
+    def get(self, key: str) -> str | None:
+        result = self._command("GET", key)
+        return None if result is None else str(result)
+
+    def set(self, key: str, value: str, px: int | None = None) -> bool:
+        args = ["SET", key, value]
+        if px is not None:
+            args.extend(["PX", str(px)])
+        return bool(self._command(*args) == "OK")
+
+    def scan_iter(self, match: str = "*") -> Iterator[str]:
+        cursor = "0"
+        while True:
+            reply = self._command("SCAN", cursor, "MATCH", match, "COUNT", "200")
+            cursor = str(reply[0])
+            yield from reply[1]
+            if cursor == "0":
+                break
+
+
+def redis_reachable(url: str, timeout: float = 0.2) -> bool:
+    """Return True when a Redis server answers PING at ``url``."""
+    try:
+        return bool(_MiniRedisClient(url, timeout=timeout).ping())
+    except Exception:  # noqa: BLE001 -- probe must never raise
+        return False
+
+
 class RedisAssembledContextCache:
     """Redis L2 cache with the same key/TTL/jitter contract as L1's in-process cache."""
 
@@ -94,14 +189,19 @@ class RedisAssembledContextCache:
         if not (0.0 <= jitter_fraction < 1.0):
             raise ValueError(f"jitter_fraction must be in [0, 1), got {jitter_fraction}")
         if client is None:
-            if _redis is None:
-                raise RuntimeError("redis package is not installed")
-            client = _redis.Redis.from_url(
-                url,
-                socket_timeout=socket_timeout,
-                socket_connect_timeout=socket_timeout,
-                decode_responses=True,
-            )
+            if _redis is not None:
+                client = _redis.Redis.from_url(
+                    url,
+                    socket_timeout=socket_timeout,
+                    socket_connect_timeout=socket_timeout,
+                    decode_responses=True,
+                )
+                self.client_provider = "redis-py"
+            else:
+                client = _MiniRedisClient(url, timeout=socket_timeout)
+                self.client_provider = "builtin-resp"
+        else:
+            self.client_provider = "injected"
         self._client = client
         self._ttl = ttl_seconds
         self._jitter = jitter_fraction

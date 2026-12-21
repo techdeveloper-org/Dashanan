@@ -142,6 +142,7 @@ class ZoneConfigEntry:
     idle_ttl_seconds: int | None
     adapter_binding: str
     f_cap: int = 100
+    f_cap_configured: bool = False
 
 
 _DEFAULT_ZONE_CONFIG: dict[ZoneId, ZoneConfigEntry] = {
@@ -195,7 +196,9 @@ class ZoneConfigStore:
 
     def put(self, tenant_id: str, entry: ZoneConfigEntry) -> None:
         with self._lock:
-            self._configs[(tenant_id, entry.zone)] = entry
+            data = asdict(entry)
+            data["f_cap_configured"] = True
+            self._configs[(tenant_id, entry.zone)] = ZoneConfigEntry(**data)
 
 
 @dataclass(slots=True)
