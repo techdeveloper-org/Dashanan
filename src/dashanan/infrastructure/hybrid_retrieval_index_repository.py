@@ -57,7 +57,12 @@ from dashanan.domain.retrieval_fusion import (
     reciprocal_rank_fusion,
 )
 from dashanan.domain.retrieval_index_ports import LexicalIndexPort, VectorIndexPort
-from dashanan.domain.vector_entry import VectorEntry, VectorQuantization
+from dashanan.domain.vector_entry import (
+    VectorEntry,
+    VectorQuantization,
+    decode_zone6_item_id,
+    encode_zone6_item_id,
+)
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.in_memory_lexical_index import tokenize
 
@@ -251,7 +256,7 @@ class HybridRetrievalIndexRepository:
             token_count = max(1, len(tokenize(catalog_entry.text)))
             items.append(
                 MemoryItem(
-                    item_id=item_id,
+                    item_id=decode_zone6_item_id(item_id),
                     source_zone=catalog_entry.source_zone,
                     payload=catalog_entry.text,
                     token_count=token_count,
@@ -285,22 +290,25 @@ class HybridRetrievalIndexRepository:
         """
         if not tenant_id.strip():
             raise ValueError("delete_item requires a non-blank tenant_id (AC-014)")
-        self._vector_index.delete(tenant_id, item_id)
-        self._lexical_index.delete(tenant_id, item_id)
-        catalog_key = self._catalog_key(tenant_id, item_id)
+        storage_item_id = encode_zone6_item_id(item_id)
+        self._vector_index.delete(tenant_id, storage_item_id)
+        self._lexical_index.delete(tenant_id, storage_item_id)
+        catalog_key = self._catalog_key(tenant_id, storage_item_id)
         self._catalog.pop(catalog_key, None)
         self._models.pop(catalog_key, None)
 
     def _item_vector_impl(self, tenant_id: str, item_id: str) -> tuple[float, ...] | None:
         """Return the stored embedding for one item when the vector backend exposes it."""
         getter = getattr(self._vector_index, "get_entry", None)
-        entry = getter(tenant_id, item_id) if getter is not None else None
+        storage_item_id = encode_zone6_item_id(item_id)
+        entry = getter(tenant_id, storage_item_id) if getter is not None else None
         return tuple(entry.vector) if entry is not None else None
 
     def _item_model_id_impl(self, tenant_id: str, item_id: str) -> str | None:
         """Return the model_id recorded with one item's vector."""
         getter = getattr(self._vector_index, "get_entry", None)
-        entry = getter(tenant_id, item_id) if getter is not None else None
+        storage_item_id = encode_zone6_item_id(item_id)
+        entry = getter(tenant_id, storage_item_id) if getter is not None else None
         return entry.model_id if entry is not None else None
 
     def _catalog_snapshot_impl(self, tenant_id: str) -> list[dict[str, Any]]:
@@ -324,7 +332,7 @@ class HybridRetrievalIndexRepository:
                 continue
             snapshot.append(
                 {
-                    "item_id": doc.item_id,
+                    "item_id": decode_zone6_item_id(doc.item_id),
                     "source_zone": doc.source_zone,
                     "text": doc.text,
                     "model_id": self._models.get(key),
@@ -349,6 +357,30 @@ class HybridRetrievalIndexRepository:
             self._index_item_impl(
                 tenant_id, item_id, source_zone, text, vector, model_id, quantization, updated_at
             )
+
+    def index_source_item(
+        self,
+        tenant_id: str,
+        item_id: str,
+        source_zone: ZoneId,
+        text: str,
+        vector: tuple[float, ...],
+        model_id: str,
+        quantization: VectorQuantization = VectorQuantization.FLOAT32,
+        updated_at: datetime | None = None,
+    ) -> None:
+        """Index a source-zone item, reversibly encoding ids outside the charset gate."""
+        storage_item_id = encode_zone6_item_id(item_id)
+        self.index_item(
+            tenant_id,
+            storage_item_id,
+            source_zone,
+            text,
+            vector,
+            model_id,
+            quantization,
+            updated_at,
+        )
 
     def delete_item(self, tenant_id: str, item_id: str) -> None:
         with self._lock:

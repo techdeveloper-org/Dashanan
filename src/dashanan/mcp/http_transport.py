@@ -68,13 +68,16 @@ class MCPHTTPServer(ThreadingHTTPServer):
         mcp: Any,
         max_body_bytes: int = MAX_BODY_BYTES,
         tenant_ids: Sequence[str] | None = None,
+        token_validator: Callable[[str], str | None] | None = None,
     ) -> None:
-        """Store the primary handler, body cap, tenant allowlist and session table."""
+        """Store the primary handler, body cap, tenant allowlist and auth validator."""
         super().__init__(address, _MCPRequestHandler)
         self.mcp = mcp
         self.max_body_bytes = max_body_bytes
+        self.token_validator = token_validator
         self.session_id = uuid.uuid4().hex
         self.default_tenant = str(getattr(mcp, "tenant_id", "default"))
+        self._explicit_tenants = bool(tenant_ids)
         self._tenant_factories: dict[str, Callable[[], Any]] = {}
         if tenant_ids:
             for tenant in [self.default_tenant, *tenant_ids]:
@@ -90,8 +93,10 @@ class MCPHTTPServer(ThreadingHTTPServer):
 
     def tenant_allowed(self, tenant: str) -> bool:
         """Return True when this server may serve ``tenant``."""
-        if not tenant:
+        if not tenant.strip():
             return False
+        if self.token_validator is not None and not self._explicit_tenants:
+            return True
         if not self._tenant_factories:
             return tenant == self.default_tenant
         return tenant in self._tenant_factories or tenant == self.default_tenant
@@ -106,6 +111,10 @@ class MCPHTTPServer(ThreadingHTTPServer):
                 return existing
             factory = self._tenant_factories.get(tenant)
             if factory is None:
+                if self.token_validator is not None and not self._explicit_tenants:
+                    created = self.mcp.clone(tenant)
+                    self._tenant_servers[tenant] = created
+                    return created
                 return None
             created = factory()
             self._tenant_servers[tenant] = created
@@ -186,6 +195,27 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         self._send_json(403, {"error": {"code": -32600, "message": "origin not allowed"}})
         return False
 
+    def _authenticate(self) -> tuple[bool, str | None]:
+        """Validate bearer auth when configured; return (ok, token tenant)."""
+        if self.server.token_validator is None:
+            return True, None
+        header = self.headers.get("Authorization", "")
+        token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+        tenant = self.server.token_validator(token) if token else None
+        if tenant is None:
+            if self.command == "POST":
+                self._drain_declared_body()
+            self._send_json(
+                401,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32600, "message": "unauthorized"},
+                },
+            )
+            return False, None
+        return True, tenant
+
     def _path_ok(self) -> bool:
         """True when the request targets /mcp."""
         if self.path.split("?", 1)[0].rstrip("/") != MCP_PATH:
@@ -204,6 +234,9 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
             self._send_json(
                 406, {"error": {"code": -32600, "message": "Accept must allow application/json"}}
             )
+            return
+        authenticated, token_tenant = self._authenticate()
+        if not authenticated:
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -249,7 +282,23 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         requested_tenant = (self.headers.get("X-Dashanan-Tenant") or "").strip() or None
         session_id: str
         if has_initialize:
-            tenant = requested_tenant or self.server.default_tenant
+            if token_tenant is not None:
+                if requested_tenant is not None and requested_tenant != token_tenant:
+                    self._send_json(
+                        403,
+                        {
+                            "jsonrpc": "2.0",
+                            "id": None,
+                            "error": {
+                                "code": -32600,
+                                "message": "tenant header does not match token tenant",
+                            },
+                        },
+                    )
+                    return
+                tenant = token_tenant
+            else:
+                tenant = requested_tenant or self.server.default_tenant
             mcp_server = self.server.server_for_tenant(tenant)
             if mcp_server is None:
                 self._send_json(
@@ -286,6 +335,19 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
                 )
                 return
             tenant, mcp_server = entry
+            if token_tenant is not None and token_tenant != tenant:
+                self._send_json(
+                    403,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {
+                            "code": -32600,
+                            "message": "token tenant does not match session",
+                        },
+                    },
+                )
+                return
             if requested_tenant is not None and requested_tenant != tenant:
                 self._send_json(
                     403,
@@ -314,6 +376,9 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         """Terminate one MCP session; other sessions stay alive."""
         if not self._path_ok() or not self._check_origin():
             return
+        authenticated, token_tenant = self._authenticate()
+        if not authenticated:
+            return
         provided = self.headers.get("Mcp-Session-Id")
         if not provided:
             self._send_json(
@@ -337,6 +402,16 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
             )
             return
         tenant, _mcp = entry
+        if token_tenant is not None and token_tenant != tenant:
+            self._send_json(
+                403,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32600, "message": "token tenant does not match session"},
+                },
+            )
+            return
         requested_tenant = (self.headers.get("X-Dashanan-Tenant") or "").strip() or None
         if requested_tenant is not None and requested_tenant != tenant:
             self._send_json(
@@ -369,9 +444,12 @@ def build_http_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     tenant_ids: Sequence[str] | None = None,
+    token_validator: Callable[[str], str | None] | None = None,
 ) -> MCPHTTPServer:
     """Create (but do not start) the Streamable HTTP server for one MCP handler."""
-    return MCPHTTPServer((host, port), mcp, tenant_ids=tenant_ids)
+    return MCPHTTPServer(
+        (host, port), mcp, tenant_ids=tenant_ids, token_validator=token_validator
+    )
 
 
 def serve_http(
@@ -379,9 +457,16 @@ def serve_http(
     host: str = "127.0.0.1",
     port: int = 8765,
     tenant_ids: Sequence[str] | None = None,
+    token_validator: Callable[[str], str | None] | None = None,
 ) -> None:
     """Serve the MCP handler over Streamable HTTP until interrupted."""
-    server = build_http_server(mcp, host=host, port=port, tenant_ids=tenant_ids)
+    server = build_http_server(
+        mcp,
+        host=host,
+        port=port,
+        tenant_ids=tenant_ids,
+        token_validator=token_validator,
+    )
     try:
         server.serve_forever()
     finally:

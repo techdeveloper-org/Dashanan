@@ -48,7 +48,7 @@ the MCP/API console scripts.
   **28 passed** together with the new tests.
 - Ruff clean; mypy strict clean across 125 source files.
 
-## Residual honest notes
+## Residual honest notes (all closed in v0.4.13, see elite-audit-v8.md)
 
 1. **Live intel-arc e2e re-run**: the updated `scripts/e2e_offline_demo.py` compiles and its MCP
    `memory_ask` path is covered by automated in-process tests, but the live script was not

@@ -49,7 +49,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.12"
+SERVER_VERSION = "0.4.13"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -806,10 +806,41 @@ def idempotency_path_from_env() -> str | None:
     return None
 
 
+def build_token_validator(
+    context: AppContext, required_scope: str = "mcp:access"
+) -> Callable[[str], str | None]:
+    """Build a bearer-token validator returning the verified tenant id or None."""
+    from dashanan.api.security import TenantAuthenticationError, verify_bearer_token
+
+    def validate(token: str) -> str | None:
+        try:
+            caller = verify_bearer_token(
+                token,
+                jwt_signing_key=context.jwt_signing_key,
+                tenant_credential_signing_key=context.tenant_credential_signing_key,
+                clock=context.clock,
+                required_scope=required_scope,
+            )
+        except TenantAuthenticationError:
+            return None
+        return caller.tenant_id
+
+    return validate
+
+
 def main() -> None:
     """Entry point: build a Shape A context from the environment and serve stdio."""
     tenant_credential_key = os.environ.get("DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY", "").strip()
     jwt_key = os.environ.get("DASHANAN_JWT_SIGNING_KEY", "").strip()
+    require_auth = os.environ.get("DASHANAN_MCP_REQUIRE_AUTH", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if require_auth and not jwt_key:
+        from dashanan.api.security import load_jwt_signing_key_from_env
+
+        load_jwt_signing_key_from_env()
     context = build_app_context(
         tenant_credential_signing_key=(
             bytes.fromhex(tenant_credential_key) if tenant_credential_key else secrets.token_bytes(32)
@@ -832,7 +863,20 @@ def main() -> None:
             tenant_ids = [tenant_id] + [
                 item.strip() for item in raw_tenants.split(",") if item.strip()
             ]
-        serve_http(server, host=host, port=port, tenant_ids=tenant_ids)
+        token_validator: Callable[[str], str | None] | None = None
+        if require_auth:
+            required_scope = (
+                os.environ.get("DASHANAN_MCP_REQUIRED_SCOPE", "mcp:access").strip()
+                or "mcp:access"
+            )
+            token_validator = build_token_validator(context, required_scope)
+        serve_http(
+            server,
+            host=host,
+            port=port,
+            tenant_ids=tenant_ids,
+            token_validator=token_validator,
+        )
         return
     run_stdio(server)
 

@@ -400,10 +400,37 @@ def build_app_context(
     object_store = LocalObjectStore(object_store_dir)
     from dashanan.infrastructure.hnsw_vector_index import build_vector_index
 
-    vector_index_backend = build_vector_index(
+    vector_backend_name = (
         os.environ.get("DASHANAN_VECTOR_BACKEND") or "auto"
-    )
-    lexical_index_backend = InMemoryLexicalIndex()
+    ).strip().lower()
+    lexical_backend_name = (
+        os.environ.get("DASHANAN_LEXICAL_BACKEND") or "auto"
+    ).strip().lower()
+    if vector_backend_name == "qdrant":
+        from dashanan.infrastructure.qdrant_vector_index import QdrantVectorIndex
+        from dashanan.infrastructure.settings import load_qdrant_settings_from_env
+
+        vector_index_backend: Any = QdrantVectorIndex.from_settings(
+            load_qdrant_settings_from_env()
+        )
+    else:
+        vector_index_backend = build_vector_index(vector_backend_name)
+    if lexical_backend_name in ("opensearch", "shape_b"):
+        from dashanan.infrastructure.opensearch_lexical_index import (
+            OpenSearchLexicalIndex,
+        )
+        from dashanan.infrastructure.settings import load_opensearch_settings_from_env
+
+        verify_tls = os.environ.get("DASHANAN_OPENSEARCH_VERIFY_TLS", "1").strip().lower() not in {
+            "0",
+            "false",
+            "no",
+        }
+        lexical_index_backend: Any = OpenSearchLexicalIndex.from_settings(
+            load_opensearch_settings_from_env(), verify_tls=verify_tls
+        )
+    else:
+        lexical_index_backend = InMemoryLexicalIndex()
     shape_a_retrieval_index: HybridRetrievalIndexRepository
     if _shape_a_db_path:
         from dashanan.infrastructure.sqlite_shape_a import (
@@ -435,6 +462,8 @@ def build_app_context(
         zone_repositories[ZoneId.RETRIEVAL_INDEX] = shape_a_retrieval_index
         zone_repositories[ZoneId.PROVENANCE] = shape_a_provenance
         zone_repositories[ZoneId.CONSOLIDATION] = shape_a_consolidation
+    if vector_backend_name == "qdrant" or lexical_backend_name in ("opensearch", "shape_b"):
+        zone_repositories[ZoneId.RETRIEVAL_INDEX] = shape_a_retrieval_index
     if embedding_provider is _EMBEDDING_PROVIDER_UNSET:
         configured_url = os.environ.get("DASHANAN_EMBEDDING_URL", "").strip()
         resolved_provider: EmbeddingProvider | None = (

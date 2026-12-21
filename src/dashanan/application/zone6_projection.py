@@ -229,7 +229,8 @@ def rebuild_zone6_from_sources(
                         tenant_id=tenant,
                     )
                 )
-                index.index_item(
+                indexer = getattr(index, "index_source_item", index.index_item)
+                indexer(
                     tenant_id=tenant,
                     item_id=item.item_id,
                     source_zone=item.source_zone,

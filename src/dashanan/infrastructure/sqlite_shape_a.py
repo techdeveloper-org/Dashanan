@@ -553,12 +553,14 @@ class SqliteHybridRetrievalIndexRepository(HybridRetrievalIndexRepository):
             "SELECT tenant_id, item_id, source_zone, text, vector, model_id, updated_at "
             "FROM vector_index ORDER BY rowid"
         )
+        from dashanan.domain.vector_entry import decode_zone6_item_id
+
         for tenant_id, item_id, raw_zone, text, raw_vector, model_id, raw_updated in rows:
             updated_at = datetime.fromisoformat(raw_updated) if raw_updated else None
             HybridRetrievalIndexRepository.index_item(
                 self,
                 tenant_id=str(tenant_id),
-                item_id=str(item_id),
+                item_id=decode_zone6_item_id(str(item_id)),
                 source_zone=ZoneId(str(raw_zone)),
                 text=str(text),
                 vector=tuple(float(value) for value in json.loads(raw_vector)),
@@ -606,10 +608,12 @@ class SqliteHybridRetrievalIndexRepository(HybridRetrievalIndexRepository):
 
     def delete_item(self, tenant_id: str, item_id: str) -> None:
         """Delete from memory and from the SQLite cache."""
+        from dashanan.domain.vector_entry import encode_zone6_item_id
+
         HybridRetrievalIndexRepository.delete_item(self, tenant_id, item_id)
         self._db.execute(
             "DELETE FROM vector_index WHERE tenant_id = ? AND item_id = ?",
-            (tenant_id, item_id),
+            (tenant_id, encode_zone6_item_id(item_id)),
         )
 
 

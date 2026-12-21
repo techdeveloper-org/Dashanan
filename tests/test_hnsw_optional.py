@@ -202,3 +202,25 @@ def test_install_script_status_reports_backend_json(capsys: pytest.CaptureFixtur
     assert module.main(["--status"]) == 0  # type: ignore[attr-defined]
     payload = json.loads(capsys.readouterr().out)
     assert payload["backend"] in {"hnswlib", "pure-python"}
+
+
+def test_install_script_simulates_linux_and_macos_platform_tags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wheel compatibility logic recognizes manylinux/musllinux and macOS tags."""
+    module = _install_script_module()
+    fake_version = type("Version", (), {"major": 3, "minor": 11})()
+    monkeypatch.setattr(module.sys, "version_info", fake_version)  # type: ignore[attr-defined]
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        module.sysconfig, "get_platform", lambda: "linux-x86_64"
+    )
+    linux_wheel = "hnswlib-0.8.0-cp311-cp311-manylinux_2_17_x86_64.whl"
+    assert module._wheel_compatible(linux_wheel) is True  # type: ignore[attr-defined]
+    assert module._wheel_compatible(  # type: ignore[attr-defined]
+        "hnswlib-0.8.0-cp311-cp311-win_amd64.whl"
+    ) is False
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        module.sysconfig, "get_platform", lambda: "macosx-11.0-arm64"
+    )
+    mac_wheel = "hnswlib-0.8.0-cp311-cp311-macosx_11_0_arm64.whl"
+    assert module._wheel_compatible(mac_wheel) is True  # type: ignore[attr-defined]

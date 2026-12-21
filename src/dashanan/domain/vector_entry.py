@@ -12,6 +12,7 @@ sibling module) is the only Zone 6 entity that stores text.
 
 from __future__ import annotations
 
+import base64
 import math
 import re
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from enum import Enum
 from dashanan.domain.zone import ZoneId
 
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+$")
+_ZONE6_ESCAPE_PREFIX = "__z6_"
 """Allowed charset for `tenant_id`/`item_id` (DASH-STORY-007 remediation,
 MEDIUM finding): alphanumeric, underscore, period, and hyphen only.
 
@@ -49,6 +51,35 @@ Zone 1 is deliberately excluded (HLD 3.7: "Zone 1 is deliberately NOT indexed
 in Zone 6"; must-not-deviate item 5, AR1-007). Zone 6 never indexes itself
 (it owns no primary facts, HLD 3.7) and Zone 7 is never a Zone 6 source (HLD
 3.7/3.10: provenance is a distinct derived/cross-cutting tier, OAQ-16)."""
+
+
+def encode_zone6_item_id(item_id: str) -> str:
+    """Return a storage id satisfying `IDENTIFIER_PATTERN` for any source item id.
+
+    Plain ids that already match the charset and do not use the reserved
+    ``__z6_`` prefix are returned unchanged. Any other id (for example a
+    deterministic episodic id such as ``tenant:session:seq``) is reversibly
+    base64url-encoded behind the ``__z6_`` prefix so Zone 6 can index it
+    without weakening the domain charset security gate.
+    """
+    if not item_id.strip():
+        raise ValueError("item_id must not be blank")
+    if IDENTIFIER_PATTERN.match(item_id) and not item_id.startswith(_ZONE6_ESCAPE_PREFIX):
+        return item_id
+    encoded = base64.urlsafe_b64encode(item_id.encode("utf-8")).decode("ascii").rstrip("=")
+    return f"{_ZONE6_ESCAPE_PREFIX}{encoded}"
+
+
+def decode_zone6_item_id(storage_item_id: str) -> str:
+    """Reverse `encode_zone6_item_id`; plain ids pass through unchanged."""
+    if not storage_item_id.startswith(_ZONE6_ESCAPE_PREFIX):
+        return storage_item_id
+    raw = storage_item_id[len(_ZONE6_ESCAPE_PREFIX):]
+    padded = raw + "=" * ((4 - len(raw) % 4) % 4)
+    try:
+        return base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+    except Exception:  # noqa: BLE001 -- malformed storage id stays as-is
+        return storage_item_id
 
 
 class VectorQuantization(str, Enum):

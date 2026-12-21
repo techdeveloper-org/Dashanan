@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import re
+import threading
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -114,11 +115,24 @@ class InMemoryLexicalIndex:
 
     def __init__(self) -> None:
         self._tenants: dict[str, _TenantLexicalIndex] = {}
+        self._locks_guard = threading.Lock()
+        self._tenant_locks: dict[str, threading.RLock] = {}
+
+    def _tenant_lock(self, tenant_id: str) -> threading.RLock:
+        """Return the per-tenant lock (sharded so tenants never block each other)."""
+        with self._locks_guard:
+            lock = self._tenant_locks.get(tenant_id)
+            if lock is None:
+                lock = threading.RLock()
+                self._tenant_locks[tenant_id] = lock
+            return lock
 
     def upsert(self, doc: LexicalDoc) -> None:
         """Index or re-index one lexical document into its own tenant's index."""
-        tenant_index = self._tenants.setdefault(doc.tenant_id, _TenantLexicalIndex())
-        tenant_index.upsert(doc)
+        with self._tenant_lock(doc.tenant_id):
+            with self._locks_guard:
+                tenant_index = self._tenants.setdefault(doc.tenant_id, _TenantLexicalIndex())
+            tenant_index.upsert(doc)
 
     def search(self, tenant_id: str, query_text: str, top_k: int) -> list[str]:
         """BM25 search over `tenant_id`'s own index only.
@@ -142,10 +156,12 @@ class InMemoryLexicalIndex:
         if top_k <= 0:
             raise ValueError(f"InMemoryLexicalIndex.search requires top_k > 0, got {top_k}")
 
-        tenant_index = self._tenants.get(tenant_id)
-        if tenant_index is None:
-            return []
-        return tenant_index.search(query_text, top_k)
+        with self._tenant_lock(tenant_id):
+            with self._locks_guard:
+                tenant_index = self._tenants.get(tenant_id)
+            if tenant_index is None:
+                return []
+            return tenant_index.search(query_text, top_k)
 
     def delete(self, tenant_id: str, item_id: str) -> None:
         """Remove one lexical document from `tenant_id`'s own index, if present.
@@ -163,6 +179,8 @@ class InMemoryLexicalIndex:
         """
         if not tenant_id.strip():
             raise ValueError("InMemoryLexicalIndex.delete requires a non-blank tenant_id")
-        tenant_index = self._tenants.get(tenant_id)
-        if tenant_index is not None:
-            tenant_index._remove(item_id)
+        with self._tenant_lock(tenant_id):
+            with self._locks_guard:
+                tenant_index = self._tenants.get(tenant_id)
+            if tenant_index is not None:
+                tenant_index._remove(item_id)

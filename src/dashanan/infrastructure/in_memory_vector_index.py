@@ -49,9 +49,20 @@ class InMemoryVectorIndex:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
+        self._locks_guard = threading.Lock()
+        self._tenant_locks: dict[str, threading.RLock] = {}
         self._collections: dict[str, dict[str, VectorEntry]] = {}
         self._generations: dict[str, int] = {}
         self._matrix_cache: dict[str, tuple[int, list[str], Any, Any, Any]] = {}
+
+    def _tenant_lock(self, tenant_id: str) -> threading.RLock:
+        """Return the per-tenant lock (sharded so tenants never block each other)."""
+        with self._locks_guard:
+            lock = self._tenant_locks.get(tenant_id)
+            if lock is None:
+                lock = threading.RLock()
+                self._tenant_locks[tenant_id] = lock
+            return lock
 
     def _upsert_impl(self, entry: VectorEntry) -> None:
         """Index or re-index one vector entry into its own tenant's collection."""
@@ -110,29 +121,29 @@ class InMemoryVectorIndex:
 
 
     def upsert(self, entry: VectorEntry) -> None:
-        with self._lock:
+        with self._tenant_lock(entry.tenant_id):
             self._upsert_impl(entry)
 
     def search(
         self, tenant_id: str, query_vector: tuple[float, ...], top_k: int
     ) -> list[str]:
-        with self._lock:
+        with self._tenant_lock(tenant_id):
             return self._search_impl(tenant_id, query_vector, top_k)
 
     def delete(self, tenant_id: str, item_id: str) -> None:
-        with self._lock:
+        with self._tenant_lock(tenant_id):
             self._delete_impl(tenant_id, item_id)
 
     def entries(self, tenant_id: str) -> list[VectorEntry]:
-        with self._lock:
+        with self._tenant_lock(tenant_id):
             return self._entries_impl(tenant_id)
 
     def get_entry(self, tenant_id: str, item_id: str) -> VectorEntry | None:
-        with self._lock:
+        with self._tenant_lock(tenant_id):
             return self._get_entry_impl(tenant_id, item_id)
 
     def cache_nbytes(self, tenant_id: str) -> int:
-        with self._lock:
+        with self._tenant_lock(tenant_id):
             return self._cache_nbytes_impl(tenant_id)
 
     def _search_numpy(

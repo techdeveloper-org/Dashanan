@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.13] - 2026-12-21
+
+### Audit v7 residual notes closed
+
+- Live MCP e2e via intel-arc verified: `scripts/e2e_offline_demo.py` remembered, recalled and
+  answered through `memory_ask` (`'The launch code is Cobalt.'`, `E2E_OK`).
+- Shape B Zone 6 adapters: `QdrantVectorIndex` (per-tenant physical collections, UUID point
+  ids, payload metadata, circuit breaker, get_entry/is_available) and
+  `OpenSearchLexicalIndex` (per-tenant physical indices, BM25 k1=1.5/b=0.75 mapping, basic
+  auth, TLS verify flag, breaker); wired via `DASHANAN_VECTOR_BACKEND=qdrant` and
+  `DASHANAN_LEXICAL_BACKEND=opensearch`; live tested against Docker Qdrant/OpenSearch.
+- MCP HTTP bearer JWT authentication (`DASHANAN_MCP_REQUIRE_AUTH=1`, `DASHANAN_MCP_REQUIRED_SCOPE`
+  default `mcp:access`) with token-derived tenant, 401 missing/wrong-scope/expired, 403
+  tenant/session mismatch and DELETE protections.
+- Zone 6 reversible item-id encoding (`__z6_` + base64url) for deterministic ids containing
+  colons: `index_source_item` path, decode on fetch/catalog, encode on vector/model/delete,
+  SQLite cache; direct `index_item` keeps rejecting invalid ids (P1 regression preserved).
+- Per-tenant sharded `RLock`s in `InMemoryVectorIndex` and `InMemoryLexicalIndex`.
+- Simulated manylinux/macOS hnswlib wheel tag tests.
+- Tests: `tests/test_audit_v7_followup.py` (5 tests), `tests/test_shape_b_zone6_adapters.py`
+  (5 unit tests), `tests/integration/test_shape_b_zone6_adapters.py` (3 live Docker tests),
+  `tests/test_hnsw_optional.py` (+1 cross-platform test).
+- Full suite with Docker + live Qdrant/OpenSearch + Redis: **2156 passed, 0 skipped,
+  0 failed** in 367.06 s. Version 0.4.13.
+
 ## [0.4.12] - 2026-12-21
 
 ### Audit v7 gaps closed

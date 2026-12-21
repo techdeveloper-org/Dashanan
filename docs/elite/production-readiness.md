@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.12, 2026-12-21)
+# Production readiness checklist (v0.4.13, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,18 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.13 additions
+- [x] Live intel-arc e2e via MCP `memory_ask` (`E2E_OK`, 5.11s answer).
+- [x] Shape B Zone 6 Qdrant vector + OpenSearch lexical adapters (per-tenant physical
+  collections/indexes, breakers, BM25 k1=1.5/b=0.75, composition wiring) live-tested against
+  real Docker containers (57.58s).
+- [x] MCP HTTP bearer JWT authentication (`DASHANAN_MCP_REQUIRE_AUTH`,
+  `DASHANAN_MCP_REQUIRED_SCOPE`) with token-derived tenant and 401/403 tests.
+- [x] Zone 6 reversible encoding for deterministic ids with colons, keeping the direct
+  `index_item` charset gate intact.
+- [x] Per-tenant sharded locks for in-memory vector and lexical indexes.
+- [x] Simulated manylinux/macOS wheel tag tests in `test_hnsw_optional.py`.
 
 ## v0.4.12 additions
 - [x] Zone 6 rebuilds from owning zones (episodic/semantic/procedural/entity/consolidation)
