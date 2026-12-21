@@ -7,6 +7,8 @@
 |:--|:--|
 | `memory_remember` | Store one item (episodic by default, or `1-working`); records provenance, embeds and indexes it into Zone 6 when an embedding provider is configured; honours `idempotency_key` replays |
 | `memory_recall` | Budget-fitted `context.assemble` for a query (default 2048 tokens, 20 items) |
+| `memory_forget` | Delete one item from episodic/working stores and Zone 6 (idempotent, destructive) |
+| `memory_ask` | Recall budget-fitted memory and ask the configured local chat model (`DASHANAN_CHAT_URL`, or `DASHANAN_EMBEDDING_URL` origin) to answer from it; returns answer, model, degraded flags and items used |
 | `memory_stats` | Per-zone item counts, shape (a/b) and embedding model id |
 
 ## Environment
@@ -15,6 +17,7 @@
 |:--|:--|
 | `DASHANAN_MCP_TENANT` | Tenant id the server is bound to (default `mcp-default`); clients cannot cross tenants |
 | `DASHANAN_EMBEDDING_URL` | Optional intel-arc runner origin (e.g. `http://127.0.0.1:11434`); when set, `memory_remember`/`memory_recall` embed with `/v1/embeddings` (model `all-minilm-l6-v2` unless `DASHANAN_EMBEDDING_MODEL` says otherwise) |
+| `DASHANAN_CHAT_URL` | Optional chat-completions base URL for `memory_ask` (defaults to `DASHANAN_EMBEDDING_URL` when unset); model via `DASHANAN_CHAT_MODEL` (default `qwen-2.5-coder-3b`), timeout `DASHANAN_CHAT_TIMEOUT_SECONDS`, key `DASHANAN_CHAT_API_KEY`. Non-local endpoints are refused unless the tenant residency is `global` |
 | `DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY`, `DASHANAN_JWT_SIGNING_KEY` | Hex keys; ephemeral random keys are generated when absent (stdio MCP has no HTTP auth) |
 
 ## Claude Code registration
@@ -45,5 +48,7 @@ Or from the CLI: `claude mcp add dashanan-memory python -m dashanan.mcp`.
 - Missing or wrong-typed required arguments are JSON-RPC `-32602 Invalid params`;
   business failures (blank text, provider issues) come back as `isError: true`
   inside a valid result so the model can reason about them.
-- Every tool property carries a `description`; `memory_recall`/`memory_stats` are
-  `readOnlyHint: true`, `memory_remember` is non-destructive and `idempotentHint: true`.
+- Every tool property carries a `description`; `memory_recall`/`memory_ask`/`memory_stats`
+  are `readOnlyHint: true` (`memory_ask` is non-idempotent and `openWorldHint: true` because
+  a configured model may be remote for `global` tenants), `memory_remember` is non-destructive
+  and `idempotentHint: true`, and `memory_forget` is `destructiveHint: true`.

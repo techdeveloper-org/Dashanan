@@ -255,6 +255,7 @@ class AppContext:
     shape_a_consolidation: Any = None
     shape_a_subject_index: Any = None
     session_embedding_store: Any = None
+    chat_provider: Any = None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -436,6 +437,24 @@ def build_app_context(
     else:
         resolved_provider = embedding_provider  # type: ignore[assignment]
 
+    chat_url = (
+        os.environ.get("DASHANAN_CHAT_URL", "").strip()
+        or os.environ.get("DASHANAN_EMBEDDING_URL", "").strip()
+    )
+    resolved_chat_provider: Any = None
+    if chat_url:
+        from dashanan.infrastructure.arc_chat_client import (
+            DEFAULT_ARC_CHAT_MODEL,
+            ArcChatClient,
+        )
+
+        resolved_chat_provider = ArcChatClient(
+            base_url=chat_url,
+            model=os.environ.get("DASHANAN_CHAT_MODEL", DEFAULT_ARC_CHAT_MODEL),
+            timeout_seconds=float(os.environ.get("DASHANAN_CHAT_TIMEOUT_SECONDS", "120")),
+            api_key=os.environ.get("DASHANAN_CHAT_API_KEY") or None,
+        )
+
     from dashanan.application.session_embeddings import SessionEmbeddingStore
 
     session_embedding_store = SessionEmbeddingStore(_shape_a_db_path or None)
@@ -480,6 +499,7 @@ def build_app_context(
         shape_a_consolidation=shape_a_consolidation,
         shape_a_subject_index=shape_a_subject_index,
         embedding_provider=resolved_provider,
+        chat_provider=resolved_chat_provider,
     )
 
     from dashanan.application.assembled_context_cache import AssembledContextCache

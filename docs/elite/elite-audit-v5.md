@@ -49,7 +49,7 @@ across 122 source files.
   fallback + auto-detect probe, L2 TTL cache skips degraded results.
 - Evidence and docs sync: AC matrix, production readiness checklist, audit trail v2-v5.
 
-## Residual partials (honest, not blocking Shape A)
+## Residual partials (all closed in v0.4.11, see elite-audit-v6.md)
 
 1. **Chat adapter scope**: `ArcChatClient` is a tested client library with a residency gate; it
    is not wired as a generation/tool call inside the memory orchestrator or MCP server (Dashanan

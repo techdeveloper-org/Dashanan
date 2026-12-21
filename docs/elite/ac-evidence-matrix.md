@@ -8,7 +8,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.10): **2118 passed, 6 skipped, 0 failed** in 348.17 s (the 6 skips are live Redis/Postgres environment tests; a run with Docker + Redis up in v0.4.9 was 2109 passed, 0 skipped).
+- Last recorded result (v0.4.11): **2136 passed, 0 skipped, 0 failed** in 334.97 s (Docker compose integration stack + live Redis 7).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 

@@ -44,6 +44,7 @@ by this story (AC-026-DEV-2).
 import base64
 import hashlib
 import logging
+import os
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict as _dataclass_asdict
@@ -278,24 +279,27 @@ def _decode_cursor(cursor: str | None, prefix: str) -> str | None:
     return raw[len(prefix):]
 
 
-def _make_lifespan(worker: Any) -> Any:
-    """Return the app lifespan that starts/stops the Shape A lifecycle worker.
+def _make_lifespan(worker: Any, job_runner: Any = None) -> Any:
+    """Return the app lifespan that starts/stops the lifecycle worker and job runner.
 
-    When no worker is configured (``DASHANAN_LIFECYCLE_INTERVAL`` unset or 0)
-    the lifespan is a no-op context.
+    When neither is configured the lifespan is a no-op context.
     """
-    if worker is None:
+    if worker is None and job_runner is None:
         return None
 
     from contextlib import asynccontextmanager
 
     @asynccontextmanager
     async def lifespan(_app: Any) -> Any:
-        worker.start()
+        if worker is not None:
+            worker.start()
         try:
             yield
         finally:
-            worker.stop(timeout=5.0)
+            if worker is not None:
+                worker.stop(timeout=5.0)
+            if job_runner is not None:
+                job_runner.shutdown(timeout=5.0)
 
     return lifespan
 
@@ -354,6 +358,14 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     ctx.zone_config_store = zone_config_store
     ctx.scoring_config_store = scoring_config_store
     lifecycle_worker = worker_from_env(ctx)
+    from dashanan.application.background_jobs import BackgroundJobRunner
+    from dashanan.application.search_snapshots import SearchSnapshotStore
+
+    job_runner = BackgroundJobRunner()
+    search_snapshots = SearchSnapshotStore(
+        ttl_seconds=float(os.environ.get("DASHANAN_SEARCH_SNAPSHOT_TTL_SECONDS", "120")),
+        max_snapshots=int(os.environ.get("DASHANAN_SEARCH_SNAPSHOT_MAX", "64")),
+    )
     tenant_registry = st.TenantRegistry()
     item_registry = st.ItemRegistry()
 
@@ -361,9 +373,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         title="Dashanan Memory Orchestration API",
         version="1.0.0",
         description="FR-014 REST gateway (DASH-STORY-023). See docs/phase-1.5-api/openapi.yaml.",
-        lifespan=_make_lifespan(lifecycle_worker),
+        lifespan=_make_lifespan(lifecycle_worker, job_runner),
     )
     app.state.lifecycle_worker = lifecycle_worker
+    app.state.job_runner = job_runner
+    app.state.search_snapshots = search_snapshots
     app.add_middleware(
         BodySizeLimitMiddleware, max_body_bytes=max_body_bytes_from_env()
     )
@@ -539,28 +553,60 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         body: sc.SearchMemoryRequest,
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
     ) -> Response:
-        try:
-            raw_offset = _decode_cursor(body.cursor, "offset:")
-            offset = int(raw_offset) if raw_offset else 0
-        except ValueError:
-            return _error(400, "INVALID_REQUEST", "invalid cursor")
-        if offset < 0:
-            return _error(400, "INVALID_REQUEST", "invalid cursor")
-        fetch_limit = min(5000, offset + body.page_size + 1)
-        request = ContextAssemblyRequest(
-            tenant_id=caller.tenant_id,
-            session_id=str(uuid.uuid4()),
-            task=body.query,
-            token_budget=262_144,
-            query_embedding=body.query_embedding,
-            zones=[_WIRE_TO_DOMAIN_ZONE[z] for z in body.zones] if body.zones else None,
-            max_items=fetch_limit,
-            tenant_credential=caller.tenant_credential,
-        )
-        result = ctx.memory_orchestrator.assemble_context(request)
-        page_items = result.items[offset : offset + body.page_size]
-        has_more = len(result.items) > offset + body.page_size
-        next_cursor = _encode_cursor(f"offset:{offset + body.page_size}") if has_more else None
+        page_size = body.page_size
+        all_items: tuple[Any, ...]
+        max_assemble_items = int(os.environ.get("DASHANAN_SEARCH_MAX_ITEMS", "10000"))
+        max_assemble_items = max(max_assemble_items, page_size)
+        if body.cursor is None:
+            offset = 0
+            request = ContextAssemblyRequest(
+                tenant_id=caller.tenant_id,
+                session_id=str(uuid.uuid4()),
+                task=body.query,
+                token_budget=262_144,
+                query_embedding=body.query_embedding,
+                zones=[_WIRE_TO_DOMAIN_ZONE[z] for z in body.zones] if body.zones else None,
+                max_items=max_assemble_items,
+                tenant_credential=caller.tenant_credential,
+            )
+            result = ctx.memory_orchestrator.assemble_context(request)
+            retrieval_mode = "hybrid_rrf" if body.query_embedding else "lexical_only"
+            all_items = tuple(result.items)
+            token: str | None = None
+            if len(all_items) > page_size:
+                token = search_snapshots.put(
+                    tenant_id=caller.tenant_id,
+                    retrieval_mode=retrieval_mode,
+                    items=all_items,
+                )
+            page_items = all_items[:page_size]
+            has_more = len(all_items) > page_size and token is not None
+            next_cursor = (
+                _encode_cursor(f"snap:{token}:{page_size}") if has_more and token else None
+            )
+        else:
+            try:
+                raw_cursor = _decode_cursor(body.cursor, "snap:")
+                if raw_cursor is None:
+                    raise ValueError("invalid cursor")
+                token, raw_offset = raw_cursor.rsplit(":", 1)
+                offset = int(raw_offset)
+                if not token or offset < 0:
+                    raise ValueError("invalid cursor")
+            except ValueError:
+                return _error(400, "INVALID_REQUEST", "invalid cursor")
+            snapshot = search_snapshots.get(token, tenant_id=caller.tenant_id)
+            if snapshot is None:
+                return _error(400, "INVALID_REQUEST", "cursor expired or unknown")
+            all_items = snapshot.items
+            retrieval_mode = snapshot.retrieval_mode
+            page_items = all_items[offset : offset + page_size]
+            has_more = len(all_items) > offset + page_size
+            next_cursor = (
+                _encode_cursor(f"snap:{token}:{offset + page_size}")
+                if has_more
+                else None
+            )
         items = [
             _memory_item_to_model(
                 i,
@@ -570,7 +616,6 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             )
             for i in page_items
         ]
-        retrieval_mode = "hybrid_rrf" if body.query_embedding else "lexical_only"
         retrieval_mode = cast("Any", retrieval_mode)
         return JSONResponse(
             status_code=200,
@@ -1358,48 +1403,69 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         residency = residency_record.embedding_residency if residency_record is not None else None
         if not embedding_allowed(provider=provider, embedding_residency=residency):
             return _error(403, "RESIDENCY_DENIED", "embedding provider not allowed for tenant residency")
-        index = ctx.shape_a_retrieval_index
-        snapshot = index.catalog_snapshot(caller.tenant_id)
-        episodes = {
-            episode.episode_id: episode
-            for episode in ctx.shape_a_episodic.all_episodes(caller.tenant_id)
-        }
-        reindexed = 0
-        dropped = 0
-        for entry in snapshot:
-            episode = episodes.get(entry["item_id"])
-            if episode is not None and episode.state.value == "archived":
-                index.delete_item(caller.tenant_id, entry["item_id"])
-                dropped += 1
-                continue
-            if episode is None and ctx.shape_a_episodic.all_episodes(caller.tenant_id):
-                index.delete_item(caller.tenant_id, entry["item_id"])
-                dropped += 1
-                continue
+        job_id = str(uuid.uuid4())
+        admin_job_store.record(st.AdminJobEntry(job_id=job_id, status="queued", progress=0.0))
+        tenant_id = caller.tenant_id
+
+        def run_reindex() -> None:
+            admin_job_store.record(
+                st.AdminJobEntry(job_id=job_id, status="running", progress=0.0)
+            )
             try:
-                vector = tuple(
-                    provider.embed_text(
-                        entry["text"], embedding_residency=residency, tenant_id=caller.tenant_id
+                index = ctx.shape_a_retrieval_index
+                snapshot = index.catalog_snapshot(tenant_id)
+                episodes = {
+                    episode.episode_id: episode
+                    for episode in ctx.shape_a_episodic.all_episodes(tenant_id)
+                }
+                reindexed = 0
+                for entry in snapshot:
+                    source_zone = entry["source_zone"]
+                    if source_zone is ZoneId.EPISODIC or str(source_zone) == "2-episodic":
+                        episode = episodes.get(entry["item_id"])
+                        if episode is None or episode.state.value == "archived":
+                            index.delete_item(tenant_id, entry["item_id"])
+                            continue
+                    vector = tuple(
+                        provider.embed_text(
+                            entry["text"], embedding_residency=residency, tenant_id=tenant_id
+                        )
+                    )
+                    index.index_item(
+                        tenant_id=tenant_id,
+                        item_id=entry["item_id"],
+                        source_zone=source_zone,
+                        text=entry["text"],
+                        vector=vector,
+                        model_id=str(getattr(provider, "model_id", "unknown")),
+                        updated_at=entry["updated_at"],
+                    )
+                    reindexed += 1
+                registry = getattr(ctx, "metrics_registry", None)
+                if registry is not None:
+                    registry.set_gauge("dashanan_reindex_items", float(reindexed))
+                admin_job_store.record(
+                    st.AdminJobEntry(job_id=job_id, status="succeeded", progress=1.0)
+                )
+            except Exception as exc:  # noqa: BLE001 -- job failure is reported via status
+                logger.warning(
+                    "zone 6 reindex job failed",
+                    extra={"tenant_id": tenant_id, "job_id": job_id},
+                )
+                admin_job_store.record(
+                    st.AdminJobEntry(
+                        job_id=job_id,
+                        status="failed",
+                        progress=1.0,
+                        error_message=str(exc),
                     )
                 )
-                index.index_item(
-                    tenant_id=caller.tenant_id,
-                    item_id=entry["item_id"],
-                    source_zone=entry["source_zone"],
-                    text=entry["text"],
-                    vector=vector,
-                    model_id=str(getattr(provider, "model_id", "unknown")),
-                    updated_at=entry["updated_at"],
-                )
-                reindexed += 1
-            except Exception:  # noqa: BLE001 -- provider failure fails the reindex
-                logger.warning("zone 6 reindex failed", extra={"tenant_id": caller.tenant_id})
-                return _error(503, "REINDEX_FAILED", "embedding provider failed during reindex")
-        job_id = str(uuid.uuid4())
-        admin_job_store.record(st.AdminJobEntry(job_id=job_id, status="succeeded", progress=1.0))
-        registry = getattr(ctx, "metrics_registry", None)
-        if registry is not None:
-            registry.set_gauge("dashanan_reindex_items", float(reindexed))
+
+        try:
+            job_runner.submit(job_id, run_reindex)
+        except Exception as exc:  # noqa: BLE001 -- queue full/stopped
+            logger.warning("could not enqueue reindex job", extra={"job_id": job_id})
+            return _error(503, "SERVICE_DEGRADED", f"reindex queue unavailable: {exc}")
         return JSONResponse(status_code=202, content=sc.JobAccepted(job_id=job_id).model_dump(mode="json"))
 
     @app.get("/config/scoring", operation_id="getScoringConfig")
@@ -1425,9 +1491,20 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         entry = admin_job_store.get(job_id)
         if entry is None:
             return _error(404, "NOT_FOUND", "job_id not found")
+        error = None
+        if entry.error_message:
+            error = sc.ErrorResponse(
+                error=sc.ErrorDetail(code="JOB_FAILED", message=entry.error_message),
+                timestamp=ctx.clock.now(),
+            )
         return JSONResponse(
             status_code=200,
-            content=sc.JobStatus(job_id=entry.job_id, status=entry.status, progress=entry.progress).model_dump(mode="json"),  # type: ignore[arg-type]
+            content=sc.JobStatus(
+                job_id=entry.job_id,
+                status=entry.status,  # type: ignore[arg-type]
+                progress=entry.progress,
+                error=error,
+            ).model_dump(mode="json"),
         )
 
     # ---------------------------------------------------------------- tenants

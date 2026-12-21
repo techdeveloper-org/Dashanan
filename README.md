@@ -10,7 +10,7 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 >
 > Full rationale: [`docs/orchestration/01-vision-and-prd.md`](docs/orchestration/01-vision-and-prd.md).
 
-> ⚠️ **Status (updated 2026-12-21, v0.4.10 — see [`CHANGELOG.md`](CHANGELOG.md) for the full version
+> ⚠️ **Status (updated 2026-12-21, v0.4.11 — see [`CHANGELOG.md`](CHANGELOG.md) for the full version
 > history):** Three sprints are implemented and merged. **Sprint 1** (Working/Episodic/
 > Retrieval-Index/Provenance zones, Memory Score, rotation state machine, WAL/outbox gate) landed
 > 2026-09-19. **Sprint 2** (Semantic/Procedural/Entity/Consolidation zones — Zones 3/4/5/8) landed
@@ -35,6 +35,13 @@ Named after the mythological figure with ten heads, Dashanan gives any AI system
 > `AR1-S3-G3` — the API host shares one `psycopg.Connection` across zones, not safe for concurrent
 > writes without real pooling (FR-015 follow-up, not started).
 
+> **v0.4.11 status update:** v5 ke saare documented partials closed: MCP `memory_ask`
+> (assembled memory + configured chat provider, residency-gated), snapshot-based stable
+> `searchMemory` cursors (concurrent writes safe, TTL + bounded store), asynchronous
+> `reindexZone` via background job runner with `/jobs/{id}` polling, cross-platform
+> `install_hnswlib.py` (wheel tag matching fixed + `--status` + platform docs), and full
+> suite verified with Docker + Redis up (0 skipped). See `docs/elite/elite-audit-v6.md`.
+>
 > **v0.4.10 status update:** audit v5 closed the remaining code-level gaps (assemble provenance
 > + stored score terms, degraded flags when the embedding provider is down, SQLite persistence
 > for Zone 4/5, AC-012 compressed pass-through in fast-track/backstop, real `listZoneItems` /

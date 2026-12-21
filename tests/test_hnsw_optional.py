@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import random
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -132,3 +134,71 @@ def test_vendored_hnswlib_wheel_is_present_for_cp313_windows() -> None:
     wheels = sorted(wheel_dir.glob("hnswlib-0.8.0-*.whl"))
     assert wheels, "vendor/wheels/hnswlib-0.8.0-*.whl is missing"
     assert any("win_amd64" in wheel.name for wheel in wheels)
+
+
+def _install_script_module() -> object:
+    """Load scripts/install_hnswlib.py as a module for direct testing."""
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "install_hnswlib.py"
+    spec = importlib.util.spec_from_file_location("install_hnswlib", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_install_script_wheel_compatibility_checks_python_and_platform() -> None:
+    """Only wheels for this Python/ABI/platform are accepted."""
+    module = _install_script_module()
+    import sysconfig
+
+    major, minor = __import__("sys").version_info[:2]
+    platform = sysconfig.get_platform().replace("-", "_").replace(".", "_")
+    good = f"hnswlib-0.8.0-cp{major}{minor}-cp{major}{minor}-{platform}.whl"
+    assert module._wheel_compatible(good) is True  # type: ignore[attr-defined]
+    assert module._wheel_compatible("hnswlib-0.8.0-cp39-cp39-linux_x86_64.whl") is False  # type: ignore[attr-defined]
+    assert module._wheel_compatible("not-a-wheel.whl") is False  # type: ignore[attr-defined]
+
+
+def test_install_script_prefers_vendored_wheel_then_source_then_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Installer tries wheelhouse first, then source, then reports fallback."""
+    module = _install_script_module()
+    monkeypatch.setattr(module, "_already_installed", lambda: False)  # type: ignore[attr-defined]
+    monkeypatch.setenv("HNSWLIB_WHEEL_DIR", str(tmp_path))
+    calls: list[list[str]] = []
+
+    def fake_run(command: list[str], check: bool = False) -> Any:
+        calls.append(command)
+        return type("Result", (), {"returncode": 1})()
+
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+    assert module.main([]) == 0  # type: ignore[attr-defined]
+    assert len(calls) == 1 and "hnswlib>=0.8.0" in calls[0]
+    assert "pure-Python HNSW fallback" in capsys.readouterr().out
+
+    calls.clear()
+    current_platform = (
+        __import__("sysconfig").get_platform().replace("-", "_").replace(".", "_")
+    )
+    wheel = tmp_path / f"hnswlib-0.8.0-cp313-cp313-{current_platform}.whl"
+    wheel.write_bytes(b"wheel")
+    def fake_run_wheel(command: list[str], check: bool = False) -> Any:
+        calls.append(command)
+        return type("Result", (), {"returncode": 0})()
+    monkeypatch.setattr(module.subprocess, "run", fake_run_wheel)
+    assert module.main([]) == 0  # type: ignore[attr-defined]
+    assert len(calls) == 1 and str(wheel) in calls[0][-1]
+
+
+def test_install_script_status_reports_backend_json(capsys: pytest.CaptureFixture[str]) -> None:
+    """--status prints the runtime backend info as JSON."""
+    import json
+
+    module = _install_script_module()
+    assert module.main(["--status"]) == 0  # type: ignore[attr-defined]
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["backend"] in {"hnswlib", "pure-python"}

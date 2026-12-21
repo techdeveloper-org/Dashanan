@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.10, 2026-12-21)
+# Production readiness checklist (v0.4.11, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,17 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.11 additions
+- [x] MCP `memory_ask`: recall + configured chat provider (`DASHANAN_CHAT_URL`, falling
+  back to `DASHANAN_EMBEDDING_URL`) with fail-closed residency gate and business errors.
+- [x] `memory/search` uses immutable TTL snapshots (`SearchSnapshotStore`): stable across
+  concurrent writes, opaque cursor expiry error, bounded 64 snapshots, configurable cap.
+- [x] `reindexZone` executes asynchronously through `BackgroundJobRunner`; `/jobs/{id}`
+  reports queued/running/succeeded/failed with error details; lifespan drains cleanly.
+- [x] `install_hnswlib.py` matches wheel tags across Windows/manylinux/musllinux/macOS,
+  supports `HNSWLIB_WHEEL_DIR` and `--status`, with docs/elite/hnswlib-install.md.
+- [x] Full suite verified with Docker + Redis live (0 skipped).
 
 ## v0.4.10 additions
 - [x] Assemble response carries real provenance, stored score terms and lifecycle state.

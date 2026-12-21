@@ -522,6 +522,17 @@ def test_reindex_zone_rebuilds_with_current_provider_and_drops_archived() -> Non
             "/zones/6-retrieval-index/reindex", headers=_auth("admin:zones")
         )
         assert response.status_code == 202, response.text
+        job_id = response.json()["job_id"]
+        deadline = time.time() + 5.0
+        status_payload: dict[str, Any] = {}
+        while time.time() < deadline:
+            poll = client.get(f"/jobs/{job_id}", headers=_auth("admin:zones"))
+            assert poll.status_code == 200, poll.text
+            status_payload = poll.json()
+            if status_payload["status"] in ("succeeded", "failed"):
+                break
+            time.sleep(0.01)
+        assert status_payload["status"] == "succeeded", status_payload
         snapshot = ctx.shape_a_retrieval_index.catalog_snapshot("tenant-a")
         assert snapshot
         assert all(entry["model_id"] == "new-model" for entry in snapshot)

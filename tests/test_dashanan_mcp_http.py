@@ -101,7 +101,7 @@ def test_http_initialize_then_tools_list_returns_tools(http_server: Any) -> None
     base, _mcp, _server = http_server
     session = _initialize(base)
     status, _headers, body = _post(base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session=session)
-    assert status == 200 and body is not None and len(body["result"]["tools"]) == 4
+    assert status == 200 and body is not None and len(body["result"]["tools"]) == 5
 
 
 def test_http_tool_call_remembers_and_recalls(http_server: Any) -> None:

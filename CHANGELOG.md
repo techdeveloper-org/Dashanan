@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.11] - 2026-12-21
+
+### Residual v5 partials closed
+
+- MCP `memory_ask` tool: recalls memory and asks the configured chat provider
+  (`DASHANAN_CHAT_URL`, falling back to `DASHANAN_EMBEDDING_URL`; model via
+  `DASHANAN_CHAT_MODEL`) with residency gate, prompt-injection framing and business errors;
+  `AppContext.chat_provider` wired by composition.
+- `memory/search` cursor pagination now uses immutable TTL snapshots (`SearchSnapshotStore`,
+  default TTL 120s, max 64, configurable via `DASHANAN_SEARCH_SNAPSHOT_TTL_SECONDS` /
+  `DASHANAN_SEARCH_SNAPSHOT_MAX`, max assembled `DASHANAN_SEARCH_MAX_ITEMS` default 10000):
+  concurrent writes between pages cannot duplicate or skip items, expired/unknown cursors
+  return 400.
+- `reindexZone` runs asynchronously via `BackgroundJobRunner` (daemon worker, queued ->
+  running -> succeeded/failed); `GET /jobs/{id}` includes error detail for failed jobs;
+  lifespan shuts the runner down.
+- `scripts/install_hnswlib.py`: fixed wheel tag matching for normalized platform tags
+  (win_amd64 etc.), added manylinux/musllinux/macosx/any matching, `HNSWLIB_WHEEL_DIR`
+  override, and `--status` JSON output; docs/elite/hnswlib-install.md platform matrix.
+- `tests/test_residual_fixes_v6.py` (9 tests), 3 installer tests in `test_hnsw_optional.py`, and updated MCP expectations (5 tools).
+- Full suite with Docker + Redis live: **2136 passed, 0 skipped, 0 failed** in 334.97 s.
+- Version 0.4.11.
+
 ## [0.4.10] - 2026-12-21
 
 ### Audit v5 gaps closed

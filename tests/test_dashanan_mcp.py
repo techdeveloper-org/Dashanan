@@ -97,6 +97,7 @@ def test_tools_list_carries_descriptions_and_annotations() -> None:
         "memory_remember",
         "memory_recall",
         "memory_forget",
+        "memory_ask",
         "memory_stats",
     ]
     by_name = {tool["name"]: tool for tool in tools}
