@@ -145,6 +145,15 @@ class InMemoryProceduralMemoryRepository(ZoneRepository, ProcedureRepositoryPort
             },
         )
 
+    def delete_by_task_signature_hash(
+        self, tenant_id: str, task_signature_hash: str
+    ) -> bool:
+        """Erase one stored procedure for a tenant (DPDP subject erasure leg)."""
+        self._require_non_blank("tenant_id", tenant_id)
+        self._require_non_blank("task_signature_hash", task_signature_hash)
+        with self._guard:
+            return self._procedures.pop((tenant_id, task_signature_hash), None) is not None
+
     def record_execution(
         self,
         tenant_id: str,

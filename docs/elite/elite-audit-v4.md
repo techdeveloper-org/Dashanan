@@ -1,0 +1,56 @@
+# Elite prompt audit v4 (2026-12-20, v0.4.6 -> v0.4.7)
+
+Third full pass over `docs/elite/elite-completion-prompt.md` against the code. Items marked FIXED
+were missing or partial in v0.4.6 and were closed in this round.
+
+## Findings fixed in v0.4.7
+
+| Area | Finding (v0.4.6) | Fix |
+|:--|:--|:--|
+| DPDP erasure (AC-013, Phase 1/5) | `DELETE /tenants/{t}/subjects/{s}` returned 503 `SERVICE_DEGRADED` without Postgres; Zone 1 and Zone 4 were unreachable even with Postgres | New offline `ShapeASubjectErasureService`: erases subject-linked working, episodic, procedural, semantic (edges + facts), entity, Zone 6 index, Zone 8 manifest rows/blobs + subject key (`destroy_key`) + Zone 8 subject index, and the subject index mapping; provenance chain kept intact. `provenance.subject_id` on writes now feeds a persistent (SQLite when enabled) subject->item index |
+| MCP Streamable HTTP (rule 6) | Transport ignored `Origin`, `Accept`, never validated `Mcp-Session-Id`, had no `DELETE` session end, no JSON-RPC batch | Origin must be loopback (403 otherwise); Accept must allow JSON/event-stream (406 otherwise); non-initialize requests require the issued session id (400 missing / 404 unknown) and `DELETE /mcp` ends the session; JSON-RPC batches return arrays; empty batch 400 |
+| Observability (rule 9) | Standalone `build_app_context` (e.g. `python -m dashanan.mcp`) had `metrics_registry=None`, so MCP tool calls were not counted; `create_app` replaced any injected registry | `build_app_context` creates the registry; `create_app` reuses it so API and MCP share counters |
+| Docs sync (Phase 6) | README status still said v0.3.0 (2026-09-21); HLD carried no implementation status | README status updated to v0.4.7 and HLD header carries an implementation-status line pointing at the audit trail |
+
+## Verified done (no change needed)
+
+- AST layering fitness, hypothesis property tests (score bounds, rotation machine, tenant
+  isolation, threshold ordering), red-first coverage across new tests.
+- Security: structural tenant isolation, JWT scopes per route, BOLA/BOPLA tests, 413 body cap,
+  429 + Retry-After write limiter, constant-time HMAC credential check, hashed-actor audit log
+  (HTTP + MCP), deep-JSON 400 guard.
+- MCP: strict initialize-first lifecycle (-32002), tools with described properties and explicit
+  annotations, isError vs protocol error split, `memory_forget`, `dashanan://zones` resource,
+  minimized provenance in recall, persisted idempotency outcomes (file), audit log.
+- Retrieval: greedy value-density assembly with 262144 cap, provenance travels by default, RRF
+  k=60, BM25 k1=1.5/b=0.75, candidate_k=100, AC-023 tie-break in retrieval and eviction
+  ordering, adapter-calibrated cosine metadata, model_id recorded with rebuild on model change,
+  flat exact below 10,000 and HNSW at/above (upstream hnswlib 0.8.0 built from source).
+- Lifecycle: single-writer worker lock, TTL eviction, promotion-before-eviction (AC-018),
+  RotationEngine timer wheel with write-path scheduling, OAQ-12 fast-track, OAQ-4 backstop,
+  provenance outbox relay, Zone 6 maintenance.
+- Hardening/perf: 413/429/400-depth, residency gate fail-closed at provider, numpy float32 fast
+  path with measured p50/p99 and cache memory, Redis L2 with builtin RESP fallback + opt-in
+  auto-detect, SQLite WAL + idempotent migrations + indexes + working/episodic/semantic/
+  provenance/manifest/access/subject persistence.
+- Evidence: AC-001..AC-023 all cited with executable tests, SRS definitions in the matrix, real
+  stdio MCP e2e with intel-arc chat answer, Docker integration suite green.
+
+## Residual partials (honest, not hidden)
+
+1. `TaskRelevance` / `UserAffinity` cosine inputs are `None` in the Shape A write/rotation
+   scoring path (no query/session embeddings are persisted per item yet), so those two terms
+   evaluate at their cold-start defaults; the adapter calibration plumbing is in place and used
+   when cosines are supplied.
+2. The NumPy fast path stores a contiguous float32 row-major matrix (not literal
+   structure-of-arrays); measured p50 2.589 ms at 10k x 384 with cache memory reported.
+3. `pytest-benchmark` harness records timings but does not encode before/after comparisons or
+   hard budget assertions; budget evidence lives in the bench scripts/docs tables.
+4. MCP idempotency outcomes persist to disk only when `DASHANAN_MCP_IDEMPOTENCY_FILE` is set
+   (in-process dict otherwise).
+5. Rate limiting applies to write routes (`POST /memory/write`, `/memory/write:batch`); reads are
+   not rate-limited.
+6. OWASP API Top 10 is covered by targeted tests (BOLA, BOPLA, body cap, deep JSON, limit,
+   residency) rather than a full ten-category penetration test.
+7. Offline erasure attributes data via `provenance.subject_id`, entity/semantic subject keys and
+   manifest `subject_id`; rows written without any subject link cannot be attributed.

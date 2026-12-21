@@ -273,7 +273,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     admin_job_store = st.AdminJobStore()
     zone_config_store = st.ZoneConfigStore()
     scoring_config_store = st.ScoringConfigStore()
-    metrics_registry = MetricsRegistry()
+    metrics_registry = (
+        ctx.metrics_registry
+        if isinstance(ctx.metrics_registry, MetricsRegistry)
+        else MetricsRegistry()
+    )
     ctx.metrics_registry = metrics_registry
     ctx.zone_config_store = zone_config_store
     ctx.scoring_config_store = scoring_config_store
@@ -909,6 +913,9 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             or hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
         ctx.provenance_outbox_relay.submit(provenance_record)
+        subject_id_value = getattr(body.provenance, "subject_id", None)
+        if subject_id_value and getattr(ctx, "shape_a_subject_index", None) is not None:
+            ctx.shape_a_subject_index.add(caller.tenant_id, subject_id_value, item_id)
         if written_episode is not None:
             rotation_runtime = getattr(ctx, "episodic_rotation_runtime", None)
             if rotation_runtime is not None:

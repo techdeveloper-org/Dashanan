@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.7] - 2026-12-20
+
+### Elite audit v4 fixes
+
+- **Offline Shape A DPDP erasure cascade (AC-013)**: `DELETE /tenants/{tenant}/subjects/{subject}`
+  works without Postgres via `ShapeASubjectErasureService`; erases subject-linked working,
+  episodic, procedural, semantic edges/facts, entity attributes, Zone 6 index, Zone 8 manifest
+  rows/blobs, archive key (crypto-shred) and Zone 8 subject index, and the subject mapping;
+  provenance chain stays intact. `provenance.subject_id` on writes feeds a persistent (SQLite
+  when `DASHANAN_SHAPE_A_DB` is set) subject->item index. New repo delete methods: semantic
+  facts by scope, manifest rows, procedural by hash, object store blob, Zone 8 subject index
+  removal.
+- **MCP Streamable HTTP compliance**: loopback-only `Origin` (403 otherwise), `Accept`
+  validation (406), issued `Mcp-Session-Id` required for non-initialize requests (400 missing,
+  404 unknown), `DELETE /mcp` session termination, JSON-RPC batch arrays (empty batch 400).
+- **Standalone metrics sharing**: `build_app_context` creates the `MetricsRegistry`; `create_app`
+  reuses it so MCP servers and the API share counters.
+- **Docs sync**: README status and HLD implementation-status line updated to v0.4.7; audit v4
+  (`docs/elite/elite-audit-v4.md`) records the findings, fixes and residual partials.
+- Version 0.4.7.
+- **Full suite (Docker + Redis 7): 2081 passed, 0 skipped, 0 failed** in 469.66 s; mypy
+  strict 0 issues (120 files); ruff clean.
+
 ## [0.4.6] - 2026-12-20
 
 ### Residual notes closed

@@ -433,6 +433,23 @@ class InMemorySemanticRepository:
             del self._edges[key]
         return tuple(deleted)
 
+    def delete_facts_by_subject_scope(
+        self, tenant_id: str, subject_scope: str
+    ) -> tuple[str, ...]:
+        """Delete every general fact whose subject_scope matches, returning fact ids."""
+        self._require_tenant(tenant_id)
+        if not subject_scope.strip():
+            raise ValueError("delete_facts_by_subject_scope requires a non-blank subject_scope")
+        doomed = [
+            key
+            for key, fact in self._facts.items()
+            if key[0] == tenant_id and fact.subject_scope == subject_scope
+        ]
+        deleted = sorted(self._facts[key].fact_id for key in doomed)
+        for key in doomed:
+            del self._facts[key]
+        return tuple(deleted)
+
     def insert_edge(self, edge: SemanticEdge) -> None:
         """Insert one semantic edge.
 
@@ -708,6 +725,18 @@ class InMemoryManifestRepository:
             validated.append(entry)
         for entry in validated:
             self._rows[(entry.tenant_id, entry.item_id)] = entry
+
+    def delete_by_item_ids(
+        self, tenant_id: str, item_ids: Sequence[str]
+    ) -> tuple[ManifestEntry, ...]:
+        """Delete manifest rows for ``item_ids`` and return the removed entries."""
+        self._require_tenant(tenant_id)
+        removed: list[ManifestEntry] = []
+        for item_id in item_ids:
+            entry = self._rows.pop((tenant_id, item_id), None)
+            if entry is not None:
+                removed.append(entry)
+        return tuple(removed)
 
     def list_by_tenant(self, tenant_id: str) -> list[ManifestEntry]:
         """Return every manifest row of one tenant, item_id ascending.

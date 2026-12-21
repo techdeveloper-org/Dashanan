@@ -36,6 +36,11 @@ class InMemoryZone8SubjectIndex:
         if item_id not in self._items_by_subject[key]:
             self._items_by_subject[key].append(item_id)
 
+    def remove_subject(self, tenant_id: str, subject_id: str) -> tuple[str, ...]:
+        """Remove and return every item_id indexed for one subject."""
+        self._require_non_blank(tenant_id, subject_id, "item_id")
+        return tuple(self._items_by_subject.pop((tenant_id, subject_id), ()))
+
     def find_item_ids(self, tenant_id: str, subject_id: str) -> tuple[str, ...]:
         """Return every `item_id` recorded under `(tenant_id, subject_id)`, in record order."""
         return tuple(self._items_by_subject.get((tenant_id, subject_id), ()))

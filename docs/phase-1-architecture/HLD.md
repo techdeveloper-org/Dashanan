@@ -13,6 +13,7 @@
 **Supporting inputs:** `docs/phase-0-output/research-brief.md`, `landscape-scan.md`, `product-strategy-and-prioritization.md`
 **India Regulatory Applicable:** YES (DPDP Act 2023 — NFR-006; CERT-In log retention)
 **Consensus Gate:** APPROVED — ratified via Phase 8 IR.5 (`ir5_alignment_verdict.json`), see Status line above for the scope caveat
+**Implementation status (2026-12-20, v0.4.7):** Shape A (embedded, offline) is fully implemented and tested: all 8 zones with live `/readyz` probes, SQLite persistence (WAL, idempotent migrations, indexes), local intel-arc embeddings (calibrated, cached, residency-gated), MCP server (stdio + Streamable HTTP), in-process lifecycle workers on RotationEngine's timer wheel, hardening (413/429/audit/residency), offline DPDP erasure cascade, and 23 SRS ACs with executable evidence (`docs/elite/ac-evidence-matrix.md`). Shape B adapters (Postgres/Redis/Qdrant) remain as implemented in Sprints 1-3; see `CHANGELOG.md` for per-version detail.
 
 ---
 

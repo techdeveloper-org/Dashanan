@@ -1,4 +1,4 @@
-"""Streamable HTTP transport smoke tests for the MCP server."""
+"""Streamable HTTP transport compliance tests for the MCP server."""
 
 from __future__ import annotations
 
@@ -57,39 +57,57 @@ def http_server(tmp_path: Path) -> Iterator[tuple[str, DashananMCPServer, MCPHTT
 
 
 def _post(
-    base: str, payload: dict[str, Any] | bytes
-) -> tuple[int, dict[str, str], dict[str, Any] | None]:
-    """POST one JSON-RPC message; return status, headers and parsed body."""
+    base: str,
+    payload: dict[str, Any] | list[Any] | bytes,
+    *,
+    session: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, str], Any]:
+    """POST one JSON-RPC message/batch; return status, headers and parsed body."""
     data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+    request_headers = {"Content-Type": "application/json"}
+    if session is not None:
+        request_headers["Mcp-Session-Id"] = session
+    if headers:
+        request_headers.update(headers)
     request = urllib.request.Request(
-        base + "/mcp", data=data, headers={"Content-Type": "application/json"}, method="POST"
+        base + "/mcp", data=data, headers=request_headers, method="POST"
     )
     with urllib.request.urlopen(request, timeout=5) as response:
         raw = response.read()
-        headers = {k.lower(): v for k, v in response.headers.items()}
-        return response.status, headers, (json.loads(raw) if raw else None)
+        response_headers = {k.lower(): v for k, v in response.headers.items()}
+        return response.status, response_headers, (json.loads(raw) if raw else None)
+
+
+def _initialize(base: str) -> str:
+    """Initialize a session and return its Mcp-Session-Id."""
+    status, headers, body = _post(
+        base,
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
+    )
+    assert status == 200 and body is not None
+    session = headers.get("mcp-session-id")
+    assert session
+    assert body["result"]["serverInfo"]["name"] == "dashanan-memory"
+    notification_status, _headers, notification_body = _post(
+        base, {"jsonrpc": "2.0", "method": "notifications/initialized"}, session=session
+    )
+    assert notification_status == 202 and notification_body is None
+    return session
 
 
 def test_http_initialize_then_tools_list_returns_tools(http_server: Any) -> None:
     """initialize + notifications/initialized + tools/list work over HTTP."""
     base, _mcp, _server = http_server
-    status, headers, body = _post(
-        base,
-        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
-    )
-    assert status == 200 and body is not None and body["result"]["serverInfo"]["name"] == "dashanan-memory"
-    assert headers.get("mcp-session-id")
-    status, _headers, body = _post(base, {"jsonrpc": "2.0", "method": "notifications/initialized"})
-    assert status == 202 and body is None
-    status, _headers, body = _post(base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    session = _initialize(base)
+    status, _headers, body = _post(base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session=session)
     assert status == 200 and body is not None and len(body["result"]["tools"]) == 4
 
 
 def test_http_tool_call_remembers_and_recalls(http_server: Any) -> None:
     """memory_remember works through HTTP."""
     base, _mcp, _server = http_server
-    _post(base, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-    _post(base, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+    session = _initialize(base)
     status, _headers, body = _post(
         base,
         {
@@ -98,10 +116,100 @@ def test_http_tool_call_remembers_and_recalls(http_server: Any) -> None:
             "method": "tools/call",
             "params": {"name": "memory_remember", "arguments": {"text": "The launch code is cobalt"}},
         },
+        session=session,
     )
     assert status == 200 and body is not None
     payload = json.loads(body["result"]["content"][0]["text"])
     assert payload["indexed"] is True
+
+
+def test_http_requests_without_session_id_are_rejected(http_server: Any) -> None:
+    """A non-initialize request without Mcp-Session-Id gets 400."""
+    base, _mcp, _server = http_server
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        _post(base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    assert excinfo.value.code == 400
+    body = json.loads(excinfo.value.read())
+    assert "Mcp-Session-Id" in body["error"]["message"]
+
+
+def test_http_unknown_session_id_returns_404(http_server: Any) -> None:
+    """A stale or wrong Mcp-Session-Id gets 404."""
+    base, _mcp, _server = http_server
+    _initialize(base)
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        _post(base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session="not-a-session")
+    assert excinfo.value.code == 404
+
+
+def test_http_delete_terminates_session(http_server: Any) -> None:
+    """DELETE /mcp ends the session; reusing the old id afterwards gets 404."""
+    base, _mcp, _server = http_server
+    session = _initialize(base)
+    request = urllib.request.Request(
+        base + "/mcp", headers={"Mcp-Session-Id": session}, method="DELETE"
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        assert response.status == 200
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        _post(base, {"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, session=session)
+    assert excinfo.value.code == 404
+
+
+def test_http_rejects_non_loopback_origin(http_server: Any) -> None:
+    """DNS-rebinding guard: a foreign Origin header gets 403."""
+    base, _mcp, _server = http_server
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        _post(
+            base,
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            headers={"Origin": "https://evil.example"},
+        )
+    assert excinfo.value.code == 403
+    status, _headers, _body = _post(
+        base,
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+        headers={"Origin": "http://localhost:3000"},
+    )
+    assert status == 200
+
+
+def test_http_rejects_unacceptable_accept_header(http_server: Any) -> None:
+    """Accept must allow JSON; a text-only Accept gets 406."""
+    base, _mcp, _server = http_server
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        _post(
+            base,
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            headers={"Accept": "text/plain"},
+        )
+    assert excinfo.value.code == 406
+    status, _headers, _body = _post(
+        base,
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+        headers={"Accept": "application/json, text/event-stream"},
+    )
+    assert status == 200
+
+
+def test_http_jsonrpc_batch_returns_response_array(http_server: Any) -> None:
+    """A batch of JSON-RPC requests returns an array of responses in order."""
+    base, _mcp, _server = http_server
+    session = _initialize(base)
+    status, _headers, body = _post(
+        base,
+        [
+            {"jsonrpc": "2.0", "id": 10, "method": "ping"},
+            {"jsonrpc": "2.0", "id": 11, "method": "tools/list"},
+        ],
+        session=session,
+    )
+    assert status == 200
+    assert isinstance(body, list) and len(body) == 2
+    assert [entry["id"] for entry in body] == [10, 11]
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        _post(base, [], session=session)
+    assert excinfo.value.code == 400
 
 
 def test_http_get_returns_405_with_allow_header(http_server: Any) -> None:

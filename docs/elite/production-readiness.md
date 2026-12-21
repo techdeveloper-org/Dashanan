@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.6, 2026-12-20)
+# Production readiness checklist (v0.4.7, 2026-12-20)
 
 Every line was verified by a test, a command or a measured run in this repo.
 

@@ -119,6 +119,9 @@ from dashanan.infrastructure.in_memory_subject_erasure_job_store import (
     InMemorySubjectErasureJobStore,
 )
 from dashanan.infrastructure.in_memory_subject_key_store import InMemorySubjectKeyStore
+from dashanan.infrastructure.in_memory_subject_to_item_index import (
+    InMemorySubjectToItemIndex,
+)
 from dashanan.infrastructure.in_memory_zone8_subject_index import (
     InMemoryZone8SubjectIndex,
 )
@@ -250,6 +253,7 @@ class AppContext:
     scoring_config_store: Any = None
     metrics_registry: Any = None
     shape_a_consolidation: Any = None
+    shape_a_subject_index: Any = None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -373,10 +377,15 @@ def build_app_context(
         clock=clock,
     )
     shape_a_manifest = InMemoryManifestRepository()
+    shape_a_subject_index = InMemorySubjectToItemIndex()
     if _shape_a_db_path:
-        from dashanan.infrastructure.sqlite_shape_a import SqliteManifestRepository
+        from dashanan.infrastructure.sqlite_shape_a import (
+            SqliteManifestRepository,
+            SqliteSubjectToItemIndex,
+        )
 
         shape_a_manifest = SqliteManifestRepository(_shape_a_db_path)
+        shape_a_subject_index = SqliteSubjectToItemIndex(_shape_a_db_path)
     object_store_dir = zone8_object_store_dir or Path(tempfile.mkdtemp(prefix="dashanan-zone8-"))
     object_store = LocalObjectStore(object_store_dir)
     from dashanan.infrastructure.hnsw_vector_index import build_vector_index
@@ -453,6 +462,7 @@ def build_app_context(
         shape_a_manifest=shape_a_manifest,
         shape_a_retrieval_index=shape_a_retrieval_index,
         shape_a_consolidation=shape_a_consolidation,
+        shape_a_subject_index=shape_a_subject_index,
         embedding_provider=resolved_provider,
     )
 
@@ -484,6 +494,10 @@ def build_app_context(
     else:
         ctx.assembled_context_cache = AssembledContextCache()
     ctx.episodic_rotation_runtime = ShapeARotationRuntime(ctx)
+    if getattr(ctx, "metrics_registry", None) is None:
+        from dashanan.api.metrics import MetricsRegistry
+
+        ctx.metrics_registry = MetricsRegistry()
     return ctx
 
 
@@ -781,9 +795,25 @@ def make_unified_subject_erasure_orchestrator_dependency(
     def get_unified_subject_erasure_orchestrator(
         connection: psycopg.Connection | None = Depends(get_pooled_connection),
         zone8_store: Zone8ConsolidationStore | None = Depends(get_zone8_consolidation_store),
-    ) -> UnifiedSubjectErasureOrchestrator | None:
+    ) -> Any:
         if connection is None or zone8_store is None:
-            return None
+            from dashanan.application.shape_a_erasure import ShapeASubjectErasureService
+
+            return ShapeASubjectErasureService(
+                working_repository=ctx.working_repository,
+                episodic_repository=ctx.shape_a_episodic,
+                semantic_repository=ctx.shape_a_semantic,
+                procedural_repository=ctx.procedural_repository,
+                entity_repository=ctx.entity_memory_repository,
+                retrieval_index=ctx.shape_a_retrieval_index,
+                manifest_repository=ctx.shape_a_manifest,
+                object_store=ctx.zone8_object_store,
+                key_store=ctx.zone8_key_store,
+                zone8_subject_index=ctx.zone8_subject_index,
+                subject_index=ctx.shape_a_subject_index,
+                job_store=ctx.unified_erasure_job_store,
+                clock=ctx.clock,
+            )
 
         archiver = Zone8SubjectKeyedArchiver(
             zone8_store=zone8_store,

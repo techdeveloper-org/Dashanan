@@ -108,6 +108,21 @@ class LocalObjectStore:
                 f"LocalObjectStore could not write blob '{blob_id}': {exc}"
             ) from exc
 
+    def delete(self, blob_id: str) -> bool:
+        """Delete one content-addressed blob file; returns False when absent.
+
+        Raises:
+            ValueError: If ``blob_id`` contains path separators or is blank.
+        """
+        if not blob_id or "/" in blob_id or "\\" in blob_id or ".." in blob_id:
+            raise ValueError(f"invalid blob_id {blob_id!r}")
+        path = self._root_dir / blob_id
+        try:
+            path.unlink()
+            return True
+        except FileNotFoundError:
+            return False
+
     def get_range(self, blob_id: str, byte_range: ByteRange) -> bytes:
         """Read exactly `byte_range`'s slice of `root_dir / blob_id`.
 

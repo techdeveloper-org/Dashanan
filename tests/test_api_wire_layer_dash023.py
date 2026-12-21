@@ -443,16 +443,16 @@ def test_erase_subject_source_uses_the_wider_unified_orchestrator(app_context: A
     assert "subject_erasure_service.request_erasure(" not in source
 
 
-def test_erase_subject_degrades_when_postgres_unavailable_never_fakes_success(
+def test_erase_subject_runs_shape_a_offline_cascade_when_postgres_unavailable(
     client: TestClient,
 ) -> None:
-    """AC-023-3 adverse: with no live Postgres, this degrades to 503 -- never a fake 202."""
+    """With no Postgres, the offline Shape A erasure cascade accepts (202) and completes."""
     response = client.delete(
         f"/tenants/{_TENANT_ID}/subjects/subject-1",
         headers=_auth("admin:tenants", aud="dashanan-control-plane"),
     )
-    assert response.status_code == 503
-    assert response.json()["error"]["code"] == "SERVICE_DEGRADED"
+    assert response.status_code == 202
+    assert response.json()["job_id"]
 
 
 # --------------------------------------------------------------------------

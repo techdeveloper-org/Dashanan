@@ -78,7 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.6): **2071 passed, 0 skipped, 0 failed** in 395.86 s (Redis L2 live tests included).
+- Last recorded result (v0.4.7): **2081 passed, 0 skipped, 0 failed** in 469.66 s (Redis L2 live tests included).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -112,6 +112,8 @@ listed as a gap at the bottom.
 | MCP HTTP 413 drain fix (connection-reset race) | `tests/test_dashanan_mcp_http.py` (15/15 repeated runs) |
 | Shape B Redis L2 cache (real Redis 7 verified; builtin RESP client fallback + local auto-detect) | `infrastructure/redis_assembled_context_cache.py`, `tests/test_redis_l2_cache.py` (8, live tests against redis:7-alpine on 6380) |
 | f_cap telemetry calibration + adaptive runtime (HLD OAQ-20) | `domain/f_cap_calibration.py`, `scripts/calibrate_f_cap.py`, runtime resolution explicit > config > telemetry (>=30 episodes with a read) > default; `tests/test_f_cap_calibration.py` (8); synthetic workload 85 episodes -> suggested 4 |
+| Offline Shape A DPDP erasure cascade (AC-013) | `application/shape_a_erasure.py`, `tests/test_shape_a_erasure_cascade.py`, `tests/test_audit_v4_fixes.py` (SQLite restart) |
+| MCP Streamable HTTP compliance (Origin/Accept/session/DELETE/batch) | `mcp/http_transport.py`, `tests/test_dashanan_mcp_http.py` (12) |
 | Real /metrics + live 8-zone /readyz probes | `api/metrics.py`, `MetricsMiddleware`, `tests/test_elite_v3_fixes.py` |
 | Embedding dimension checks + cosine calibration (live: -0.0755/0.4468) | `tests/test_elite_v3_fixes.py`, `scripts/calibrate_embeddings.py` |
 | Float32 numpy cache + memory footprint | `scripts/bench_vector_index.py` (10k: cache 15,078 KB, p50 2.589 ms) |

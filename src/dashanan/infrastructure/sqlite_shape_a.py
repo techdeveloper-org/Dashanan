@@ -40,6 +40,9 @@ from dashanan.infrastructure.in_memory_shape_a_repositories import (
     InMemoryProvenanceRepository,
     InMemorySemanticRepository,
 )
+from dashanan.infrastructure.in_memory_subject_to_item_index import (
+    InMemorySubjectToItemIndex,
+)
 from dashanan.infrastructure.working_memory_lru_repository import (
     WorkingMemoryLRURepository,
 )
@@ -153,6 +156,11 @@ class _SqliteDatabase:
                 "PRIMARY KEY (tenant_id, item_id))"
             )
             self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS subject_items ("
+                "tenant_id TEXT NOT NULL, subject_id TEXT NOT NULL, item_id TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, subject_id, item_id))"
+            )
+            self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS working_items ("
                 "tenant_id TEXT NOT NULL, session_id TEXT NOT NULL, item_id TEXT NOT NULL, "
                 "data TEXT NOT NULL, PRIMARY KEY (tenant_id, session_id, item_id))"
@@ -188,6 +196,10 @@ class _SqliteDatabase:
             )
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_manifest_tenant ON manifest(tenant_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_subject_items_subject "
+                "ON subject_items(tenant_id, subject_id)"
             )
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_working_tenant_session "
@@ -335,6 +347,54 @@ class SqliteSemanticRepository(InMemorySemanticRepository):
             )
         return deleted
 
+    def delete_facts_by_subject_scope(
+        self, tenant_id: str, subject_scope: str
+    ) -> tuple[str, ...]:
+        """Delete matching facts in memory and in SQLite."""
+        deleted = InMemorySemanticRepository.delete_facts_by_subject_scope(
+            self, tenant_id, subject_scope
+        )
+        if deleted:
+            placeholders = ",".join("?" for _ in deleted)
+            self._db.execute(
+                f"DELETE FROM semantic_facts WHERE tenant_id = ? AND fact_id IN ({placeholders})",
+                (tenant_id, *deleted),
+            )
+        return deleted
+
+
+class SqliteSubjectToItemIndex(InMemorySubjectToItemIndex):
+    """SQLite-persisted subject -> item index."""
+
+
+
+    def __init__(self, path: str | Path) -> None:
+        """Load existing mappings."""
+        InMemorySubjectToItemIndex.__init__(self)
+        self._db = _SqliteDatabase(path)
+        for tenant_id, subject_id, item_id in self._db.query(
+            "SELECT tenant_id, subject_id, item_id FROM subject_items"
+        ):
+            InMemorySubjectToItemIndex.add(self, tenant_id, subject_id, item_id)
+
+    def add(self, tenant_id: str, subject_id: str, item_id: str) -> None:
+        """Add in memory then persist."""
+        InMemorySubjectToItemIndex.add(self, tenant_id, subject_id, item_id)
+        self._db.execute(
+            "INSERT OR IGNORE INTO subject_items(tenant_id, subject_id, item_id) VALUES (?, ?, ?)",
+            (tenant_id, subject_id, item_id),
+        )
+
+    def remove(self, tenant_id: str, subject_id: str) -> bool:
+        """Remove in memory then delete persisted rows."""
+        removed = InMemorySubjectToItemIndex.remove(self, tenant_id, subject_id)
+        if removed:
+            self._db.execute(
+                "DELETE FROM subject_items WHERE tenant_id = ? AND subject_id = ?",
+                (tenant_id, subject_id),
+            )
+        return removed
+
 
 class SqliteProvenanceRepository(InMemoryProvenanceRepository):
     """Durable Zone 7 provenance repository backed by SQLite."""
@@ -385,6 +445,19 @@ class SqliteManifestRepository(InMemoryManifestRepository):
                 ),
             )
 
+
+
+    def delete_by_item_ids(
+        self, tenant_id: str, item_ids: Sequence[str]
+    ) -> tuple[ManifestEntry, ...]:
+        """Delete rows in memory and in SQLite."""
+        removed = InMemoryManifestRepository.delete_by_item_ids(self, tenant_id, item_ids)
+        for entry in removed:
+            self._db.execute(
+                "DELETE FROM manifest WHERE tenant_id = ? AND item_id = ?",
+                (tenant_id, entry.item_id),
+            )
+        return removed
 
 class SqliteWorkingMemoryRepository(WorkingMemoryLRURepository):
     """Durable Zone 1 Working Memory backed by the same SQLite file."""
