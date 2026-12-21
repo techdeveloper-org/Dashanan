@@ -15,7 +15,7 @@ facts, not missing code.
 | Index per-tenant locking | `InMemoryVectorIndex` and `InMemoryLexicalIndex` now use per-tenant sharded `RLock`s (`_tenant_lock`) instead of one global lock; per-tenant generation/matrix caches remain isolated; cross-tenant operations no longer block each other and there are no shared per-shard counters to false-share | Existing concurrency + numpy parity tests pass (`test_in_memory_vector_index_numpy.py`, `test_qa_retrieval_index_zone6_p1_catalog_key_regression.py`, hybrid concurrency tests) |
 | hnswlib platform coverage | Installer already handles normalized tags and source builds; added simulated cross-platform compatibility tests for manylinux and macOS wheel names | `tests/test_hnsw_optional.py`: 13 passed (including simulated Linux/macOS tags and existing pure-Python HNSW fallback parity tests) |
 
-## Honest remaining environment/scope notes
+## Honest remaining environment/scope notes (closed in v0.4.14, see elite-audit-v9.md)
 
 1. **Network boundary**: Bearer auth is now available and test-verified; mTLS termination still
    belongs to a reverse proxy / sidecar (HLD Section 10; identical to the REST API host).

@@ -36,6 +36,8 @@ from collections.abc import Sequence
 from typing import Protocol, cast, runtime_checkable
 
 from dashanan.domain.exceptions import ZoneRepositoryError
+from dashanan.domain.memory_item import MemoryItem
+from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.semantic_memory import GeneralFact, SemanticEdge, SemanticState
 from dashanan.domain.zone import ZoneId
 
@@ -201,6 +203,52 @@ class SqlSemanticRepository:
         if not rows:
             return None
         return self._row_to_fact(rows[0])
+
+    def _fetch_items(self, query: ZoneQuery) -> list[MemoryItem]:
+        """Serve Zone 3 candidates for one tenant as MemoryItems (internal read helper)."""
+        self._require_tenant(query.tenant_id)
+        tokens = (
+            {token for token in (query.task or "").lower().split() if token}
+            if query.task
+            else set()
+        )
+        candidates: list[MemoryItem] = []
+        edge_rows = self._execute_or_raise(
+            f"SELECT {_EDGE_COLUMNS} FROM semantic_edges "
+            "WHERE tenant_id = %s ORDER BY edge_id ASC LIMIT %s",
+            (query.tenant_id, query.max_items),
+        )
+        for row in edge_rows:
+            edge = self._row_to_edge(row)
+            payload = f"{edge.subject_ref} {edge.predicate} {edge.object_ref}"
+            if tokens and not (tokens & set(payload.lower().split())):
+                continue
+            candidates.append(
+                MemoryItem(
+                    item_id=edge.edge_id,
+                    source_zone=ZoneId.SEMANTIC,
+                    payload=payload,
+                    token_count=max(1, len(payload.split())),
+                )
+            )
+        fact_rows = self._execute_or_raise(
+            f"SELECT {_FACT_COLUMNS} FROM general_facts "
+            "WHERE tenant_id = %s ORDER BY fact_id ASC LIMIT %s",
+            (query.tenant_id, query.max_items),
+        )
+        for row in fact_rows:
+            fact = self._row_to_fact(row)
+            if tokens and not (tokens & set(fact.statement.lower().split())):
+                continue
+            candidates.append(
+                MemoryItem(
+                    item_id=fact.fact_id,
+                    source_zone=ZoneId.SEMANTIC,
+                    payload=fact.statement,
+                    token_count=max(1, len(fact.statement.split())),
+                )
+            )
+        return candidates[: query.max_items]
 
     def delete_edges_by_subject(
         self, tenant_id: str, subject_ref: str

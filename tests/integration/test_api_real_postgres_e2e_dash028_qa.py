@@ -924,3 +924,32 @@ class TestAC028QA4DisambiguationPostgresUnavailableVsPoolExhausted:
                 "the pool-exhausted Retry-After (fixed, 1) must never coincide with "
                 "or be conflated with the breaker-OPEN Retry-After (dynamic, >1 here)"
             )
+
+
+def test_shape_b_assemble_uses_per_request_sql_zone_repositories(client: TestClient) -> None:
+    """A live Shape B assemble reads the episodic write through SQL zone fetch."""
+    marker = f"shapeb-assemble-{uuid.uuid4().hex[:10]}"
+    write_response = client.post(
+        "/memory/write",
+        json={
+            "session_id": "shapeb-session",
+            "content": {"text": marker, "zone_hint": "2-episodic"},
+            "provenance": {"source_type": "user_stated", "purpose": "shapeb-assemble"},
+        },
+        headers={**_auth("memory:write"), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert write_response.status_code == 202, write_response.text
+    assemble = client.post(
+        "/context/assemble",
+        json={
+            "session_id": "shapeb-session",
+            "task": marker,
+            "token_budget": 2000,
+            "max_items": 10,
+        },
+        headers=_auth("context:read"),
+    )
+    assert assemble.status_code == 200, assemble.text
+    body = assemble.json()
+    assert body["degraded"] is False, body
+    assert any(marker in item["payload"] for item in body["items"]), body

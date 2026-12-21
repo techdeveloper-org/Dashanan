@@ -25,6 +25,7 @@ Endpoint: ``/mcp``.
 from __future__ import annotations
 
 import json
+import ssl
 import threading
 import uuid
 from collections.abc import Callable, Sequence
@@ -69,9 +70,12 @@ class MCPHTTPServer(ThreadingHTTPServer):
         max_body_bytes: int = MAX_BODY_BYTES,
         tenant_ids: Sequence[str] | None = None,
         token_validator: Callable[[str], str | None] | None = None,
+        ssl_context: ssl.SSLContext | None = None,
     ) -> None:
-        """Store the primary handler, body cap, tenant allowlist and auth validator."""
+        """Store the primary handler, body cap, tenant allowlist, auth and TLS context."""
         super().__init__(address, _MCPRequestHandler)
+        if ssl_context is not None:
+            self.socket = ssl_context.wrap_socket(self.socket, server_side=True)
         self.mcp = mcp
         self.max_body_bytes = max_body_bytes
         self.token_validator = token_validator
@@ -445,10 +449,15 @@ def build_http_server(
     port: int = 8765,
     tenant_ids: Sequence[str] | None = None,
     token_validator: Callable[[str], str | None] | None = None,
+    ssl_context: ssl.SSLContext | None = None,
 ) -> MCPHTTPServer:
     """Create (but do not start) the Streamable HTTP server for one MCP handler."""
     return MCPHTTPServer(
-        (host, port), mcp, tenant_ids=tenant_ids, token_validator=token_validator
+        (host, port),
+        mcp,
+        tenant_ids=tenant_ids,
+        token_validator=token_validator,
+        ssl_context=ssl_context,
     )
 
 
@@ -458,6 +467,7 @@ def serve_http(
     port: int = 8765,
     tenant_ids: Sequence[str] | None = None,
     token_validator: Callable[[str], str | None] | None = None,
+    ssl_context: ssl.SSLContext | None = None,
 ) -> None:
     """Serve the MCP handler over Streamable HTTP until interrupted."""
     server = build_http_server(
@@ -466,6 +476,7 @@ def serve_http(
         port=port,
         tenant_ids=tenant_ids,
         token_validator=token_validator,
+        ssl_context=ssl_context,
     )
     try:
         server.serve_forever()

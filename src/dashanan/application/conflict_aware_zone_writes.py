@@ -103,7 +103,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from dashanan.domain.entity_record import EntityRecord
 from dashanan.domain.ports import Clock
@@ -229,6 +229,13 @@ class ConflictAwareSemanticRepository:
     def find_fact_by_id(self, tenant_id: str, fact_id: str) -> GeneralFact | None:
         """Delegate unchanged -- this wiring only intercepts writes."""
         return self._semantic_repository.find_fact_by_id(tenant_id, fact_id)
+
+    def fetch(self, query: Any) -> list[Any]:
+        """Delegate generic ZoneRepository fetch to the wrapped SQL read helper."""
+        fetch = getattr(self._semantic_repository, "_fetch_items", None)
+        if fetch is None:
+            return []
+        return list(fetch(query))
 
     def insert_edge(
         self,

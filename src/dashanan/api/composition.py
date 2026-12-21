@@ -216,7 +216,7 @@ class AppContext:
 
     # Zone 8 in-memory bookkeeping (Shape A, startup-constructed singletons --
     # NOT per-request; see module docstring's "Superseded, AR1-S3-G3" note).
-    zone8_object_store: LocalObjectStore
+    zone8_object_store: Any
     zone8_key_store: InMemorySubjectKeyStore
     zone8_subject_index: InMemoryZone8SubjectIndex
     zone8_job_store: InMemorySubjectErasureJobStore
@@ -342,7 +342,26 @@ def build_app_context(
     postgres_available = pool is not None
     breaker = composition_root.build_postgres_circuit_breaker(clock) if postgres_available else None
 
-    working_repository = WorkingMemoryLRURepository(clock=clock)
+    working_backend = (
+        os.environ.get("DASHANAN_WORKING_BACKEND") or "memory"
+    ).strip().lower()
+    working_repository: Any
+    if working_backend == "redis":
+        working_redis_url = (
+            os.environ.get("DASHANAN_WORKING_REDIS_URL", "").strip()
+            or os.environ.get("DASHANAN_REDIS_URL", "").strip()
+        )
+        if not working_redis_url:
+            raise ValueError(
+                "DASHANAN_WORKING_BACKEND=redis requires DASHANAN_WORKING_REDIS_URL or DASHANAN_REDIS_URL"
+            )
+        from dashanan.infrastructure.redis_working_memory_repository import (
+            RedisWorkingMemoryRepository,
+        )
+
+        working_repository = RedisWorkingMemoryRepository(working_redis_url, clock=clock)
+    else:
+        working_repository = WorkingMemoryLRURepository(clock=clock)
     procedural_repository = InMemoryProceduralMemoryRepository(event_bus=event_bus, clock=clock)
     entity_memory_repository = EntityMemoryRepository(clock=clock, event_bus=event_bus)
 
@@ -396,8 +415,20 @@ def build_app_context(
 
         shape_a_manifest = SqliteManifestRepository(_shape_a_db_path)
         shape_a_subject_index = SqliteSubjectToItemIndex(_shape_a_db_path)
-    object_store_dir = zone8_object_store_dir or Path(tempfile.mkdtemp(prefix="dashanan-zone8-"))
-    object_store = LocalObjectStore(object_store_dir)
+    object_store_backend = (
+        os.environ.get("DASHANAN_OBJECT_STORE_BACKEND") or "local"
+    ).strip().lower()
+    if object_store_backend == "s3":
+        from dashanan.infrastructure.s3_object_store import S3ObjectStore
+        from dashanan.infrastructure.settings import load_s3_settings_from_env
+
+        object_store: Any = S3ObjectStore.from_settings(load_s3_settings_from_env())
+        object_store.ensure_bucket()
+    else:
+        object_store_dir = zone8_object_store_dir or Path(
+            tempfile.mkdtemp(prefix="dashanan-zone8-")
+        )
+        object_store = LocalObjectStore(object_store_dir)
     from dashanan.infrastructure.hnsw_vector_index import build_vector_index
 
     vector_backend_name = (
@@ -640,6 +671,59 @@ def make_pooled_connection_dependency(
             connection_ctx.__exit__(None, None, None)
 
     return get_pooled_connection
+
+
+def make_memory_orchestrator_dependency(
+    get_pooled_connection: Callable[[], Generator[psycopg.Connection | None, None, None]],
+    get_episodic_repository: Callable[..., Any],
+    get_semantic_repository: Callable[..., Any],
+    get_provenance_repository: Callable[..., Any],
+    get_manifest_repository: Callable[..., Any],
+    ctx: AppContext,
+) -> Callable[..., Any]:
+    """Build a per-request orchestrator using the request's pooled SQL repositories."""
+
+    def get_memory_orchestrator(
+        connection: Any = Depends(get_pooled_connection),
+        episodic: Any = Depends(get_episodic_repository),
+        semantic: Any = Depends(get_semantic_repository),
+        provenance: Any = Depends(get_provenance_repository),
+        manifest: Any = Depends(get_manifest_repository),
+    ) -> Any:
+        if connection is None:
+            return ctx.memory_orchestrator
+        from dashanan.infrastructure.composition_root import build_memory_orchestrator
+        from dashanan.infrastructure.in_memory_shape_a_repositories import (
+            InMemoryConsolidationZoneRepository,
+        )
+        from dashanan.infrastructure.sql_zone_repository_adapters import (
+            SqlProvenanceZoneAdapter,
+            SqlSemanticZoneAdapter,
+        )
+
+        consolidation = InMemoryConsolidationZoneRepository(
+            manifest=manifest, read_range=ctx.zone8_object_store.get_range
+        )
+        zone_map = {
+            ZoneId.WORKING: ctx.working_repository,
+            ZoneId.PROCEDURAL: ctx.procedural_repository,
+            ZoneId.ENTITY: ctx.entity_memory_repository,
+            ZoneId.EPISODIC: episodic,
+            ZoneId.SEMANTIC: SqlSemanticZoneAdapter(semantic),
+            ZoneId.RETRIEVAL_INDEX: ctx.shape_a_retrieval_index,
+            ZoneId.PROVENANCE: SqlProvenanceZoneAdapter(provenance),
+            ZoneId.CONSOLIDATION: consolidation,
+        }
+        return build_memory_orchestrator(
+            zone_repositories=zone_map,
+            event_bus=ctx.event_bus,
+            clock=ctx.clock,
+            tenant_credential_signing_key=ctx.tenant_credential_signing_key,
+            embedding_provider=ctx.embedding_provider,
+            session_embedding_store=getattr(ctx, "session_embedding_store", None),
+        )
+
+    return get_memory_orchestrator
 
 
 def make_provenance_repository_dependency(

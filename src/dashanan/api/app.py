@@ -65,6 +65,7 @@ from dashanan.api.composition import (
     make_conflict_aware_entity_repository_dependency,
     make_episodic_repository_dependency,
     make_manifest_repository_dependency,
+    make_memory_orchestrator_dependency,
     make_pooled_connection_dependency,
     make_provenance_repository_dependency,
     make_semantic_repository_dependency,
@@ -345,6 +346,14 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     get_unified_subject_erasure_orchestrator = make_unified_subject_erasure_orchestrator_dependency(
         get_pooled_connection, get_zone8_consolidation_store, ctx
     )
+    get_memory_orchestrator = make_memory_orchestrator_dependency(
+        get_pooled_connection,
+        get_episodic_repository,
+        get_semantic_repository,
+        get_provenance_repository,
+        get_manifest_repository,
+        ctx,
+    )
 
     write_status_store = st.WriteStatusStore()
     admin_job_store = st.AdminJobStore()
@@ -457,6 +466,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     def assemble_context(
         body: sc.AssembleContextRequest,
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
+        orchestrator: Any = Depends(get_memory_orchestrator),
     ) -> Response:
         query_embedding = body.query_embedding
         embedding_failed = False
@@ -499,7 +509,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         cache_key = cache.make_key(request) if cache is not None else None
         result = cache.get(cache_key) if (cache is not None and cache_key is not None) else None
         if result is None:
-            result = ctx.memory_orchestrator.assemble_context(request)
+            result = orchestrator.assemble_context(request)
             if (
                 cache is not None
                 and cache_key is not None
@@ -543,16 +553,19 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         q: str,
         token_budget: int,
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
+        orchestrator: Any = Depends(get_memory_orchestrator),
     ) -> Response:
         return assemble_context(
             sc.AssembleContextRequest(session_id=session_id, task=q, token_budget=token_budget),
             caller,
+            orchestrator,
         )
 
     @app.post("/memory/search", operation_id="searchMemory")
     def search_memory(
         body: sc.SearchMemoryRequest,
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
+        orchestrator: Any = Depends(get_memory_orchestrator),
     ) -> Response:
         page_size = body.page_size
         all_items: tuple[Any, ...]
@@ -570,7 +583,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 max_items=max_assemble_items,
                 tenant_credential=caller.tenant_credential,
             )
-            result = ctx.memory_orchestrator.assemble_context(request)
+            result = orchestrator.assemble_context(request)
             retrieval_mode = "hybrid_rrf" if body.query_embedding else "lexical_only"
             all_items = tuple(result.items)
             token: str | None = None

@@ -141,6 +141,23 @@ class SqlManifestRepository:
             return None
         return self._row_to_entry(row)
 
+    def list_by_tenant(self, tenant_id: str) -> list[ManifestEntry]:
+        """Return every manifest row of one tenant, item_id ascending."""
+        self._require_tenant(tenant_id)
+        rows = self._execute_and_fetchall(
+            f"SELECT {_SELECT_COLUMNS} FROM zone8_manifest "
+            "WHERE tenant_id = %s ORDER BY item_id ASC",
+            (tenant_id,),
+        )
+        return [self._row_to_entry(row) for row in rows]
+
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id present in the manifest."""
+        rows = self._execute_and_fetchall(
+            "SELECT DISTINCT tenant_id FROM zone8_manifest", ()
+        )
+        return frozenset(str(row[0]) for row in rows)
+
     def insert_batch(self, entries: Sequence[ManifestEntry]) -> None:
         """Insert every entry in `entries` on one connection, then commit once.
 
@@ -181,6 +198,19 @@ class SqlManifestRepository:
         """Guard every query with a mandatory tenant_id (HLD 3.0 invariant 2)."""
         if not tenant_id.strip():
             raise ValueError("tenant_id is required for every Zone 8 manifest query")
+
+    def _execute_and_fetchall(
+        self, sql: str, params: Sequence[object]
+    ) -> list[tuple[object, ...]]:
+        try:
+            cursor = self._connection.cursor()
+            cursor.execute(sql, params)
+            fetchall = getattr(cursor, "fetchall", None)
+            return list(fetchall()) if callable(fetchall) else []
+        except Exception as exc:
+            raise Zone8StorePortError(
+                f"SqlManifestRepository query failed: {exc}"
+            ) from exc
 
     def _execute_and_fetchone(
         self, sql: str, params: Sequence[object]

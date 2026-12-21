@@ -141,6 +141,10 @@ class _MiniRedisClient:
             return [_MiniRedisClient._read_reply(reader) for _ in range(count)]
         raise ConnectionError(f"unexpected RESP reply: {prefix!r}")
 
+    def execute(self, *parts: str) -> Any:
+        """Execute one arbitrary RESP command and return its decoded reply."""
+        return self._command(*parts)
+
     def ping(self) -> bool:
         return bool(self._command("PING") == "PONG")
 

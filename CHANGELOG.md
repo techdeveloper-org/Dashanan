@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.14] - 2026-12-21
+
+### Remaining platform/scope facts closed (no assumed proxy/config)
+
+- In-process TLS/mTLS for MCP Streamable HTTP (`DASHANAN_MCP_TLS_CERTFILE/KEYFILE/CLIENT_CA`)
+  and API uvicorn TLS/mTLS kwargs (`DASHANAN_API_TLS_*`), with fail-closed cert/key checks;
+  live generated-certificate handshake tests (valid client cert 200, missing cert fails,
+  wrong-CA cert fails).
+- Shape B Zone 1 `RedisWorkingMemoryRepository` (hashes + sorted-set LRU/idle TTL, capacity,
+  session registry, builtin RESP client, all Zone 1 methods) wired via
+  `DASHANAN_WORKING_BACKEND=redis`; live Redis parity test (works on Redis 3 legacy and 7).
+- Shape B Zone 8 `S3ObjectStore` (SigV4 path-style S3 REST, ensure_bucket, idempotent put,
+  single ranged GET, delete absent-False, typed errors) wired via
+  `DASHANAN_OBJECT_STORE_BACKEND=s3`; live MinIO test passes.
+- Shape B per-request SQL orchestrator: `SqlSemanticRepository.fetch`,
+  `SqlProvenanceRepository.fetch`, `SqlManifestRepository.list_by_tenant/tenants`,
+  `ConflictAwareSemanticRepository.fetch`, `make_memory_orchestrator_dependency` wired into
+  assemble/search routes; live Postgres compose test writes + assembles through SQL zones.
+- Tests: `tests/test_audit_v7_boundary.py` (5 tests, including live mTLS + Redis+Shape B
+  wiring), `tests/integration/test_shape_b_s3_object_store.py` (2 live MinIO tests), new live
+  Postgres assemble test in `test_api_real_postgres_e2e_dash028_qa.py`.
+- Full suite with Docker + live Postgres/Qdrant/OpenSearch/MinIO/Redis: **2164 passed,
+  0 skipped, 0 failed** in 359.71 s. Version 0.4.14.
+
 ## [0.4.13] - 2026-12-21
 
 ### Audit v7 residual notes closed

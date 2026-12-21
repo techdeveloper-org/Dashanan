@@ -49,7 +49,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.13"
+SERVER_VERSION = "0.4.14"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -828,6 +828,28 @@ def build_token_validator(
     return validate
 
 
+def build_mcp_ssl_context_from_env() -> Any:
+    """Build an in-process TLS/mTLS server context from MCP TLS env vars."""
+    certfile = os.environ.get("DASHANAN_MCP_TLS_CERTFILE", "").strip()
+    keyfile = os.environ.get("DASHANAN_MCP_TLS_KEYFILE", "").strip()
+    client_ca = os.environ.get("DASHANAN_MCP_TLS_CLIENT_CA", "").strip()
+    if not certfile and not keyfile and not client_ca:
+        return None
+    if not certfile or not keyfile:
+        raise ValueError(
+            "DASHANAN_MCP_TLS_CERTFILE and DASHANAN_MCP_TLS_KEYFILE must both be set"
+        )
+    import ssl
+
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certfile=certfile, keyfile=keyfile)
+    if client_ca:
+        context.load_verify_locations(cafile=client_ca)
+        context.verify_mode = ssl.CERT_REQUIRED
+    return context
+
+
 def main() -> None:
     """Entry point: build a Shape A context from the environment and serve stdio."""
     tenant_credential_key = os.environ.get("DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY", "").strip()
@@ -870,12 +892,14 @@ def main() -> None:
                 or "mcp:access"
             )
             token_validator = build_token_validator(context, required_scope)
+        ssl_context = build_mcp_ssl_context_from_env()
         serve_http(
             server,
             host=host,
             port=port,
             tenant_ids=tenant_ids,
             token_validator=token_validator,
+            ssl_context=ssl_context,
         )
         return
     run_stdio(server)

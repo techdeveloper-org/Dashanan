@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.13, 2026-12-21)
+# Production readiness checklist (v0.4.14, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,16 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.14 additions
+- [x] In-process TLS/mTLS: MCP HTTP server context + API uvicorn kwargs with fail-closed checks;
+  real certificate handshake tests (valid, missing client cert, wrong CA).
+- [x] Redis Zone 1 `RedisWorkingMemoryRepository` with live Redis parity test and composition
+  `DASHANAN_WORKING_BACKEND=redis`.
+- [x] S3 SigV4 `S3ObjectStore` with live MinIO test (put/repeat/ranged GET/delete/errors) and
+  `DASHANAN_OBJECT_STORE_BACKEND=s3` wiring.
+- [x] Shape B per-request SQL orchestrator: SQL semantic/provenance/manifest fetch methods,
+  `make_memory_orchestrator_dependency`, live Postgres assemble test.
 
 ## v0.4.13 additions
 - [x] Live intel-arc e2e via MCP `memory_ask` (`E2E_OK`, 5.11s answer).

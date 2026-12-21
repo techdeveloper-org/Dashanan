@@ -23,6 +23,8 @@ from datetime import datetime
 from typing import Protocol, cast, runtime_checkable
 
 from dashanan.domain.exceptions import ZoneRepositoryError
+from dashanan.domain.memory_item import MemoryItem
+from dashanan.domain.ports import ZoneQuery
 from dashanan.domain.provenance_record import (
     ConflictStatus,
     ProvenanceRecord,
@@ -196,6 +198,35 @@ class SqlProvenanceRepository:
         if not rows:
             return None
         return self._row_to_record(rows[0])
+
+    def _fetch_items(self, query: ZoneQuery) -> list[MemoryItem]:
+        """Serve one compact latest-provenance candidate per item (internal helper)."""
+        self._require_tenant(query.tenant_id)
+        rows = self._execute_or_raise(
+            f"SELECT {_SELECT_COLUMNS} FROM provenance_records "
+            "WHERE tenant_id = %s ORDER BY item_id ASC, write_timestamp DESC",
+            (query.tenant_id,),
+        )
+        latest: dict[str, ProvenanceRecord] = {}
+        for row in rows:
+            record = self._row_to_record(row)
+            latest.setdefault(record.item_id, record)
+        items: list[MemoryItem] = []
+        for item_id in sorted(latest)[: query.max_items]:
+            record = latest[item_id]
+            payload = (
+                f"provenance item={item_id} source_type={record.source_type.value} "
+                f"confidence={record.confidence:.3f} conflict_status={record.conflict_status.value}"
+            )
+            items.append(
+                MemoryItem(
+                    item_id=item_id,
+                    source_zone=ZoneId.PROVENANCE,
+                    payload=payload,
+                    token_count=max(1, len(payload.split())),
+                )
+            )
+        return items
 
     def append(self, record: ProvenanceRecord) -> None:
         """Insert one provenance record. The only write this adapter exposes.
