@@ -373,6 +373,29 @@ class EntityMemoryRepository(ZoneRepository):
                 return frozenset()
             return trie.exact_match(term)
 
+    def list_items(self, tenant_id: str) -> list[MemoryItem]:
+        """List every stored entity attribute of the tenant as MemoryItems."""
+        self._require_non_blank("tenant_id", tenant_id)
+        with self._lock_for_tenant(tenant_id):
+            entity_ids = sorted(
+                entity for tenant, entity in self._entity_attributes if tenant == tenant_id
+            )
+        items: list[MemoryItem] = []
+        for entity_id in entity_ids:
+            record = self.get_entity(tenant_id, entity_id)
+            if record is None:
+                continue
+            payload = _serialize_attributes(record)
+            items.append(
+                MemoryItem(
+                    item_id=entity_id,
+                    source_zone=ZoneId.ENTITY,
+                    payload=payload,
+                    token_count=max(1, len(payload)),
+                )
+            )
+        return items
+
     def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
         """Serve the `ZoneRepository` read contract for Zone 5 (HLD Section 7.1).
 

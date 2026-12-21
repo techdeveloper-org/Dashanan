@@ -22,9 +22,11 @@ from pathlib import Path
 from typing import Any
 
 from dashanan.domain.consolidated_blob import ByteRange, ManifestEntry
+from dashanan.domain.entity_record import EntityAttributeRecord
 from dashanan.domain.episode import Episode, EpisodeState
 from dashanan.domain.memory_item import MemoryItem
 from dashanan.domain.ports import Clock, ZoneQuery
+from dashanan.domain.procedure import Procedure, ProcedureState
 from dashanan.domain.provenance_record import (
     ConflictStatus,
     ProvenanceRecord,
@@ -34,6 +36,10 @@ from dashanan.domain.provenance_record import (
 from dashanan.domain.semantic_memory import GeneralFact, SemanticEdge, SemanticState
 from dashanan.domain.working_item import WorkingItem
 from dashanan.domain.zone import ZoneId
+from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
+from dashanan.infrastructure.in_memory_procedural_memory_repository import (
+    InMemoryProceduralMemoryRepository,
+)
 from dashanan.infrastructure.in_memory_shape_a_repositories import (
     InMemoryEpisodicRepository,
     InMemoryManifestRepository,
@@ -63,6 +69,9 @@ _TYPE_REGISTRY: dict[str, Any] = {
         ByteRange,
         ZoneId,
         WorkingItem,
+        Procedure,
+        ProcedureState,
+        EntityAttributeRecord,
     )
 }
 
@@ -154,6 +163,21 @@ class _SqliteDatabase:
                 "CREATE TABLE IF NOT EXISTS manifest ("
                 "tenant_id TEXT NOT NULL, item_id TEXT NOT NULL, data TEXT NOT NULL, "
                 "PRIMARY KEY (tenant_id, item_id))"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS procedures ("
+                "tenant_id TEXT NOT NULL, task_signature_hash TEXT NOT NULL, "
+                "data TEXT NOT NULL, PRIMARY KEY (tenant_id, task_signature_hash))"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS entity_attributes ("
+                "tenant_id TEXT NOT NULL, entity_id TEXT NOT NULL, attribute_name TEXT NOT NULL, "
+                "data TEXT NOT NULL, PRIMARY KEY (tenant_id, entity_id, attribute_name))"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS entity_aliases ("
+                "tenant_id TEXT NOT NULL, entity_id TEXT NOT NULL, alias TEXT NOT NULL, "
+                "PRIMARY KEY (tenant_id, entity_id, alias))"
             )
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS subject_items ("
@@ -372,6 +396,131 @@ class SqliteSemanticRepository(InMemorySemanticRepository):
                 (tenant_id, *deleted),
             )
         return deleted
+
+
+class SqliteProceduralRepository(InMemoryProceduralMemoryRepository):
+    """Durable Zone 4 procedural memory backed by SQLite."""
+
+    def __init__(self, path: str | Path, event_bus: Any, clock: Clock) -> None:
+        """Open the database and reload stored procedures."""
+        InMemoryProceduralMemoryRepository.__init__(self, event_bus=event_bus, clock=clock)
+        self._db = _SqliteDatabase(path)
+        for (raw,) in self._db.query("SELECT data FROM procedures"):
+            procedure = decode_value(json.loads(raw))
+            self._procedures[(procedure.tenant_id, procedure.task_signature_hash)] = procedure
+
+    def _persist(self, procedure: Procedure) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO procedures(tenant_id, task_signature_hash, data) "
+            "VALUES (?, ?, ?)",
+            (
+                procedure.tenant_id,
+                procedure.task_signature_hash,
+                json.dumps(encode_value(procedure)),
+            ),
+        )
+
+    def commit(self, procedure: Procedure) -> None:
+        """Commit in memory then persist."""
+        InMemoryProceduralMemoryRepository.commit(self, procedure)
+        self._persist(procedure)
+
+    def update_score_terms(
+        self, tenant_id: str, task_signature_hash: str, terms: Any
+    ) -> bool:
+        """Update in memory then persist."""
+        updated = InMemoryProceduralMemoryRepository.update_score_terms(
+            self, tenant_id, task_signature_hash, terms
+        )
+        if updated:
+            procedure = self._procedures.get((tenant_id, task_signature_hash))
+            if procedure is not None:
+                self._persist(procedure)
+        return updated
+
+    def delete_by_task_signature_hash(
+        self, tenant_id: str, task_signature_hash: str
+    ) -> bool:
+        """Delete in memory and in SQLite."""
+        removed = InMemoryProceduralMemoryRepository.delete_by_task_signature_hash(
+            self, tenant_id, task_signature_hash
+        )
+        if removed:
+            self._db.execute(
+                "DELETE FROM procedures WHERE tenant_id = ? AND task_signature_hash = ?",
+                (tenant_id, task_signature_hash),
+            )
+        return removed
+
+
+class SqliteEntityMemoryRepository(EntityMemoryRepository):
+    """Durable Zone 5 entity memory (attributes + aliases) backed by SQLite."""
+
+    def __init__(self, path: str | Path, clock: Clock, event_bus: Any) -> None:
+        """Open the database and reload attributes/aliases."""
+        EntityMemoryRepository.__init__(self, clock=clock, event_bus=event_bus)
+        self._db = _SqliteDatabase(path)
+        self._loading = True
+        for (raw,) in self._db.query("SELECT data FROM entity_attributes"):
+            attribute = decode_value(json.loads(raw))
+            bucket = self._entity_attributes.setdefault(
+                (attribute.tenant_id, attribute.entity_id), {}
+            )
+            bucket[attribute.attribute_name] = attribute
+        for tenant_id, entity_id, alias in self._db.query(
+            "SELECT tenant_id, entity_id, alias FROM entity_aliases"
+        ):
+            EntityMemoryRepository.register_alias(self, tenant_id, entity_id, alias)
+        self._loading = False
+
+    def write_attribute(
+        self,
+        tenant_id: str,
+        entity_id: str,
+        attribute_name: str,
+        value: str,
+        provenance_id: str,
+        updated_at: Any = None,
+    ) -> Any:
+        """Write in memory then persist the attribute row."""
+        result = EntityMemoryRepository.write_attribute(
+            self, tenant_id, entity_id, attribute_name, value, provenance_id, updated_at
+        )
+        attribute = self._entity_attributes.get((tenant_id, entity_id), {}).get(attribute_name)
+        if attribute is not None and not self._loading:
+            self._db.execute(
+                "INSERT OR REPLACE INTO entity_attributes"
+                "(tenant_id, entity_id, attribute_name, data) VALUES (?, ?, ?, ?)",
+                (
+                    tenant_id,
+                    entity_id,
+                    attribute_name,
+                    json.dumps(encode_value(attribute)),
+                ),
+            )
+        return result
+
+    def register_alias(self, tenant_id: str, entity_id: str, alias: str) -> None:
+        """Register in memory then persist the alias row."""
+        EntityMemoryRepository.register_alias(self, tenant_id, entity_id, alias)
+        if not self._loading:
+            self._db.execute(
+                "INSERT OR IGNORE INTO entity_aliases(tenant_id, entity_id, alias) VALUES (?, ?, ?)",
+                (tenant_id, entity_id, alias),
+            )
+
+    def erase_entity(self, tenant_id: str, entity_id: str) -> tuple[str, ...]:
+        """Erase in memory then delete attribute and alias rows."""
+        removed = EntityMemoryRepository.erase_entity(self, tenant_id, entity_id)
+        self._db.execute(
+            "DELETE FROM entity_attributes WHERE tenant_id = ? AND entity_id = ?",
+            (tenant_id, entity_id),
+        )
+        self._db.execute(
+            "DELETE FROM entity_aliases WHERE tenant_id = ? AND entity_id = ?",
+            (tenant_id, entity_id),
+        )
+        return removed
 
 
 class SqliteSubjectToItemIndex(InMemorySubjectToItemIndex):

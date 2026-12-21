@@ -41,13 +41,14 @@ Zone 1/2/4 case) falls through to the unchanged branch below, unaffected
 by this story (AC-026-DEV-2).
 """
 
+import base64
 import hashlib
 import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict as _dataclass_asdict
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
@@ -111,6 +112,7 @@ from dashanan.domain.entity_ownership_specification import (
 )
 from dashanan.domain.exceptions import ZoneRepositoryError
 from dashanan.domain.identifier_tokenizer import tokenize_regulated_identifiers
+from dashanan.domain.memory_item import MemoryItem
 from dashanan.domain.memory_score import (
     MemoryScore,
     ScoreTerms,
@@ -195,8 +197,50 @@ def _error(status_code: int, code: str, message: str) -> JSONResponse:
 # term below is derived from the one real scalar this domain object has,
 # clearly documented here rather than silently presented as independently
 # measured data.
-def _memory_item_to_model(item: Any, *, include_provenance: bool) -> sc.MemoryItemModel:
+def _memory_item_to_model(
+    item: Any,
+    *,
+    include_provenance: bool,
+    ctx: Any = None,
+    tenant_id: str | None = None,
+) -> sc.MemoryItemModel:
     score = float(getattr(item, "score", 0.0))
+    stored_terms: dict[str, float] = {}
+    lifecycle: str = "Active"
+    if ctx is not None and tenant_id:
+        episodic = getattr(ctx, "shape_a_episodic", None)
+        if episodic is not None:
+            row = episodic.get_episode(tenant_id, item.item_id)
+            if row is not None:
+                stored_terms.update({str(k): float(v) for k, v in row.score_terms.items()})
+                lifecycle = row.state.value.capitalize()
+        semantic = getattr(ctx, "shape_a_semantic", None)
+        if semantic is not None:
+            fact = semantic.find_fact_by_id(tenant_id, item.item_id)
+            if fact is not None:
+                stored_terms.update({str(k): float(v) for k, v in fact.score_terms.items()})
+                lifecycle = fact.state.value.capitalize()
+        procedural = getattr(ctx, "procedural_repository", None)
+        if procedural is not None:
+            procedure = procedural.get_by_task_signature_hash(tenant_id, item.item_id)
+            if procedure is not None:
+                stored_terms.update({str(k): float(v) for k, v in procedure.score_terms.items()})
+                lifecycle = procedure.state.value.capitalize()
+    provenance_model = None
+    if include_provenance and ctx is not None and tenant_id:
+        provenance_repo = getattr(ctx, "shape_a_provenance", None)
+        if provenance_repo is not None:
+            record = provenance_repo.find_latest_by_item_id(tenant_id, item.item_id)
+            if record is not None:
+                provenance_model = sc.Provenance(
+                    source_type=record.source_type.value,
+                    source_refs=list(record.source_refs),
+                    confidence=record.confidence,
+                    conflict_status=record.conflict_status.value,
+                    invalidation_flag=record.invalidation_flag,
+                    write_timestamp=record.write_timestamp,
+                    status="durable",
+                )
     return sc.MemoryItemModel(
         item_id=item.item_id,
         source_zone=_DOMAIN_TO_WIRE_ZONE.get(item.source_zone, str(item.source_zone)),
@@ -204,12 +248,34 @@ def _memory_item_to_model(item: Any, *, include_provenance: bool) -> sc.MemoryIt
         token_count=item.token_count,
         score=score,
         score_terms=sc.ScoreTerms(
-            recency=score, frequency=score, importance=score,
-            task_relevance=score, user_affinity=score, provenance_confidence=score,
+            recency=stored_terms.get("recency", score),
+            frequency=stored_terms.get("frequency", score),
+            importance=stored_terms.get("importance", score),
+            task_relevance=stored_terms.get("task_relevance", score),
+            user_affinity=stored_terms.get("user_affinity", score),
+            provenance_confidence=stored_terms.get("provenance_confidence", score),
         ),
-        lifecycle_state="Active",
-        provenance=None,
+        lifecycle_state=cast("Any", lifecycle),
+        provenance=provenance_model,
     )
+
+
+def _encode_cursor(value: str) -> str:
+    """Encode one pagination cursor value."""
+    return base64.urlsafe_b64encode(value.encode("utf-8")).decode("ascii")
+
+
+def _decode_cursor(cursor: str | None, prefix: str) -> str | None:
+    """Decode one pagination cursor value, raising ValueError on malformed input."""
+    if cursor is None:
+        return None
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+    except Exception as exc:
+        raise ValueError("invalid cursor") from exc
+    if not raw.startswith(prefix):
+        raise ValueError("invalid cursor")
+    return raw[len(prefix):]
 
 
 def _make_lifespan(worker: Any) -> Any:
@@ -378,6 +444,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
     ) -> Response:
         query_embedding = body.query_embedding
+        embedding_failed = False
         if query_embedding is None and body.task and ctx.embedding_provider is not None:
             residency_record = tenant_registry.get(caller.tenant_id)
             residency = residency_record.embedding_residency if residency_record is not None else None
@@ -396,6 +463,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 except Exception:
                     logger.warning("query embedding failed; assembling without a vector", exc_info=True)
                     query_embedding = None
+                    embedding_failed = True
         try:
             request = ContextAssemblyRequest(
                 tenant_id=caller.tenant_id,
@@ -417,9 +485,26 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         result = cache.get(cache_key) if (cache is not None and cache_key is not None) else None
         if result is None:
             result = ctx.memory_orchestrator.assemble_context(request)
-            if cache is not None and cache_key is not None and not result.degraded:
+            if (
+                cache is not None
+                and cache_key is not None
+                and not result.degraded
+                and not embedding_failed
+            ):
                 cache.put(cache_key, result)
-        items = [_memory_item_to_model(i, include_provenance=body.include_provenance) for i in result.items]
+        effective_degraded = result.degraded or embedding_failed
+        zones_unavailable = list(result.zones_unavailable)
+        if embedding_failed and ZoneId.RETRIEVAL_INDEX not in zones_unavailable:
+            zones_unavailable.append(ZoneId.RETRIEVAL_INDEX)
+        items = [
+            _memory_item_to_model(
+                i,
+                include_provenance=body.include_provenance,
+                ctx=ctx,
+                tenant_id=caller.tenant_id,
+            )
+            for i in result.items
+        ]
         response = sc.ContextAssembly(
             assembly_id=result.assembly_id,
             assembled_at=ctx.clock.now(),
@@ -428,9 +513,9 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             token_budget=result.token_budget,
             items_considered=len(result.items),
             items_returned=len(result.items),
-            degraded=result.degraded,
+            degraded=effective_degraded,
             zones_unavailable=[
-                _DOMAIN_TO_WIRE_ZONE.get(z, str(z)) for z in result.zones_unavailable
+                _DOMAIN_TO_WIRE_ZONE.get(z, str(z)) for z in zones_unavailable
             ],
             retrieval_mode="working_only",
             trace_id=result.trace_id,
@@ -454,6 +539,14 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         body: sc.SearchMemoryRequest,
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
     ) -> Response:
+        try:
+            raw_offset = _decode_cursor(body.cursor, "offset:")
+            offset = int(raw_offset) if raw_offset else 0
+        except ValueError:
+            return _error(400, "INVALID_REQUEST", "invalid cursor")
+        if offset < 0:
+            return _error(400, "INVALID_REQUEST", "invalid cursor")
+        fetch_limit = min(5000, offset + body.page_size + 1)
         request = ContextAssemblyRequest(
             tenant_id=caller.tenant_id,
             session_id=str(uuid.uuid4()),
@@ -461,14 +554,29 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             token_budget=262_144,
             query_embedding=body.query_embedding,
             zones=[_WIRE_TO_DOMAIN_ZONE[z] for z in body.zones] if body.zones else None,
-            max_items=body.page_size,
+            max_items=fetch_limit,
             tenant_credential=caller.tenant_credential,
         )
         result = ctx.memory_orchestrator.assemble_context(request)
-        items = [_memory_item_to_model(i, include_provenance=True) for i in result.items]
+        page_items = result.items[offset : offset + body.page_size]
+        has_more = len(result.items) > offset + body.page_size
+        next_cursor = _encode_cursor(f"offset:{offset + body.page_size}") if has_more else None
+        items = [
+            _memory_item_to_model(
+                i,
+                include_provenance=True,
+                ctx=ctx,
+                tenant_id=caller.tenant_id,
+            )
+            for i in page_items
+        ]
+        retrieval_mode = "hybrid_rrf" if body.query_embedding else "lexical_only"
+        retrieval_mode = cast("Any", retrieval_mode)
         return JSONResponse(
             status_code=200,
-            content=sc.SearchMemoryResponse(items=items, retrieval_mode=None).model_dump(mode="json"),
+            content=sc.SearchMemoryResponse(
+                items=items, next_cursor=next_cursor, retrieval_mode=retrieval_mode
+            ).model_dump(mode="json"),
         )
 
     # ------------------------------------------------------------------ items
@@ -1160,9 +1268,82 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         cursor: str | None = None,
         page_size: int = 50,
     ) -> Response:
-        if zone not in _WIRE_TO_DOMAIN_ZONE:
+        domain_zone = _WIRE_TO_DOMAIN_ZONE.get(zone)
+        if domain_zone is None:
             return _error(404, "NOT_FOUND", "unknown zone")
-        return JSONResponse(status_code=200, content={"items": [], "next_cursor": None})
+        if page_size <= 0 or page_size > 500:
+            return _error(422, "INVALID_REQUEST", "page_size must be in 1..500")
+        try:
+            after = _decode_cursor(cursor, "id:")
+        except ValueError:
+            return _error(400, "INVALID_REQUEST", "invalid cursor")
+        repositories = {
+            ZoneId.WORKING: ctx.working_repository,
+            ZoneId.PROCEDURAL: ctx.procedural_repository,
+            ZoneId.ENTITY: ctx.entity_memory_repository,
+            ZoneId.EPISODIC: ctx.shape_a_episodic,
+            ZoneId.SEMANTIC: ctx.shape_a_semantic,
+            ZoneId.RETRIEVAL_INDEX: ctx.shape_a_retrieval_index,
+            ZoneId.PROVENANCE: ctx.shape_a_provenance,
+            ZoneId.CONSOLIDATION: getattr(ctx, "shape_a_consolidation", None),
+        }
+        repository = repositories.get(domain_zone)
+        if repository is None:
+            return _error(503, "ZONE_UNAVAILABLE", "zone storage is unavailable")
+        try:
+            if domain_zone is ZoneId.RETRIEVAL_INDEX:
+                items = [
+                    MemoryItem(
+                        item_id=entry["item_id"],
+                        source_zone=entry["source_zone"],
+                        payload=entry["text"],
+                        token_count=max(1, len(str(entry["text"]).split())),
+                        score=0.0,
+                    )
+                    for entry in ctx.shape_a_retrieval_index.catalog_snapshot(caller.tenant_id)
+                ]
+            else:
+                lister = getattr(repository, "list_items", None)
+                if lister is not None:
+                    items = lister(caller.tenant_id)
+                else:
+                    items = repository.fetch(
+                        ZoneQuery(
+                            tenant_id=caller.tenant_id,
+                            task=None,
+                            query_embedding=None,
+                            max_items=1_000_000,
+                            min_provenance_conf=0.0,
+                        )
+                    )
+        except Exception:  # noqa: BLE001 -- zone read failure maps to 503
+            logger.warning("zone item listing failed", extra={"zone": zone})
+            return _error(503, "ZONE_UNAVAILABLE", "zone storage is unavailable")
+        items = sorted(items, key=lambda entry_item: entry_item.item_id)
+        if after:
+            items = [entry_item for entry_item in items if entry_item.item_id > after]
+        page = items[:page_size]
+        next_cursor = (
+            _encode_cursor("id:" + page[-1].item_id)
+            if len(items) > page_size and page
+            else None
+        )
+        models = [
+            _memory_item_to_model(
+                entry_item,
+                include_provenance=False,
+                ctx=ctx,
+                tenant_id=caller.tenant_id,
+            )
+            for entry_item in page
+        ]
+        return JSONResponse(
+            status_code=200,
+            content={
+                "items": [model.model_dump(mode="json") for model in models],
+                "next_cursor": next_cursor,
+            },
+        )
 
     @app.post("/zones/{zone}/reindex", operation_id="reindexZone")
     def reindex_zone(
@@ -1170,8 +1351,55 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     ) -> Response:
         if zone != "6-retrieval-index":
             return _error(404, "NOT_FOUND", "reindex only applies to Zone 6")
+        provider = ctx.embedding_provider
+        if provider is None:
+            return _error(503, "SERVICE_DEGRADED", "reindex requires an embedding provider")
+        residency_record = tenant_registry.get(caller.tenant_id)
+        residency = residency_record.embedding_residency if residency_record is not None else None
+        if not embedding_allowed(provider=provider, embedding_residency=residency):
+            return _error(403, "RESIDENCY_DENIED", "embedding provider not allowed for tenant residency")
+        index = ctx.shape_a_retrieval_index
+        snapshot = index.catalog_snapshot(caller.tenant_id)
+        episodes = {
+            episode.episode_id: episode
+            for episode in ctx.shape_a_episodic.all_episodes(caller.tenant_id)
+        }
+        reindexed = 0
+        dropped = 0
+        for entry in snapshot:
+            episode = episodes.get(entry["item_id"])
+            if episode is not None and episode.state.value == "archived":
+                index.delete_item(caller.tenant_id, entry["item_id"])
+                dropped += 1
+                continue
+            if episode is None and ctx.shape_a_episodic.all_episodes(caller.tenant_id):
+                index.delete_item(caller.tenant_id, entry["item_id"])
+                dropped += 1
+                continue
+            try:
+                vector = tuple(
+                    provider.embed_text(
+                        entry["text"], embedding_residency=residency, tenant_id=caller.tenant_id
+                    )
+                )
+                index.index_item(
+                    tenant_id=caller.tenant_id,
+                    item_id=entry["item_id"],
+                    source_zone=entry["source_zone"],
+                    text=entry["text"],
+                    vector=vector,
+                    model_id=str(getattr(provider, "model_id", "unknown")),
+                    updated_at=entry["updated_at"],
+                )
+                reindexed += 1
+            except Exception:  # noqa: BLE001 -- provider failure fails the reindex
+                logger.warning("zone 6 reindex failed", extra={"tenant_id": caller.tenant_id})
+                return _error(503, "REINDEX_FAILED", "embedding provider failed during reindex")
         job_id = str(uuid.uuid4())
         admin_job_store.record(st.AdminJobEntry(job_id=job_id, status="succeeded", progress=1.0))
+        registry = getattr(ctx, "metrics_registry", None)
+        if registry is not None:
+            registry.set_gauge("dashanan_reindex_items", float(reindexed))
         return JSONResponse(status_code=202, content=sc.JobAccepted(job_id=job_id).model_dump(mode="json"))
 
     @app.get("/config/scoring", operation_id="getScoringConfig")

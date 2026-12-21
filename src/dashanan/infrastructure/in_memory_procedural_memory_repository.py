@@ -228,6 +228,25 @@ class InMemoryProceduralMemoryRepository(ZoneRepository, ProcedureRepositoryPort
         self.commit(procedure)
         return procedure
 
+    def list_items(self, tenant_id: str) -> list[MemoryItem]:
+        """List every stored procedure of the tenant as MemoryItems."""
+        self._require_non_blank("tenant_id", tenant_id)
+        with self._guard:
+            procedures = [
+                procedure
+                for (tenant, _hash), procedure in self._procedures.items()
+                if tenant == tenant_id
+            ]
+        return [
+            MemoryItem(
+                item_id=procedure.task_signature_hash,
+                source_zone=ZoneId.PROCEDURAL,
+                payload=" -> ".join(procedure.steps),
+                token_count=max(1, len(" ".join(procedure.steps).split())),
+            )
+            for procedure in procedures
+        ]
+
     def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
         """Serve the `ZoneRepository` read contract for Zone 4 (HLD Section 7.1).
 

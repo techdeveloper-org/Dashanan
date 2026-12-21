@@ -236,6 +236,22 @@ class InMemoryEpisodicRepository:
             return None
         return episode
 
+    def compression_generation(self, tenant_id: str, episode_id: str) -> int:
+        """Return how many times the episode passed through COMPRESSED."""
+        self._require_tenant(tenant_id)
+        episode = self.get_episode(tenant_id, episode_id)
+        if episode is None:
+            return 0
+        return int(self._compression_generations.get(episode_id, 0))
+
+    def archive_episode(self, tenant_id: str, episode_id: str) -> bool:
+        """Archive an episode that is currently COMPRESSED (AC-012 invariant)."""
+        episode = self.get_episode(tenant_id, episode_id)
+        if episode is None or episode.state is not EpisodeState.COMPRESSED:
+            return False
+        self.replace_episode(replace(episode, state=EpisodeState.ARCHIVED))
+        return True
+
     def mark_compressed(
         self, tenant_id: str, episode_id: str
     ) -> tuple[int, int, int] | None:
@@ -265,6 +281,21 @@ class InMemoryEpisodicRepository:
         self._require_tenant(tenant_id)
         return [
             int(self._access_counts.get(episode.episode_id, 1))
+            for episode in self.all_episodes(tenant_id)
+        ]
+
+    def list_items(self, tenant_id: str) -> list[MemoryItem]:
+        """List every episode of the tenant as MemoryItems (for admin listing)."""
+        self._require_tenant(tenant_id)
+        now = self._clock.now()
+        return [
+            MemoryItem(
+                item_id=episode.episode_id,
+                source_zone=ZoneId.EPISODIC,
+                payload=episode.payload,
+                token_count=episode.token_count,
+                score=episode.decay(now),
+            )
             for episode in self.all_episodes(tenant_id)
         ]
 

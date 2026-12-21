@@ -14,7 +14,6 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import timedelta
 from typing import Any, Protocol
 
@@ -123,7 +122,10 @@ def make_episodic_backstop_job(
             for episode in victims.values():
                 if episode.state is EpisodeState.ARCHIVED:
                     continue
-                episodic.replace_episode(replace(episode, state=EpisodeState.ARCHIVED))
+                if episode.state is EpisodeState.ACTIVE:
+                    episodic.mark_compressed(tenant_id, episode.episode_id)
+                if not episodic.archive_episode(tenant_id, episode.episode_id):
+                    continue
                 archived += 1
                 try:
                     index.delete_item(tenant_id, episode.episode_id)
@@ -343,7 +345,10 @@ def make_episodic_fast_track_job(
                     continue
                 if (now - episode.occurred_at).total_seconds() < max_age_seconds:
                     continue
-                episodic.replace_episode(replace(episode, state=EpisodeState.ARCHIVED))
+                if episode.state is EpisodeState.ACTIVE:
+                    episodic.mark_compressed(tenant_id, episode.episode_id)
+                if not episodic.archive_episode(tenant_id, episode.episode_id):
+                    continue
                 archived += 1
                 try:
                     index.delete_item(tenant_id, episode.episode_id)

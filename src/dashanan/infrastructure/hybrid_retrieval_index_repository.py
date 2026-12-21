@@ -44,6 +44,7 @@ and must be re-validated if that server image tag ever changes.
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from typing import Any
 
@@ -105,10 +106,11 @@ class HybridRetrievalIndexRepository:
         self._vector_index = vector_index
         self._lexical_index = lexical_index
         self._candidate_k = candidate_k
+        self._lock = threading.RLock()
         self._catalog: dict[str, LexicalDoc] = {}
         self._models: dict[str, str] = {}
 
-    def index_item(
+    def _index_item_impl(
         self,
         tenant_id: str,
         item_id: str,
@@ -168,7 +170,7 @@ class HybridRetrievalIndexRepository:
         self._catalog[catalog_key] = lexical_doc
         self._models[catalog_key] = model_id
 
-    def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
+    def _fetch_impl(self, query: ZoneQuery) -> list[MemoryItem]:
         """Serve the `ZoneRepository` read contract for Zone 6 (AC-006).
 
         Runs both retrievers (vector, when `query.query_embedding` is
@@ -258,7 +260,7 @@ class HybridRetrievalIndexRepository:
             )
         return items
 
-    def delete_item(self, tenant_id: str, item_id: str) -> None:
+    def _delete_item_impl(self, tenant_id: str, item_id: str) -> None:
         """Remove one item from both Zone 6 surfaces and the local catalog.
 
         New port capability required by this remediation round (not part of
@@ -289,19 +291,19 @@ class HybridRetrievalIndexRepository:
         self._catalog.pop(catalog_key, None)
         self._models.pop(catalog_key, None)
 
-    def item_vector(self, tenant_id: str, item_id: str) -> tuple[float, ...] | None:
+    def _item_vector_impl(self, tenant_id: str, item_id: str) -> tuple[float, ...] | None:
         """Return the stored embedding for one item when the vector backend exposes it."""
         getter = getattr(self._vector_index, "get_entry", None)
         entry = getter(tenant_id, item_id) if getter is not None else None
         return tuple(entry.vector) if entry is not None else None
 
-    def item_model_id(self, tenant_id: str, item_id: str) -> str | None:
+    def _item_model_id_impl(self, tenant_id: str, item_id: str) -> str | None:
         """Return the model_id recorded with one item's vector."""
         getter = getattr(self._vector_index, "get_entry", None)
         entry = getter(tenant_id, item_id) if getter is not None else None
         return entry.model_id if entry is not None else None
 
-    def catalog_snapshot(self, tenant_id: str) -> list[dict[str, Any]]:
+    def _catalog_snapshot_impl(self, tenant_id: str) -> list[dict[str, Any]]:
         """Return the tenant's indexed items with model id and text for rebuilds.
 
         Args:
@@ -330,6 +332,43 @@ class HybridRetrievalIndexRepository:
                 }
             )
         return snapshot
+
+    
+    def index_item(
+        self,
+        tenant_id: str,
+        item_id: str,
+        source_zone: ZoneId,
+        text: str,
+        vector: tuple[float, ...],
+        model_id: str,
+        quantization: VectorQuantization = VectorQuantization.FLOAT32,
+        updated_at: datetime | None = None,
+    ) -> None:
+        with self._lock:
+            self._index_item_impl(
+                tenant_id, item_id, source_zone, text, vector, model_id, quantization, updated_at
+            )
+
+    def delete_item(self, tenant_id: str, item_id: str) -> None:
+        with self._lock:
+            self._delete_item_impl(tenant_id, item_id)
+
+    def fetch(self, query: ZoneQuery) -> list[MemoryItem]:
+        with self._lock:
+            return self._fetch_impl(query)
+
+    def catalog_snapshot(self, tenant_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            return self._catalog_snapshot_impl(tenant_id)
+
+    def item_vector(self, tenant_id: str, item_id: str) -> tuple[float, ...] | None:
+        with self._lock:
+            return self._item_vector_impl(tenant_id, item_id)
+
+    def item_model_id(self, tenant_id: str, item_id: str) -> str | None:
+        with self._lock:
+            return self._item_model_id_impl(tenant_id, item_id)
 
     @staticmethod
     def _escape_catalog_key_component(value: str) -> str:

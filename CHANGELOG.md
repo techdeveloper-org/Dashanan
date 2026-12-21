@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.10] - 2026-12-21
+
+### Audit v5 gaps closed
+
+- Assemble/search items now return real Zone 7 provenance, stored score terms and lifecycle
+  state from the owning zone stores.
+- Embedding provider failure during assembly sets `degraded=true`, reports
+  `6-retrieval-index` unavailable, skips L2 caching and still returns lexical results.
+- Zone 4 procedural and Zone 5 entity memory now persist to SQLite when `DASHANAN_SHAPE_A_DB`
+  is configured (procedures, execution counts, attributes, aliases).
+- Fast-track and backstop lifecycle jobs transition `Active -> Compressed -> Archived` and
+  record a compression generation (AC-012).
+- `listZoneItems` implemented with item-id keyset cursors; `reindexZone` rebuilds Zone 6 with
+  the current provider model, drops archived/orphaned entries and enforces the residency gate;
+  `searchMemory` supports base64url offset cursors and reports `retrieval_mode`.
+- In-memory vector index and hybrid retrieval repository are lock-guarded for concurrent
+  API/worker access.
+- New `ArcChatClient` for intel-arc `/v1/chat/completions` with local-endpoint check,
+  residency gate and typed `ArcChatError`.
+- Tests: `tests/test_audit_v5_fixes.py` (15 tests). Version 0.4.10.
+
 ## [0.4.9] - 2026-12-21
 
 ### Platform/dependency constraints eased

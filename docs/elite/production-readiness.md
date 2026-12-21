@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.9, 2026-12-21)
+# Production readiness checklist (v0.4.10, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,16 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.10 additions
+- [x] Assemble response carries real provenance, stored score terms and lifecycle state.
+- [x] Embedding-provider failure marks the response degraded, flags Zone 6, skips L2 cache.
+- [x] SQLite persistence for Zone 4 procedural memory and Zone 5 entity attributes/aliases.
+- [x] Fast-track and backstop lifecycle jobs pass through COMPRESSED before ARCHIVED.
+- [x] Real `listZoneItems` (keyset cursor), `reindexZone` (Zone 6 rebuild, residency gate),
+  and `searchMemory` cursor pagination with `retrieval_mode`.
+- [x] Thread-safe in-memory vector index and hybrid retrieval repository.
+- [x] `ArcChatClient` adapter for intel-arc `/v1/chat/completions` with residency gate.
 
 ## v0.4.9 additions
 - [x] f_cap telemetry threshold/cache env-configurable (`DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE`).

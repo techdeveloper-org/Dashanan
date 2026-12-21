@@ -25,6 +25,7 @@ simply has zero candidates, never another tenant's.
 from __future__ import annotations
 
 import os
+import threading
 from typing import Any
 
 from dashanan.domain.vector_entry import VectorEntry, cosine_similarity
@@ -47,11 +48,12 @@ class InMemoryVectorIndex:
     """Shape A `VectorIndexPort`: one exact flat cosine collection per tenant."""
 
     def __init__(self) -> None:
+        self._lock = threading.RLock()
         self._collections: dict[str, dict[str, VectorEntry]] = {}
         self._generations: dict[str, int] = {}
         self._matrix_cache: dict[str, tuple[int, list[str], Any, Any, Any]] = {}
 
-    def upsert(self, entry: VectorEntry) -> None:
+    def _upsert_impl(self, entry: VectorEntry) -> None:
         """Index or re-index one vector entry into its own tenant's collection."""
         collection = self._collections.setdefault(entry.tenant_id, {})
         if collection:
@@ -64,7 +66,7 @@ class InMemoryVectorIndex:
         collection[entry.item_id] = entry
         self._generations[entry.tenant_id] = self._generations.get(entry.tenant_id, 0) + 1
 
-    def search(
+    def _search_impl(
         self, tenant_id: str, query_vector: tuple[float, ...], top_k: int
     ) -> list[str]:
         """Exact flat cosine search over `tenant_id`'s own collection only.
@@ -105,6 +107,33 @@ class InMemoryVectorIndex:
         ]
         scored.sort(key=lambda triple: (-triple[0], triple[1], triple[2]))
         return [item_id for _score, _ts, item_id in scored[:top_k]]
+
+
+    def upsert(self, entry: VectorEntry) -> None:
+        with self._lock:
+            self._upsert_impl(entry)
+
+    def search(
+        self, tenant_id: str, query_vector: tuple[float, ...], top_k: int
+    ) -> list[str]:
+        with self._lock:
+            return self._search_impl(tenant_id, query_vector, top_k)
+
+    def delete(self, tenant_id: str, item_id: str) -> None:
+        with self._lock:
+            self._delete_impl(tenant_id, item_id)
+
+    def entries(self, tenant_id: str) -> list[VectorEntry]:
+        with self._lock:
+            return self._entries_impl(tenant_id)
+
+    def get_entry(self, tenant_id: str, item_id: str) -> VectorEntry | None:
+        with self._lock:
+            return self._get_entry_impl(tenant_id, item_id)
+
+    def cache_nbytes(self, tenant_id: str) -> int:
+        with self._lock:
+            return self._cache_nbytes_impl(tenant_id)
 
     def _search_numpy(
         self,
@@ -160,11 +189,11 @@ class InMemoryVectorIndex:
         order = _np.lexsort((_np.asarray(ids), -timestamps, -similarities))
         return [ids[int(index)] for index in order[:top_k]]
 
-    def get_entry(self, tenant_id: str, item_id: str) -> VectorEntry | None:
+    def _get_entry_impl(self, tenant_id: str, item_id: str) -> VectorEntry | None:
         """Return the stored VectorEntry for (tenant, item) or None."""
         return self._collections.get(tenant_id, {}).get(item_id)
 
-    def cache_nbytes(self, tenant_id: str) -> int:
+    def _cache_nbytes_impl(self, tenant_id: str) -> int:
         """Return the bytes held by the tenant's numpy fast-path cache (0 if unbuilt)."""
         cached = self._matrix_cache.get(tenant_id)
         if cached is None:
@@ -172,12 +201,12 @@ class InMemoryVectorIndex:
         _generation, _ids, matrix, norms, timestamps = cached
         return int(matrix.nbytes + norms.nbytes + timestamps.nbytes)
 
-    def entries(self, tenant_id: str) -> list[VectorEntry]:
+    def _entries_impl(self, tenant_id: str) -> list[VectorEntry]:
         """Return copies of the tenant's vector entries (for index rebuilds)."""
         collection = self._collections.get(tenant_id, {})
         return list(collection.values())
 
-    def delete(self, tenant_id: str, item_id: str) -> None:
+    def _delete_impl(self, tenant_id: str, item_id: str) -> None:
         """Remove one vector entry from `tenant_id`'s own collection, if present.
 
         New port capability (DASH-STORY-007 remediation): DASH-STORY-004's

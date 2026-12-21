@@ -351,13 +351,21 @@ def build_app_context(
     _shape_a_db_path = os.environ.get("DASHANAN_SHAPE_A_DB", "").strip()
     if _shape_a_db_path:
         from dashanan.infrastructure.sqlite_shape_a import (
+            SqliteEntityMemoryRepository,
             SqliteEpisodicRepository,
+            SqliteProceduralRepository,
             SqliteProvenanceRepository,
             SqliteSemanticRepository,
             SqliteWorkingMemoryRepository,
         )
 
         working_repository = SqliteWorkingMemoryRepository(_shape_a_db_path, clock=clock)
+        procedural_repository = SqliteProceduralRepository(
+            _shape_a_db_path, event_bus=event_bus, clock=clock
+        )
+        entity_memory_repository = SqliteEntityMemoryRepository(
+            _shape_a_db_path, clock=clock, event_bus=event_bus
+        )
         shape_a_episodic = SqliteEpisodicRepository(_shape_a_db_path, clock=clock)
         shape_a_semantic = SqliteSemanticRepository(_shape_a_db_path)
         shape_a_provenance = SqliteProvenanceRepository(_shape_a_db_path)
