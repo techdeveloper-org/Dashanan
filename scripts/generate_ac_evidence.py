@@ -78,7 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.11): **2136 passed, 0 skipped, 0 failed** in 334.97 s (Docker compose integration stack + live Redis 7).
+- Last recorded result (v0.4.12): **2142 passed, 0 skipped, 0 failed** in 349.66 s (Docker compose integration stack + live Redis 7).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 

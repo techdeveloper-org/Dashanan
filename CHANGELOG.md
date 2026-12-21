@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.12] - 2026-12-21
+
+### Audit v7 gaps closed
+
+- Zone 6 projection rebuild from owning zones (`application/zone6_projection.py`) used by
+  `reindexZone` (forced) and lifecycle index maintenance (incremental model/text/drop/backfill);
+  tenant discovery added to semantic/procedural/entity/manifest/consolidation repositories.
+- SQLite derived Zone 6 cache (`SqliteHybridRetrievalIndexRepository`, `vector_index` table)
+  reloaded on startup when `DASHANAN_SHAPE_A_DB` is configured; Zone 6 remains rebuildable
+  from source zones when the cache is empty.
+- Streamable HTTP transport now keeps per-client sessions bound to a tenant and handler;
+  `DASHANAN_MCP_TENANTS` + optional `X-Dashanan-Tenant` header enable shared multi-tenant local
+  serving with cross-tenant mismatch / unknown tenant 403 and per-session DELETE.
+- MCP idempotency persistence uses an exclusive lock file, re-reads and merges existing keys,
+  writes a unique temp file and atomically replaces; concurrent instances no longer lose keys.
+- `scripts/e2e_offline_demo.py` answers through MCP `memory_ask` with `DASHANAN_CHAT_URL`.
+- Added console scripts `dashanan-mcp` and `dashanan-api`; MCP docs updated.
+- Full suite with Docker + Redis live: **2142 passed, 0 skipped, 0 failed** in 349.66 s.
+- Tests: `tests/test_audit_v7_fixes.py` (6 tests). Version 0.4.12.
+
 ## [0.4.11] - 2026-12-21
 
 ### Residual v5 partials closed

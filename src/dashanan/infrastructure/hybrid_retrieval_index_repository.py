@@ -407,3 +407,9 @@ class HybridRetrievalIndexRepository:
         )
         escaped_item_id = HybridRetrievalIndexRepository._escape_catalog_key_component(item_id)
         return f"{escaped_tenant_id}{_CATALOG_KEY_SEPARATOR}{escaped_item_id}"
+
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id present in the Zone 6 catalog."""
+        with self._lock:
+            return frozenset(doc.tenant_id for doc in self._catalog.values())
+

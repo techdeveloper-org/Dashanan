@@ -20,6 +20,7 @@ from typing import Any, Protocol
 from dashanan.application.lifecycle_worker import LifecycleWorker
 from dashanan.application.residency_gate import embedding_allowed
 from dashanan.application.shape_a_rotation import ShapeARotationRuntime
+from dashanan.application.zone6_projection import rebuild_zone6_from_sources
 from dashanan.domain.episode import Episode, EpisodeState
 from dashanan.domain.zone import ZoneId
 
@@ -389,13 +390,13 @@ def make_provenance_outbox_relay_job(
 
 
 def make_index_maintenance_job(context: ShapeAContextPort) -> Callable[[], dict[str, Any]]:
-    """Build the Zone 6 maintenance job: rebuild on model change, drop archived.
+    """Build the Zone 6 maintenance job: rebuild from source zones on model change.
 
-    Re-embeds indexed items whose recorded ``model_id`` differs from the
-    configured embedding provider (embedding model change = full Zone 6
-    rebuild) and removes index entries whose source episode is archived or no
-    longer present. Gated by the residency gate; skipped when no provider is
-    bound.
+    Re-embeds source items whose recorded ``model_id`` differs from the
+    configured embedding provider or whose text changed, and removes index
+    entries whose source item is archived or gone (HLD 3.7: Zone 6 is fully
+    rebuildable from the owning zones). Gated by the residency gate; skipped
+    when no provider is bound.
 
     Args:
         context: Shape A application context.
@@ -406,45 +407,10 @@ def make_index_maintenance_job(context: ShapeAContextPort) -> Callable[[], dict[
 
     def job() -> dict[str, Any]:
         provider = getattr(context, "embedding_provider", None)
-        index = context.shape_a_retrieval_index
-        episodic = context.shape_a_episodic
-        tenants = episodic.tenants()
         if provider is None or not embedding_allowed(provider=provider, embedding_residency=None):
             return {"reindexed": 0, "dropped": 0}
-        model_id = getattr(provider, "model_id", None)
-        reindexed = 0
-        dropped = 0
-        for tenant_id in tenants:
-            snapshot = index.catalog_snapshot(tenant_id)
-            if not snapshot:
-                continue
-            episodes = {episode.episode_id: episode for episode in episodic.all_episodes(tenant_id)}
-            for entry in snapshot:
-                episode = episodes.get(entry["item_id"])
-                if episode is None or episode.state is EpisodeState.ARCHIVED:
-                    index.delete_item(tenant_id, entry["item_id"])
-                    dropped += 1
-                    continue
-                if entry["model_id"] == model_id:
-                    continue
-                try:
-                    vector = tuple(provider.embed_text(entry["text"]))
-                    index.index_item(
-                        tenant_id=tenant_id,
-                        item_id=entry["item_id"],
-                        source_zone=entry["source_zone"],
-                        text=entry["text"],
-                        vector=vector,
-                        model_id=str(model_id),
-                        updated_at=entry["updated_at"],
-                    )
-                    reindexed += 1
-                except Exception as exc:  # noqa: BLE001 -- keep serving old vectors
-                    logger.warning(
-                        "index maintenance re-embed failed",
-                        extra={"tenant_id": tenant_id, "item_id": entry["item_id"], "reason": str(exc)},
-                    )
-        return {"reindexed": reindexed, "dropped": dropped}
+        outcome = rebuild_zone6_from_sources(context, force=False, fail_on_error=False)
+        return {"reindexed": outcome["reindexed"], "dropped": outcome["dropped"]}
 
     return job
 

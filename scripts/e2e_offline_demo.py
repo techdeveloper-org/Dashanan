@@ -9,8 +9,8 @@ Steps:
    temporary Shape A tenant and the in-process MCP server's own context.
 2. initialize -> notifications/initialized -> memory_remember -> memory_recall
    for a fact that is not present in the prompt any other way.
-3. Send the recalled context to intel-arc /v1/chat/completions and check the
-   answer uses the recalled fact.
+3. Call MCP tool `memory_ask` (which recalls memory and calls intel-arc
+   /v1/chat/completions internally) and check the answer uses the recalled fact.
 
 Exits non-zero if any step fails. Prints only observed steps and durations.
 """
@@ -22,37 +22,12 @@ import os
 import subprocess
 import sys
 import time
-import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_URL = os.environ.get("ARC_RUNNER_URL", "http://127.0.0.1:11434").rstrip("/")
 CHAT_MODEL = os.environ.get("DASHANAN_E2E_MODEL", "qwen-2.5-coder-3b")
 FACT = "The launch code is cobalt"
 TENANT = f"e2e-{int(time.time())}"
-
-
-def _chat(prompt: str) -> str:
-    """Call intel-arc /v1/chat/completions and return the message text."""
-    payload = json.dumps(
-        {
-            "model": CHAT_MODEL,
-            "messages": [
-                {"role": "system", "content": "Answer using only the provided context."},
-                {"role": "user", "content": prompt},
-            ],
-            "temperature": 0.0,
-            "max_tokens": 64,
-        }
-    ).encode("utf-8")
-    request = urllib.request.Request(
-        f"{BASE_URL}/v1/chat/completions",
-        data=payload,
-        headers={"content-type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    return data["choices"][0]["message"]["content"]
 
 
 class _StdioClient:
@@ -62,6 +37,8 @@ class _StdioClient:
         env = dict(os.environ)
         env["PYTHONPATH"] = os.path.join(ROOT, "src")
         env["DASHANAN_EMBEDDING_URL"] = BASE_URL
+        env["DASHANAN_CHAT_URL"] = BASE_URL
+        env["DASHANAN_CHAT_MODEL"] = CHAT_MODEL
         env["DASHANAN_MCP_TENANT"] = TENANT
         self._process = subprocess.Popen(
             [sys.executable, "-m", "dashanan.mcp"],
@@ -148,12 +125,26 @@ def main() -> int:
             return 1
 
         t1 = time.perf_counter()
-        answer = _chat(
-            "Context:\n"
-            + context_text
-            + "\n\nQuestion: What is the launch code? Answer in one short sentence."
+        ask = client.send(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "memory_ask",
+                    "arguments": {
+                        "query": "What is the launch code? Answer in one short sentence.",
+                        "session_id": "demo",
+                    },
+                },
+            }
         )
-        print(f"answer ({CHAT_MODEL}, {time.perf_counter() - t1:.2f}s): {answer.strip()!r}")
+        asked = json.loads(ask["content"][0]["text"])
+        answer = asked["answer"]
+        print(
+            f"ask ({asked.get('model')}, {time.perf_counter() - t1:.2f}s, "
+            f"items={len(asked.get('items', []))}): {answer.strip()!r}"
+        )
         if "cobalt" not in answer.lower():
             print("ERROR: model answer did not use the recalled fact", file=sys.stderr)
             return 1

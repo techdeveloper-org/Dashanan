@@ -400,10 +400,26 @@ def build_app_context(
     object_store = LocalObjectStore(object_store_dir)
     from dashanan.infrastructure.hnsw_vector_index import build_vector_index
 
-    shape_a_retrieval_index = HybridRetrievalIndexRepository(
-        vector_index=build_vector_index(os.environ.get("DASHANAN_VECTOR_BACKEND") or "auto"),
-        lexical_index=InMemoryLexicalIndex(),
+    vector_index_backend = build_vector_index(
+        os.environ.get("DASHANAN_VECTOR_BACKEND") or "auto"
     )
+    lexical_index_backend = InMemoryLexicalIndex()
+    shape_a_retrieval_index: HybridRetrievalIndexRepository
+    if _shape_a_db_path:
+        from dashanan.infrastructure.sqlite_shape_a import (
+            SqliteHybridRetrievalIndexRepository,
+        )
+
+        shape_a_retrieval_index = SqliteHybridRetrievalIndexRepository(
+            _shape_a_db_path,
+            vector_index=vector_index_backend,
+            lexical_index=lexical_index_backend,
+        )
+    else:
+        shape_a_retrieval_index = HybridRetrievalIndexRepository(
+            vector_index=vector_index_backend,
+            lexical_index=lexical_index_backend,
+        )
     shape_a_consolidation = InMemoryConsolidationZoneRepository(
         manifest=shape_a_manifest, read_range=object_store.get_range
     )

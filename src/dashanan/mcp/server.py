@@ -31,6 +31,7 @@ import os
 import secrets
 import sys
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -48,7 +49,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.11"
+SERVER_VERSION = "0.4.12"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -268,6 +269,20 @@ class DashananMCPServer:
         self._request_lock = threading.Lock()
         self._initialized = False
 
+    @property
+    def tenant_id(self) -> str:
+        """Tenant id this handler is bound to."""
+        return self._tenant_id
+
+    def clone(self, tenant_id: str | None = None) -> DashananMCPServer:
+        """Create an independent handler over the same context and audit sink."""
+        return DashananMCPServer(
+            self._ctx,
+            tenant_id=tenant_id or self._tenant_id,
+            audit_logger=self._audit,
+            idempotency_path=self._idempotency_path,
+        )
+
     def _load_idempotency(self) -> dict[str, dict[str, Any]]:
         """Load persisted idempotency outcomes, ignoring an unreadable file."""
         if not self._idempotency_path:
@@ -282,15 +297,42 @@ class DashananMCPServer:
             return {}
 
     def _save_idempotency(self) -> None:
-        """Persist idempotency outcomes atomically (temp file + rename)."""
+        """Re-read, merge and atomically persist idempotency outcomes under a lock file."""
         if not self._idempotency_path:
             return
-        with self._lock:
-            payload = json.dumps(self._idempotency, ensure_ascii=True)
-        temp_path = f"{self._idempotency_path}.tmp"
-        with open(temp_path, "w", encoding="utf-8") as handle:
-            handle.write(payload)
-        os.replace(temp_path, self._idempotency_path)
+        path = self._idempotency_path
+        lock_path = f"{path}.lock"
+        lock_fd: int | None = None
+        deadline = time.monotonic() + 2.0
+        while lock_fd is None:
+            try:
+                lock_fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                try:
+                    if time.time() - os.path.getmtime(lock_path) > 10.0:
+                        os.unlink(lock_path)
+                        continue
+                except OSError:
+                    pass
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.01)
+        try:
+            merged = self._load_idempotency()
+            with self._lock:
+                merged.update(self._idempotency)
+            payload = json.dumps(merged, ensure_ascii=True)
+            temp_path = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+            os.replace(temp_path, path)
+            with self._lock:
+                self._idempotency = merged
+        finally:
+            if lock_fd is not None:
+                os.close(lock_fd)
+                with contextlib.suppress(OSError):
+                    os.unlink(lock_path)
 
     def handle(self, message: dict[str, Any]) -> dict[str, Any] | None:
         """Process one JSON-RPC message; return the response or None for notifications.
@@ -784,7 +826,13 @@ def main() -> None:
 
         host = os.environ.get("DASHANAN_MCP_HOST", "127.0.0.1").strip() or "127.0.0.1"
         port = int(os.environ.get("DASHANAN_MCP_PORT", "8765"))
-        serve_http(server, host=host, port=port)
+        raw_tenants = os.environ.get("DASHANAN_MCP_TENANTS", "").strip()
+        tenant_ids: list[str] | None = None
+        if raw_tenants:
+            tenant_ids = [tenant_id] + [
+                item.strip() for item in raw_tenants.split(",") if item.strip()
+            ]
+        serve_http(server, host=host, port=port, tenant_ids=tenant_ids)
         return
     run_stdio(server)
 

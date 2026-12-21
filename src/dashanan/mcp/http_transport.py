@@ -6,9 +6,14 @@ Endpoint: ``/mcp``.
   response is ``application/json`` (or ``202 Accepted`` with an empty body when
   every message was a notification). Oversized declared bodies are drained and
   answered with 413; malformed JSON with 400 (-32700).
-- Session: ``initialize`` returns an ``Mcp-Session-Id`` header; every other
-  request must echo that header (missing -> 400, unknown -> 404). ``DELETE
-  /mcp`` ends the session (200), after which the old id is rejected.
+- Sessions: every ``initialize`` request allocates a fresh ``Mcp-Session-Id``
+  bound to one tenant and one MCP handler; concurrent clients no longer share
+  one global session. Subsequent requests must echo the header (missing ->
+  400, unknown -> 404); ``DELETE /mcp`` ends that session only.
+- Multi-tenant shared server: when several tenant ids are allowed, the optional
+  ``X-Dashanan-Tenant`` header selects the tenant on ``initialize`` (unknown
+  tenant -> 403). Later requests with a header that does not match the
+  session's tenant get 403.
 - DNS-rebinding protection: a request carrying an ``Origin`` header must be a
   loopback origin (localhost/127.0.0.1/::1), otherwise 403.
 - ``Accept`` validation: when the header is present it must allow
@@ -20,7 +25,9 @@ Endpoint: ``/mcp``.
 from __future__ import annotations
 
 import json
+import threading
 import uuid
+from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
@@ -50,19 +57,77 @@ def _accept_allowed(accept: str | None) -> bool:
 
 
 class MCPHTTPServer(ThreadingHTTPServer):
-    """ThreadingHTTPServer carrying one MCP handler and its session id."""
+    """ThreadingHTTPServer managing per-client MCP sessions across tenants."""
 
     daemon_threads = True
     allow_reuse_address = True
 
     def __init__(
-        self, address: tuple[str, int], mcp: Any, max_body_bytes: int = MAX_BODY_BYTES
+        self,
+        address: tuple[str, int],
+        mcp: Any,
+        max_body_bytes: int = MAX_BODY_BYTES,
+        tenant_ids: Sequence[str] | None = None,
     ) -> None:
-        """Store the MCP handler, body cap and active session id."""
+        """Store the primary handler, body cap, tenant allowlist and session table."""
         super().__init__(address, _MCPRequestHandler)
         self.mcp = mcp
         self.max_body_bytes = max_body_bytes
         self.session_id = uuid.uuid4().hex
+        self.default_tenant = str(getattr(mcp, "tenant_id", "default"))
+        self._tenant_factories: dict[str, Callable[[], Any]] = {}
+        if tenant_ids:
+            for tenant in [self.default_tenant, *tenant_ids]:
+                if tenant and tenant not in self._tenant_factories:
+
+                    def _clone(tenant_name: str = tenant) -> Any:
+                        return mcp.clone(tenant_name)
+
+                    self._tenant_factories[tenant] = _clone
+        self._tenant_servers: dict[str, Any] = {self.default_tenant: mcp}
+        self._sessions: dict[str, tuple[str, Any]] = {}
+        self._sessions_lock = threading.Lock()
+
+    def tenant_allowed(self, tenant: str) -> bool:
+        """Return True when this server may serve ``tenant``."""
+        if not tenant:
+            return False
+        if not self._tenant_factories:
+            return tenant == self.default_tenant
+        return tenant in self._tenant_factories or tenant == self.default_tenant
+
+    def server_for_tenant(self, tenant: str) -> Any | None:
+        """Return the MCP handler for ``tenant``, or None when not allowed."""
+        if not self.tenant_allowed(tenant):
+            return None
+        with self._sessions_lock:
+            existing = self._tenant_servers.get(tenant)
+            if existing is not None:
+                return existing
+            factory = self._tenant_factories.get(tenant)
+            if factory is None:
+                return None
+            created = factory()
+            self._tenant_servers[tenant] = created
+            return created
+
+    def register_session(self, tenant: str, mcp: Any) -> str:
+        """Bind a fresh session id to one tenant and MCP handler."""
+        session_id = uuid.uuid4().hex
+        with self._sessions_lock:
+            self._sessions[session_id] = (tenant, mcp)
+            self.session_id = session_id
+        return session_id
+
+    def get_session(self, session_id: str) -> tuple[str, Any] | None:
+        """Return ``(tenant, mcp)`` for a live session id, or None."""
+        with self._sessions_lock:
+            return self._sessions.get(session_id)
+
+    def delete_session(self, session_id: str) -> bool:
+        """End one session; return False when the session id is unknown."""
+        with self._sessions_lock:
+            return self._sessions.pop(session_id, None) is not None
 
 
 class _MCPRequestHandler(BaseHTTPRequestHandler):
@@ -80,12 +145,14 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         payload: Any | None,
         *,
         include_session: bool = False,
+        session_id: str | None = None,
     ) -> None:
         """Send one JSON response (or an empty body when payload is None)."""
+        header_value = session_id or self.server.session_id
         if payload is None:
             self.send_response(status)
             if include_session:
-                self.send_header("Mcp-Session-Id", self.server.session_id)
+                self.send_header("Mcp-Session-Id", header_value)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -93,7 +160,7 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         if include_session:
-            self.send_header("Mcp-Session-Id", self.server.session_id)
+            self.send_header("Mcp-Session-Id", header_value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -118,37 +185,6 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
             self._drain_declared_body()
         self._send_json(403, {"error": {"code": -32600, "message": "origin not allowed"}})
         return False
-
-    def _check_session(self, messages: list[Any]) -> bool:
-        """Validate Mcp-Session-Id for non-initialize requests."""
-        has_initialize = any(
-            isinstance(message, dict) and message.get("method") == "initialize"
-            for message in messages
-        )
-        if has_initialize:
-            return True
-        provided = self.headers.get("Mcp-Session-Id")
-        if not provided:
-            self._send_json(
-                400,
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {"code": -32600, "message": "Missing Mcp-Session-Id header"},
-                },
-            )
-            return False
-        if provided != self.server.session_id:
-            self._send_json(
-                404,
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {"code": -32600, "message": "Unknown Mcp-Session-Id"},
-                },
-            )
-            return False
-        return True
 
     def _path_ok(self) -> bool:
         """True when the request targets /mcp."""
@@ -206,30 +242,113 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
                 },
             )
             return
-        if not self._check_session(messages):
-            return
+        has_initialize = any(
+            isinstance(message, dict) and message.get("method") == "initialize"
+            for message in messages
+        )
+        requested_tenant = (self.headers.get("X-Dashanan-Tenant") or "").strip() or None
+        session_id: str
+        if has_initialize:
+            tenant = requested_tenant or self.server.default_tenant
+            mcp_server = self.server.server_for_tenant(tenant)
+            if mcp_server is None:
+                self._send_json(
+                    403,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32600, "message": "tenant not allowed"},
+                    },
+                )
+                return
+            session_id = self.server.register_session(tenant, mcp_server)
+        else:
+            provided = self.headers.get("Mcp-Session-Id")
+            if not provided:
+                self._send_json(
+                    400,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32600, "message": "Missing Mcp-Session-Id header"},
+                    },
+                )
+                return
+            entry = self.server.get_session(provided)
+            if entry is None:
+                self._send_json(
+                    404,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32600, "message": "Unknown Mcp-Session-Id"},
+                    },
+                )
+                return
+            tenant, mcp_server = entry
+            if requested_tenant is not None and requested_tenant != tenant:
+                self._send_json(
+                    403,
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32600, "message": "tenant does not match session"},
+                    },
+                )
+                return
+            session_id = provided
         responses = []
         for message in messages:
-            response = self.server.mcp.handle(message)
+            response = mcp_server.handle(message)
             if response is not None:
                 responses.append(response)
         if not responses:
-            self._send_json(202, None, include_session=True)
+            self._send_json(202, None, include_session=True, session_id=session_id)
             return
         if isinstance(parsed, list):
-            self._send_json(200, responses, include_session=True)
+            self._send_json(200, responses, include_session=True, session_id=session_id)
         else:
-            self._send_json(200, responses[0], include_session=True)
+            self._send_json(200, responses[0], include_session=True, session_id=session_id)
 
     def do_DELETE(self) -> None:
-        """Terminate the current MCP session (old session id becomes invalid)."""
+        """Terminate one MCP session; other sessions stay alive."""
         if not self._path_ok() or not self._check_origin():
             return
         provided = self.headers.get("Mcp-Session-Id")
-        if provided != self.server.session_id:
-            self._send_json(404, {"error": {"code": -32600, "message": "Unknown Mcp-Session-Id"}})
+        if not provided:
+            self._send_json(
+                400,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32600, "message": "Missing Mcp-Session-Id header"},
+                },
+            )
             return
-        self.server.session_id = uuid.uuid4().hex
+        entry = self.server.get_session(provided)
+        if entry is None:
+            self._send_json(
+                404,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32600, "message": "Unknown Mcp-Session-Id"},
+                },
+            )
+            return
+        tenant, _mcp = entry
+        requested_tenant = (self.headers.get("X-Dashanan-Tenant") or "").strip() or None
+        if requested_tenant is not None and requested_tenant != tenant:
+            self._send_json(
+                403,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32600, "message": "tenant does not match session"},
+                },
+            )
+            return
+        self.server.delete_session(provided)
         self._send_json(200, None)
 
     def do_GET(self) -> None:
@@ -246,15 +365,23 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
 
 
 def build_http_server(
-    mcp: Any, host: str = "127.0.0.1", port: int = 8765
+    mcp: Any,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    tenant_ids: Sequence[str] | None = None,
 ) -> MCPHTTPServer:
     """Create (but do not start) the Streamable HTTP server for one MCP handler."""
-    return MCPHTTPServer((host, port), mcp)
+    return MCPHTTPServer((host, port), mcp, tenant_ids=tenant_ids)
 
 
-def serve_http(mcp: Any, host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve_http(
+    mcp: Any,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    tenant_ids: Sequence[str] | None = None,
+) -> None:
     """Serve the MCP handler over Streamable HTTP until interrupted."""
-    server = build_http_server(mcp, host=host, port=port)
+    server = build_http_server(mcp, host=host, port=port, tenant_ids=tenant_ids)
     try:
         server.serve_forever()
     finally:

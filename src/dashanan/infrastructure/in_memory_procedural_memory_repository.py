@@ -308,3 +308,9 @@ class InMemoryProceduralMemoryRepository(ZoneRepository, ProcedureRepositoryPort
         """
         if not value.strip():
             raise ValueError(f"{name} must not be blank")
+
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id holding at least one procedure."""
+        with self._guard:
+            return frozenset(tenant for tenant, _sig in self._procedures)
+

@@ -602,6 +602,11 @@ class InMemorySemanticRepository:
         if not tenant_id.strip():
             raise ValueError("tenant_id is required for every Semantic zone query")
 
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id with a semantic edge or general fact."""
+        tenants = {tenant for tenant, _edge in self._edges}
+        tenants.update(tenant for tenant, _fact in self._facts)
+        return frozenset(tenants)
 
 class InMemoryProvenanceRepository:
     """Shape A Zone 7 adapter: append-only provenance chain held in memory."""
@@ -817,6 +822,9 @@ class InMemoryManifestRepository:
         if not tenant_id.strip():
             raise ValueError("tenant_id is required for every Zone 8 manifest query")
 
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id present in the manifest."""
+        return frozenset(tenant for tenant, _item in self._rows)
 
 def _task_tokens(task: str | None) -> frozenset[str]:
     """Lowercase whitespace tokens of a task string, empty when absent.
@@ -886,3 +894,9 @@ class InMemoryConsolidationZoneRepository:
                 )
             )
         return items
+
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id present in the backing manifest."""
+        lister = getattr(self._manifest, "tenants", None)
+        return frozenset(lister()) if callable(lister) else frozenset()
+

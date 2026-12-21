@@ -469,6 +469,10 @@ class EntityMemoryRepository(ZoneRepository):
         if not value.strip():
             raise ValueError(f"{name} must not be blank")
 
+    def tenants(self) -> frozenset[str]:
+        """Return every tenant id that has entity state in this repository."""
+        with self._tenant_locks_guard:
+            return frozenset(self._tenant_locks)
 
 def _serialize_attributes(record: EntityRecord) -> str:
     """Render `record`'s attributes as a deterministic JSON object string.

@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.11, 2026-12-21)
+# Production readiness checklist (v0.4.12, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,14 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.12 additions
+- [x] Zone 6 rebuilds from owning zones (episodic/semantic/procedural/entity/consolidation)
+  for explicit reindex and lifecycle maintenance; SQLite derived cache reloads on restart.
+- [x] Streamable HTTP per-session `Mcp-Session-Id` table + multi-tenant allowlist/header
+  routing with cross-tenant 403 enforcement.
+- [x] MCP idempotency file lock + re-read/merge + unique temp atomic replace.
+- [x] E2E demo uses MCP `memory_ask`; pyproject console scripts `dashanan-mcp`/`dashanan-api`.
 
 ## v0.4.11 additions
 - [x] MCP `memory_ask`: recall + configured chat provider (`DASHANAN_CHAT_URL`, falling

@@ -34,9 +34,14 @@ from dashanan.domain.provenance_record import (
     SourceType,
 )
 from dashanan.domain.semantic_memory import GeneralFact, SemanticEdge, SemanticState
+from dashanan.domain.vector_entry import VectorQuantization
 from dashanan.domain.working_item import WorkingItem
 from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
+from dashanan.infrastructure.hybrid_retrieval_index_repository import (
+    DEFAULT_CANDIDATE_K,
+    HybridRetrievalIndexRepository,
+)
 from dashanan.infrastructure.in_memory_procedural_memory_repository import (
     InMemoryProceduralMemoryRepository,
 )
@@ -188,6 +193,12 @@ class _SqliteDatabase:
                 "CREATE TABLE IF NOT EXISTS working_items ("
                 "tenant_id TEXT NOT NULL, session_id TEXT NOT NULL, item_id TEXT NOT NULL, "
                 "data TEXT NOT NULL, PRIMARY KEY (tenant_id, session_id, item_id))"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS vector_index ("
+                "tenant_id TEXT NOT NULL, item_id TEXT NOT NULL, source_zone TEXT NOT NULL, "
+                "text TEXT NOT NULL, vector TEXT NOT NULL, model_id TEXT NOT NULL, "
+                "updated_at TEXT, PRIMARY KEY (tenant_id, item_id))"
             )
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS episode_access ("
@@ -521,6 +532,85 @@ class SqliteEntityMemoryRepository(EntityMemoryRepository):
             (tenant_id, entity_id),
         )
         return removed
+
+
+class SqliteHybridRetrievalIndexRepository(HybridRetrievalIndexRepository):
+    """Durable derived Zone 6 cache reloaded on restart; still rebuildable from sources."""
+
+    def __init__(
+        self,
+        path: str | Path,
+        vector_index: Any,
+        lexical_index: Any,
+        candidate_k: int = DEFAULT_CANDIDATE_K,
+    ) -> None:
+        """Open the database, compose the hybrid index and reload cached entries."""
+        self._db = _SqliteDatabase(path)
+        HybridRetrievalIndexRepository.__init__(
+            self, vector_index=vector_index, lexical_index=lexical_index, candidate_k=candidate_k
+        )
+        rows = self._db.query(
+            "SELECT tenant_id, item_id, source_zone, text, vector, model_id, updated_at "
+            "FROM vector_index ORDER BY rowid"
+        )
+        for tenant_id, item_id, raw_zone, text, raw_vector, model_id, raw_updated in rows:
+            updated_at = datetime.fromisoformat(raw_updated) if raw_updated else None
+            HybridRetrievalIndexRepository.index_item(
+                self,
+                tenant_id=str(tenant_id),
+                item_id=str(item_id),
+                source_zone=ZoneId(str(raw_zone)),
+                text=str(text),
+                vector=tuple(float(value) for value in json.loads(raw_vector)),
+                model_id=str(model_id),
+                updated_at=updated_at,
+            )
+
+    def index_item(
+        self,
+        tenant_id: str,
+        item_id: str,
+        source_zone: ZoneId,
+        text: str,
+        vector: tuple[float, ...],
+        model_id: str,
+        quantization: VectorQuantization = VectorQuantization.FLOAT32,
+        updated_at: datetime | None = None,
+    ) -> None:
+        """Index in memory then persist the derived row for fast restart recovery."""
+        HybridRetrievalIndexRepository.index_item(
+            self,
+            tenant_id=tenant_id,
+            item_id=item_id,
+            source_zone=source_zone,
+            text=text,
+            vector=vector,
+            model_id=model_id,
+            quantization=quantization,
+            updated_at=updated_at,
+        )
+        self._db.execute(
+            "INSERT OR REPLACE INTO vector_index"
+            "(tenant_id, item_id, source_zone, text, vector, model_id, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                tenant_id,
+                item_id,
+                source_zone.value,
+                text,
+                json.dumps(list(vector)),
+                model_id,
+                updated_at.isoformat() if updated_at is not None else None,
+            ),
+        )
+
+    def delete_item(self, tenant_id: str, item_id: str) -> None:
+        """Delete from memory and from the SQLite cache."""
+        HybridRetrievalIndexRepository.delete_item(self, tenant_id, item_id)
+        self._db.execute(
+            "DELETE FROM vector_index WHERE tenant_id = ? AND item_id = ?",
+            (tenant_id, item_id),
+        )
 
 
 class SqliteSubjectToItemIndex(InMemorySubjectToItemIndex):

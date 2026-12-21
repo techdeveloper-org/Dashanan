@@ -105,6 +105,7 @@ from dashanan.application.shape_a_lifecycle import worker_from_env
 from dashanan.application.unified_subject_erasure_orchestrator import (
     UnifiedSubjectErasureOrchestrator,
 )
+from dashanan.application.zone6_projection import rebuild_zone6_from_sources
 from dashanan.domain.entity_ownership_specification import (
     CandidateFact,
     GeneralFactRouting,
@@ -1412,38 +1413,14 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 st.AdminJobEntry(job_id=job_id, status="running", progress=0.0)
             )
             try:
-                index = ctx.shape_a_retrieval_index
-                snapshot = index.catalog_snapshot(tenant_id)
-                episodes = {
-                    episode.episode_id: episode
-                    for episode in ctx.shape_a_episodic.all_episodes(tenant_id)
-                }
-                reindexed = 0
-                for entry in snapshot:
-                    source_zone = entry["source_zone"]
-                    if source_zone is ZoneId.EPISODIC or str(source_zone) == "2-episodic":
-                        episode = episodes.get(entry["item_id"])
-                        if episode is None or episode.state.value == "archived":
-                            index.delete_item(tenant_id, entry["item_id"])
-                            continue
-                    vector = tuple(
-                        provider.embed_text(
-                            entry["text"], embedding_residency=residency, tenant_id=tenant_id
-                        )
-                    )
-                    index.index_item(
-                        tenant_id=tenant_id,
-                        item_id=entry["item_id"],
-                        source_zone=source_zone,
-                        text=entry["text"],
-                        vector=vector,
-                        model_id=str(getattr(provider, "model_id", "unknown")),
-                        updated_at=entry["updated_at"],
-                    )
-                    reindexed += 1
+                outcome = rebuild_zone6_from_sources(
+                    ctx, tenant_id=tenant_id, force=True, fail_on_error=True
+                )
                 registry = getattr(ctx, "metrics_registry", None)
                 if registry is not None:
-                    registry.set_gauge("dashanan_reindex_items", float(reindexed))
+                    registry.set_gauge(
+                        "dashanan_reindex_items", float(outcome["reindexed"])
+                    )
                 admin_job_store.record(
                     st.AdminJobEntry(job_id=job_id, status="succeeded", progress=1.0)
                 )
