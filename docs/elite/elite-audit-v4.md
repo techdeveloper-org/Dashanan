@@ -82,3 +82,23 @@ were missing or partial in v0.4.6 and were closed in this round.
 7. **Erasure attribution**: writes also attribute items via `entity_refs` subject roles
    (including offline Zone 3/5 writes) and MCP `memory_remember` accepts an optional
    `subject_id`; both tested through the offline erasure cascade.
+
+
+## Follow-up round 7 (v0.4.9): platform/dependency constraints eased
+
+- **f_cap telemetry threshold is operator-configurable**:
+  `DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE` (default 30, >= 1) and
+  `DASHANAN_F_CAP_TELEMETRY_CACHE_SECONDS` (default 30) control when telemetry drives f_cap;
+  a small read sample can drive it when configured (test with threshold 1 -> f_cap 3).
+- **Redis L2 auto-detection is on by default**: the reachability probe now performs a real
+  SET/GET round-trip (a plain PING can succeed on a password-protected server whose commands
+  then fail with NOAUTH); `DASHANAN_REDIS_AUTO=0` disables it, `DASHANAN_REDIS_AUTO_URL`/
+  `DASHANAN_REDIS_URL` override the target. Unit tests opt out via `tests/conftest.py` so they
+  stay deterministic; live Redis tests cover both default-on and disabled paths.
+- **hnswlib install without a compiler**: upstream `hnswlib-0.8.0-cp313-cp313-win_amd64.whl`
+  is vendored under `vendor/wheels/`; `scripts/install_hnswlib.py` (and `.ps1`) installs the
+  matching wheel first, falls back to a source build, and otherwise reports the pure-Python
+  HNSW fallback. Verified wheel presence in tests.
+- **Erasure attribution contract documented and tested**: `provenance.subject_id` now carries an
+  OpenAPI description explaining it is the erasure-attribution link; a write with no subject
+  link is explicitly asserted to survive subject erasure (never guessed).

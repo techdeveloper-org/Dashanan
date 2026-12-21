@@ -9,6 +9,7 @@ append; the lifecycle sweep re-schedules live items and runs the engine sweep.
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import replace
 from typing import Any
@@ -134,6 +135,12 @@ class ShapeARotationRuntime:
         self._explicit_f_cap = f_cap
         self._default_max_age = max_age_seconds
         self._telemetry_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        raw_min = os.environ.get("DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE", "").strip()
+        self._min_telemetry_sample = int(raw_min) if raw_min else MIN_F_CAP_TELEMETRY_SAMPLE
+        if self._min_telemetry_sample < 1:
+            raise ValueError("DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE must be >= 1")
+        raw_cache = os.environ.get("DASHANAN_F_CAP_TELEMETRY_CACHE_SECONDS", "").strip()
+        self._telemetry_cache_seconds = float(raw_cache) if raw_cache else F_CAP_TELEMETRY_CACHE_SECONDS
         self._scheduling_clock = _SchedulingClock(context)
         self._engine = RotationEngine(
             transition_port=ShapeAEpisodicTransitionPort(context.shape_a_episodic),
@@ -175,7 +182,7 @@ class ShapeARotationRuntime:
             return {"f_cap": int(cfg.f_cap), "source": "config"}
         now = time.monotonic()
         cached = self._telemetry_cache.get(tenant_id)
-        if cached is not None and now - cached[0] < F_CAP_TELEMETRY_CACHE_SECONDS:
+        if cached is not None and now - cached[0] < self._telemetry_cache_seconds:
             stats = cached[1]
         else:
             sampler = getattr(self._context.shape_a_episodic, "access_count_sample", None)
@@ -189,7 +196,7 @@ class ShapeARotationRuntime:
             self._telemetry_cache[tenant_id] = (now, stats)
         if (
             stats.get("suggested_f_cap") is not None
-            and int(stats.get("sample_size", 0)) >= MIN_F_CAP_TELEMETRY_SAMPLE
+            and int(stats.get("sample_size", 0)) >= self._min_telemetry_sample
             and int(stats.get("max", 1)) > 1
         ):
             return {

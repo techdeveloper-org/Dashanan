@@ -92,6 +92,7 @@ def test_offline_erasure_cascade_removes_subject_across_all_local_zones(tmp_path
     with TestClient(app) as client:
         subject_item, _subject_session = _write(client, "subject secret fact", _SUBJECT)
         other_item, _other_session = _write(client, "unrelated fact", "subj-other")
+        unlinked_item, _unlinked_session = _write(client, "unlinked fact")
         working_subject, working_session = _write(client, "working secret", _SUBJECT, hint="working")
         # Direct seeds for semantic, entity, procedural and Zone 8.
         ctx.shape_a_semantic.insert_edge(
@@ -177,6 +178,7 @@ def test_offline_erasure_cascade_removes_subject_across_all_local_zones(tmp_path
     episode_ids = {e.episode_id for e in ctx.shape_a_episodic.all_episodes(_TENANT)}
     assert subject_item not in episode_ids
     assert other_item in episode_ids
+    assert unlinked_item in episode_ids  # rows with no subject link are never guessed
     assert ctx.working_repository.get(_TENANT, working_session, working_subject) is None
     remaining_working = ctx.working_repository.fetch(
         ZoneQuery(
@@ -206,3 +208,13 @@ def test_offline_erasure_cascade_removes_subject_across_all_local_zones(tmp_path
     assert ctx.shape_a_subject_index.items_for_subject(_TENANT, _SUBJECT) == ()
     # Provenance chain remains intact and verifiable for the erased item.
     assert ctx.shape_a_provenance.find_by_item_id(_TENANT, subject_item)
+
+
+def test_provenance_subject_id_is_documented_for_erasure_attribution() -> None:
+    """OpenAPI schema documents subject_id as the erasure-attribution contract."""
+    from dashanan.api import schemas as sc
+
+    schema = sc.ProvenanceWriteBlock.model_json_schema()
+    description = schema["properties"]["subject_id"].get("description", "")
+    assert "erasure" in description.lower()
+    assert "subject" in description.lower()

@@ -478,7 +478,7 @@ def build_app_context(
     from dashanan.application.shape_a_rotation import ShapeARotationRuntime
 
     redis_url = os.environ.get("DASHANAN_REDIS_URL", "").strip()
-    if not redis_url and os.environ.get("DASHANAN_REDIS_AUTO", "0").strip() == "1":
+    if not redis_url and os.environ.get("DASHANAN_REDIS_AUTO", "1").strip() != "0":
         candidate = os.environ.get(
             "DASHANAN_REDIS_AUTO_URL", "redis://127.0.0.1:6379/0"
         ).strip()

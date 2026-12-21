@@ -98,10 +98,24 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _drain_declared_body(self) -> None:
+        """Discard a declared request body so the client reads the error response."""
+        try:
+            remaining = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            remaining = 0
+        while remaining > 0:
+            chunk = self.rfile.read(min(65536, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+
     def _check_origin(self) -> bool:
         """Reject non-loopback Origin headers; return False after answering 403."""
         if _origin_allowed(self.headers.get("Origin")):
             return True
+        if self.command == "POST":
+            self._drain_declared_body()
         self._send_json(403, {"error": {"code": -32600, "message": "origin not allowed"}})
         return False
 
@@ -139,6 +153,8 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
     def _path_ok(self) -> bool:
         """True when the request targets /mcp."""
         if self.path.split("?", 1)[0].rstrip("/") != MCP_PATH:
+            if self.command == "POST":
+                self._drain_declared_body()
             self._send_json(404, {"error": {"code": -32600, "message": "not found"}})
             return False
         return True
@@ -148,6 +164,7 @@ class _MCPRequestHandler(BaseHTTPRequestHandler):
         if not self._path_ok() or not self._check_origin():
             return
         if not _accept_allowed(self.headers.get("Accept")):
+            self._drain_declared_body()
             self._send_json(
                 406, {"error": {"code": -32600, "message": "Accept must allow application/json"}}
             )

@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.8, 2026-12-20)
+# Production readiness checklist (v0.4.9, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -49,7 +49,7 @@ Every line was verified by a test, a command or a measured run in this repo.
   pure-Python HNSW fallback and SwitchingVectorIndex (flat < 10,000 per tenant, HNSW at/above)
 
 ## Quality gates
-- [x] Full suite with Docker + Redis 7: 2105 passed, 0 skipped, 0 failed
+- [x] Full suite with Docker + Redis 7: 2109 passed, 0 skipped, 0 failed
 - [x] Hypothesis property tests (score range, cosine bounds, rotation, isolation)
 - [x] AST layering fitness test (domain never imports infrastructure/api/mcp)
 - [x] mypy strict: 0 issues in 112 source files
@@ -91,3 +91,11 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.9 additions
+- [x] f_cap telemetry threshold/cache env-configurable (`DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE`).
+- [x] Redis L2 auto-detection on by default with a SET/GET round-trip probe
+  (`DASHANAN_REDIS_AUTO=0` disables; tests opt out via conftest).
+- [x] Vendored upstream `hnswlib-0.8.0-cp313-cp313-win_amd64.whl` + `scripts/install_hnswlib.py/.ps1`.
+- [x] `provenance.subject_id` OpenAPI description + explicit test that unlinked rows survive
+  subject erasure (attribution contract).

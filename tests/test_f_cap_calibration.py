@@ -168,3 +168,22 @@ def test_runtime_f_cap_explicit_config_and_explicit_param_override_telemetry() -
     assert config_resolution == {"f_cap": 77, "source": "config"}
     explicit_runtime = ShapeARotationRuntime(ctx, f_cap=42)
     assert explicit_runtime.f_cap_resolution("t1") == {"f_cap": 42, "source": "explicit"}
+
+
+def test_runtime_f_cap_threshold_is_env_configurable(monkeypatch) -> None:
+    """DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE=1 lets a tiny read sample drive f_cap."""
+    from dashanan.api.composition import build_app_context
+
+    monkeypatch.setenv("DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE", "1")
+    ctx = build_app_context(
+        tenant_credential_signing_key=bytes(range(32, 64)),
+        jwt_signing_key=bytes(range(32)),
+        postgres_pool=None,
+    )
+    ctx.shape_a_episodic.append(_episode(0))
+    ctx.shape_a_episodic.record_access("t1", "ep-0")
+    ctx.shape_a_episodic.record_access("t1", "ep-0")
+    resolution = ctx.episodic_rotation_runtime.f_cap_resolution("t1")
+    assert resolution["source"] == "telemetry"
+    assert resolution["telemetry_sample"] == 1
+    assert resolution["f_cap"] == 3

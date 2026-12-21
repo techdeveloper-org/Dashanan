@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.9] - 2026-12-21
+
+### Platform/dependency constraints eased
+
+- **f_cap telemetry configurable**: `DASHANAN_F_CAP_TELEMETRY_MIN_SAMPLE` (default 30, >= 1)
+  and `DASHANAN_F_CAP_TELEMETRY_CACHE_SECONDS` (default 30); small read samples can drive the
+  adaptive f_cap when configured.
+- **Redis L2 auto-detection on by default** with a real SET/GET round-trip probe (rejects
+  password-protected servers that answer PING but reject commands); `DASHANAN_REDIS_AUTO=0`
+  disables; `tests/conftest.py` opts unit tests out for determinism; builtin RESP client still
+  removes the redis-py requirement.
+- **hnswlib offline install**: vendored upstream `hnswlib-0.8.0-cp313-cp313-win_amd64.whl`
+  under `vendor/wheels/`, plus `scripts/install_hnswlib.py` / `.ps1` (vendored wheel ->
+  source build -> pure-Python fallback message); wheel presence tested.
+- **Erasure attribution contract**: `provenance.subject_id` carries an OpenAPI description as
+  the attribution link; test asserts unlinked rows are never erased by a subject cascade.
+- **MCP HTTP early rejections drain the request body** (403 origin / 406 Accept / 404 path) so
+  Windows clients read the error response instead of hitting a connection-reset race.
+- Version 0.4.9.
+- **Full suite (Docker + Redis 7): 2109 passed, 0 skipped, 0 failed** in 441.79 s; mypy
+  strict 0 issues (121 files); ruff clean.
+
 ## [0.4.8] - 2026-12-20
 
 ### Residual audit-v4 partials closed

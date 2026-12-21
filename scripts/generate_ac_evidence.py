@@ -78,7 +78,7 @@ listed as a gap at the bottom.
 ## Suite snapshot
 
 - Command: `python -m pytest tests -q` (Docker Desktop daemon running)
-- Last recorded result (v0.4.8): **2105 passed, 0 skipped, 0 failed** in 419.12 s (Redis L2 live tests included).
+- Last recorded result (v0.4.9): **2109 passed, 0 skipped, 0 failed** in 441.79 s (Redis L2 live tests included).
 - Without Docker: `python -m pytest tests -q --ignore=tests/integration`
   previously recorded 1734 passed, 34 skipped (skips were Docker-gated).
 
@@ -120,6 +120,8 @@ listed as a gap at the bottom.
 | Real /metrics + live 8-zone /readyz probes | `api/metrics.py`, `MetricsMiddleware`, `tests/test_elite_v3_fixes.py` |
 | Embedding dimension checks + cosine calibration (live: -0.0755/0.4468) | `tests/test_elite_v3_fixes.py`, `scripts/calibrate_embeddings.py` |
 | Float32 numpy cache + memory footprint | `scripts/bench_vector_index.py` (10k: cache 15,078 KB, p50 2.589 ms) |
+| vendored hnswlib 0.8.0 wheel + installer | `vendor/wheels/hnswlib-0.8.0-cp313-cp313-win_amd64.whl`, `scripts/install_hnswlib.py/.ps1` |
+| Redis auto-detect default + round-trip probe; f_cap threshold env | `tests/test_redis_l2_cache.py` (11), `tests/conftest.py`, `tests/test_f_cap_calibration.py` |
 | hnswlib provenance | `hnsw_backend_info()` -> provider upstream `hnswlib` 0.8.0 built from source with MSVC, `hnswlib.cp313-win_amd64.pyd`, `tests/test_hnsw_optional.py` |
 | Real per-term `score:explain` + API audit middleware | `tests/test_ac018_ac019_ac020.py`, `tests/test_api_security_elite.py` (audit test) |
 | HNSW C++ backend via chroma-hnswlib 0.7.6 | `tests/test_hnsw_optional.py` (hnsw_backend() == hnswlib) |

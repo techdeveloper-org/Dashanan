@@ -13,6 +13,7 @@ import json
 import logging
 import random
 import socket
+import uuid
 from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlparse
@@ -164,9 +165,16 @@ class _MiniRedisClient:
 
 
 def redis_reachable(url: str, timeout: float = 0.2) -> bool:
-    """Return True when a Redis server answers PING at ``url``."""
+    """Return True only when a Redis server completes a SET/GET round-trip at ``url``.
+
+    A plain PING can succeed against a password-protected server that would
+    reject every later command with NOAUTH; a real write/read round-trip
+    verifies the configured credentials and database actually work.
+    """
+    probe_key = f"{KEY_PREFIX}probe:{uuid.uuid4().hex}"
     try:
-        return bool(_MiniRedisClient(url, timeout=timeout).ping())
+        client = _MiniRedisClient(url, timeout=timeout)
+        return bool(client.set(probe_key, "1", px=500) and client.get(probe_key) == "1")
     except Exception:  # noqa: BLE001 -- probe must never raise
         return False
 

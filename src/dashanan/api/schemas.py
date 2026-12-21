@@ -38,7 +38,14 @@ class ProvenanceWriteBlock(BaseModel):
     source_refs: list[str] = Field(default_factory=list)
     importance: float | None = None
     purpose: str
-    subject_id: str | None = None
+    subject_id: str | None = Field(
+        default=None,
+        description=(
+            "DPDP data-subject id. Supply it on writes that contain a subject's data so a "
+            "subject erasure cascade can attribute and remove the item; rows written without "
+            "any subject link cannot be attributed to a subject."
+        ),
+    )
     retrieval_context_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 

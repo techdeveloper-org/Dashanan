@@ -122,3 +122,13 @@ def test_hnsw_backend_info_reports_compiled_provider_or_fallback() -> None:
     assert info["required_api_present"] is True
     assert info["provider"] in {"chroma-hnswlib", "hnswlib"}
     assert info["provider_version"]
+
+
+def test_vendored_hnswlib_wheel_is_present_for_cp313_windows() -> None:
+    """The upstream hnswlib 0.8.0 cp313-win_amd64 wheel is vendored for offline install."""
+    from pathlib import Path
+
+    wheel_dir = Path(__file__).resolve().parents[1] / "vendor" / "wheels"
+    wheels = sorted(wheel_dir.glob("hnswlib-0.8.0-*.whl"))
+    assert wheels, "vendor/wheels/hnswlib-0.8.0-*.whl is missing"
+    assert any("win_amd64" in wheel.name for wheel in wheels)

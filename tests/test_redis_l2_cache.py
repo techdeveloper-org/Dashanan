@@ -228,13 +228,13 @@ def test_builtin_resp_client_works_without_redis_py(monkeypatch) -> None:
 
 
 @requires_redis
-def test_redis_auto_detection_selects_redis_when_reachable(monkeypatch) -> None:
-    """Without DASHANAN_REDIS_URL, a reachable local Redis is auto-detected."""
+def test_redis_auto_detection_is_on_by_default_when_reachable(monkeypatch) -> None:
+    """Without DASHANAN_REDIS_URL or explicit disable, a reachable Redis is auto-detected."""
     from dashanan.api.app import create_app
     from dashanan.api.composition import build_app_context
 
     monkeypatch.delenv("DASHANAN_REDIS_URL", raising=False)
-    monkeypatch.setenv("DASHANAN_REDIS_AUTO", "1")
+    monkeypatch.delenv("DASHANAN_REDIS_AUTO", raising=False)
     monkeypatch.setenv("DASHANAN_REDIS_AUTO_URL", _LIVE_URL)
     ctx = build_app_context(
         tenant_credential_signing_key=bytes(range(32, 64)),
@@ -263,12 +263,12 @@ def test_redis_auto_detection_falls_back_to_in_process_when_unreachable(monkeypa
 
 
 @requires_redis
-def test_redis_auto_detection_is_opt_in_by_default(monkeypatch) -> None:
-    """Without DASHANAN_REDIS_URL or DASHANAN_REDIS_AUTO=1 the in-process cache is used."""
+def test_redis_auto_detection_can_be_disabled(monkeypatch) -> None:
+    """DASHANAN_REDIS_AUTO=0 keeps the in-process cache even when Redis is reachable."""
     from dashanan.api.composition import build_app_context
 
     monkeypatch.delenv("DASHANAN_REDIS_URL", raising=False)
-    monkeypatch.delenv("DASHANAN_REDIS_AUTO", raising=False)
+    monkeypatch.setenv("DASHANAN_REDIS_AUTO", "0")
     monkeypatch.setenv("DASHANAN_REDIS_AUTO_URL", _LIVE_URL)
     ctx = build_app_context(
         tenant_credential_signing_key=bytes(range(32, 64)),
@@ -277,3 +277,14 @@ def test_redis_auto_detection_is_opt_in_by_default(monkeypatch) -> None:
     )
     assert isinstance(ctx.assembled_context_cache, AssembledContextCache)
     assert not isinstance(ctx.assembled_context_cache, RedisAssembledContextCache)
+
+
+@requires_redis
+def test_redis_reachable_probe_requires_working_credentials() -> None:
+    """The reachability probe fails when AUTH credentials do not work (round-trip check)."""
+    from dashanan.infrastructure.redis_assembled_context_cache import redis_reachable
+
+    assert redis_reachable(_LIVE_URL, timeout=1.0) is True
+    hostport = _LIVE_URL.split("://", 1)[1]
+    assert redis_reachable(f"redis://:wrongpass@{hostport}", timeout=1.0) is False
+    assert redis_reachable("redis://127.0.0.1:1/0", timeout=0.2) is False
