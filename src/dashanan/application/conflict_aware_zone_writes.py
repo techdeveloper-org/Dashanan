@@ -234,6 +234,8 @@ class ConflictAwareSemanticRepository:
         """Delegate generic ZoneRepository fetch to the wrapped SQL read helper."""
         fetch = getattr(self._semantic_repository, "_fetch_items", None)
         if fetch is None:
+            fetch = getattr(self._semantic_repository, "fetch", None)
+        if fetch is None:
             return []
         return list(fetch(query))
 

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dashanan-memory": {
+      "command": "python",
+      "args": ["-m", "dashanan.mcp"],
+      "env": {
+        "PYTHONPATH": "src",
+        "DASHANAN_EMBEDDING_URL": "http://127.0.0.1:11434"
+      }
+    }
+  }
+}

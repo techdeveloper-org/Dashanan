@@ -25,7 +25,7 @@
 
 ## Claude Code registration
 
-Project `.mcp.json` (or `~/.claude/settings.json` `mcpServers` block):
+The repository ships a ready `.mcp.json` (same shape as the user `~/.claude/settings.json` `mcpServers` block):
 
 ```json
 {

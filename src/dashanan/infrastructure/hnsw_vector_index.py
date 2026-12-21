@@ -231,6 +231,7 @@ class HnswVectorIndex:
         self._item_to_id: dict[str, dict[str, int]] = {}
         self._next_label: dict[str, int] = {}
         self._vectors: dict[str, dict[str, tuple[float, ...]]] = {}
+        self._entries: dict[str, dict[str, VectorEntry]] = {}
 
     def _ensure_index(self, tenant_id: str, dimension: int) -> Any:
         """Create the tenant's index on first use (fixed dimension per tenant)."""
@@ -258,6 +259,7 @@ class HnswVectorIndex:
             self._item_to_id[tenant_id] = {}
             self._next_label[tenant_id] = 0
             self._vectors[tenant_id] = {}
+            self._entries[tenant_id] = {}
         return self._indices[tenant_id]
 
     def upsert(self, entry: VectorEntry) -> None:
@@ -275,6 +277,7 @@ class HnswVectorIndex:
         else:
             index.add(label, tuple(entry.vector))
         self._vectors[entry.tenant_id][entry.item_id] = tuple(entry.vector)
+        self._entries[entry.tenant_id][entry.item_id] = entry
 
     def search(self, tenant_id: str, query_vector: tuple[float, ...], top_k: int) -> list[str]:
         """Nearest-neighbour cosine search inside one tenant's graph."""
@@ -288,13 +291,31 @@ class HnswVectorIndex:
         if index is None:
             return []
         limit = min(top_k, len(self._vectors[tenant_id]))
-        if self._backend == "hnswlib":
-            labels, _distances = index.knn_query([list(query_vector)], k=limit)
-            raw_labels = [int(label) for label in labels[0]]
-        else:
-            raw_labels = index.search(tuple(query_vector), limit)
         id_map = self._id_to_item[tenant_id]
-        return [id_map[label] for label in raw_labels if label in id_map]
+        entries = self._entries[tenant_id]
+        candidates: list[tuple[float, float, str]] = []
+        if self._backend == "hnswlib":
+            labels, distances = index.knn_query([list(query_vector)], k=limit)
+            for label, distance in zip(labels[0], distances[0], strict=False):
+                item_id = id_map.get(int(label))
+                if item_id is None:
+                    continue
+                entry = entries[item_id]
+                timestamp = entry.updated_at.timestamp() if entry.updated_at else 0.0
+                candidates.append((float(distance), -timestamp, item_id))
+        else:
+            from dashanan.domain.vector_entry import cosine_similarity
+
+            for label in index.search(tuple(query_vector), limit):
+                item_id = id_map.get(label)
+                if item_id is None:
+                    continue
+                entry = entries[item_id]
+                distance = 1.0 - cosine_similarity(tuple(query_vector), entry.vector)
+                timestamp = entry.updated_at.timestamp() if entry.updated_at else 0.0
+                candidates.append((float(distance), -timestamp, item_id))
+        candidates.sort(key=lambda triple: (triple[0], triple[1], triple[2]))
+        return [item_id for _distance, _ts, item_id in candidates]
 
     def delete(self, tenant_id: str, item_id: str) -> None:
         """Remove one entry from the tenant's graph if present."""
@@ -310,6 +331,7 @@ class HnswVectorIndex:
                 index.remove(label)
             self._id_to_item[tenant_id].pop(label, None)
             self._vectors[tenant_id].pop(item_id, None)
+            self._entries[tenant_id].pop(item_id, None)
 
 
 class SwitchingVectorIndex:

@@ -1247,21 +1247,173 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ zones
 
-    def _zone_health(zone: ZoneId) -> str:
-        if zone in (ZoneId.EPISODIC, ZoneId.SEMANTIC, ZoneId.PROVENANCE, ZoneId.CONSOLIDATION):
-            return "healthy" if ctx.postgres_available else "degraded"
-        return "healthy"
+    def _zone_repository_for_requests(
+        zone: ZoneId,
+        episodic: Any,
+        semantic: Any,
+        provenance: Any,
+        manifest: Any,
+    ) -> Any:
+        if zone is ZoneId.WORKING:
+            return ctx.working_repository
+        if zone is ZoneId.PROCEDURAL:
+            return ctx.procedural_repository
+        if zone is ZoneId.ENTITY:
+            return ctx.entity_memory_repository
+        if zone is ZoneId.EPISODIC:
+            return episodic
+        if zone is ZoneId.SEMANTIC:
+            return semantic
+        if zone is ZoneId.RETRIEVAL_INDEX:
+            return ctx.shape_a_retrieval_index
+        if zone is ZoneId.PROVENANCE:
+            return provenance
+        if zone is ZoneId.CONSOLIDATION:
+            return manifest
+        return None
+
+    def _zone_item_count(
+        tenant_id: str,
+        zone: ZoneId,
+        episodic: Any,
+        semantic: Any,
+        provenance: Any,
+        manifest: Any,
+    ) -> int:
+        try:
+            if zone is ZoneId.WORKING:
+                repo = ctx.working_repository
+                sessions = repo.sessions() if callable(getattr(repo, "sessions", None)) else []
+                total = 0
+                for tenant, session in sessions:
+                    if tenant != tenant_id:
+                        continue
+                    items = repo.items_for_session(tenant, session, sweep_expired=False)
+                    total += len(items)
+                return total
+            if zone is ZoneId.RETRIEVAL_INDEX:
+                return len(ctx.shape_a_retrieval_index.catalog_snapshot(tenant_id))
+            if zone is ZoneId.CONSOLIDATION:
+                lister = getattr(manifest, "list_by_tenant", None)
+                if callable(lister):
+                    return len(lister(tenant_id))
+                return 0
+            repo = _zone_repository_for_requests(zone, episodic, semantic, provenance, manifest)
+            if repo is None:
+                return 0
+            lister = getattr(repo, "list_items", None)
+            if callable(lister):
+                return len(lister(tenant_id))
+            fetch = getattr(repo, "fetch", None)
+            if not callable(fetch) and zone is ZoneId.PROVENANCE:
+                from dashanan.infrastructure.sql_zone_repository_adapters import (
+                    SqlProvenanceZoneAdapter,
+                )
+
+                fetch = SqlProvenanceZoneAdapter(repo).fetch
+            if callable(fetch):
+                items = fetch(
+                    ZoneQuery(
+                        tenant_id=tenant_id,
+                        task=None,
+                        query_embedding=None,
+                        max_items=1_000_000,
+                        min_provenance_conf=0.0,
+                    )
+                )
+                return len(items)
+            return 0
+        except Exception:  # noqa: BLE001 -- zone counts report 0 on read failure
+            logger.warning("zone item count failed", extra={"zone": zone.value})
+            return 0
+
+    def _zone_health(
+        zone: ZoneId,
+        episodic: Any,
+        semantic: Any,
+        provenance: Any,
+        manifest: Any,
+    ) -> Literal["healthy", "degraded", "down"]:
+        repo = _zone_repository_for_requests(zone, episodic, semantic, provenance, manifest)
+        if repo is None:
+            return "down"
+        try:
+            if zone is ZoneId.CONSOLIDATION:
+                object_probe = getattr(
+                    getattr(ctx, "zone8_object_store", None), "is_available", None
+                )
+                if callable(object_probe) and not object_probe():
+                    return "down"
+            health_probe = getattr(repo, "is_available", None)
+            if callable(health_probe) and zone is ZoneId.WORKING:
+                return "healthy" if health_probe() else "down"
+            fetch = getattr(repo, "fetch", None)
+            if callable(fetch):
+                fetch(
+                    ZoneQuery(
+                        tenant_id="_zone_health",
+                        task=None,
+                        query_embedding=None,
+                        max_items=1,
+                        min_provenance_conf=0.0,
+                    )
+                )
+            elif zone is ZoneId.PROVENANCE:
+                from dashanan.infrastructure.sql_zone_repository_adapters import (
+                    SqlProvenanceZoneAdapter,
+                )
+
+                SqlProvenanceZoneAdapter(repo).fetch(
+                    ZoneQuery(
+                        tenant_id="_zone_health",
+                        task=None,
+                        query_embedding=None,
+                        max_items=1,
+                        min_provenance_conf=0.0,
+                    )
+                )
+            if (
+                callable(health_probe)
+                and zone is not ZoneId.WORKING
+                and not health_probe()
+            ):
+                return "down"
+            return "healthy"
+        except Exception:  # noqa: BLE001
+            return "down"
+
+    def _zone_capacity_utilization(tenant_id: str, zone: ZoneId, count: int) -> float:
+        entry = zone_config_store.get(tenant_id, zone)
+        if entry.capacity_cap <= 0:
+            return 0.0
+        return float(count) / float(entry.capacity_cap)
 
     @app.get("/zones", operation_id="listZones")
-    def list_zones(caller: Annotated[AuthenticatedCaller, Depends(admin_zones)]) -> Response:
-        summaries = [
-            sc.ZoneSummary(
-                zone=_DOMAIN_TO_WIRE_ZONE[z], health=_zone_health(z), item_count=0,  # type: ignore[arg-type]
-                capacity_utilization=0.0,
-                adapter_binding=zone_config_store.get(caller.tenant_id, z).adapter_binding,
+    def list_zones(
+        caller: Annotated[AuthenticatedCaller, Depends(admin_zones)],
+        episodic: Any = Depends(get_episodic_repository),
+        semantic: Any = Depends(get_semantic_repository),
+        provenance: Any = Depends(get_provenance_repository),
+        manifest: Any = Depends(get_manifest_repository),
+    ) -> Response:
+        summaries = []
+        for zone in ZoneId:
+            count = _zone_item_count(
+                caller.tenant_id, zone, episodic, semantic, provenance, manifest
             )
-            for z in ZoneId
-        ]
+            summaries.append(
+                sc.ZoneSummary(
+                    zone=_DOMAIN_TO_WIRE_ZONE[zone],
+                    health=_zone_health(zone, episodic, semantic, provenance, manifest),
+                    item_count=count,
+                    capacity_utilization=_zone_capacity_utilization(
+                        caller.tenant_id, zone, count
+                    ),
+                    adapter_binding=zone_config_store.get(
+                        caller.tenant_id, zone
+                    ).adapter_binding,
+                )
+            )
         return JSONResponse(
             status_code=200,
             content={"zones": [s.model_dump(mode="json") for s in summaries]},
@@ -1269,15 +1421,29 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
 
     @app.get("/zones/{zone}", operation_id="getZoneDetail")
     def get_zone_detail(
-        zone: str, caller: Annotated[AuthenticatedCaller, Depends(admin_zones)]
+        zone: str,
+        caller: Annotated[AuthenticatedCaller, Depends(admin_zones)],
+        episodic: Any = Depends(get_episodic_repository),
+        semantic: Any = Depends(get_semantic_repository),
+        provenance: Any = Depends(get_provenance_repository),
+        manifest: Any = Depends(get_manifest_repository),
     ) -> Response:
         domain_zone = _WIRE_TO_DOMAIN_ZONE.get(zone)
         if domain_zone is None:
             return _error(404, "NOT_FOUND", "unknown zone")
         entry = zone_config_store.get(caller.tenant_id, domain_zone)
+        count = _zone_item_count(
+            caller.tenant_id, domain_zone, episodic, semantic, provenance, manifest
+        )
         detail = sc.ZoneDetail(
-            zone=zone, health=_zone_health(domain_zone), item_count=0,  # type: ignore[arg-type]
-            capacity_utilization=0.0, adapter_binding=entry.adapter_binding,
+            zone=zone,
+            health=_zone_health(domain_zone, episodic, semantic, provenance, manifest),
+            item_count=count,
+            capacity_utilization=_zone_capacity_utilization(
+                caller.tenant_id, domain_zone, count
+            ),
+            adapter_binding=entry.adapter_binding,
+            rotation_stats={"item_count": float(count)},
         )
         return JSONResponse(status_code=200, content=detail.model_dump(mode="json"))
 
@@ -1314,11 +1480,80 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     def force_zone_sweep(
         zone: str, caller: Annotated[AuthenticatedCaller, Depends(admin_zones)]
     ) -> Response:
-        if zone not in _WIRE_TO_DOMAIN_ZONE:
+        domain_zone = _WIRE_TO_DOMAIN_ZONE.get(zone)
+        if domain_zone is None:
             return _error(404, "NOT_FOUND", "unknown zone")
         job_id = str(uuid.uuid4())
-        admin_job_store.record(st.AdminJobEntry(job_id=job_id, status="succeeded", progress=1.0))
-        return JSONResponse(status_code=202, content=sc.JobAccepted(job_id=job_id).model_dump(mode="json"))
+        admin_job_store.record(
+            st.AdminJobEntry(job_id=job_id, status="queued", progress=0.0)
+        )
+
+        def run_sweep() -> None:
+            admin_job_store.record(
+                st.AdminJobEntry(job_id=job_id, status="running", progress=0.0)
+            )
+            try:
+                from dashanan.application import shape_a_lifecycle as lifecycle
+
+                jobs: list[Callable[[], Any]] = []
+                if domain_zone is ZoneId.WORKING:
+                    jobs = [
+                        lifecycle.make_evict_expired_working_job(ctx),
+                        lifecycle.make_working_promotion_job(ctx),
+                    ]
+                elif domain_zone is ZoneId.EPISODIC:
+                    jobs = [
+                        lifecycle.make_episodic_rotation_sweep_job(ctx),
+                        lifecycle.make_episodic_fast_track_job(ctx),
+                        lifecycle.make_episodic_backstop_job(ctx),
+                    ]
+                elif domain_zone is ZoneId.RETRIEVAL_INDEX:
+                    jobs = [lifecycle.make_index_maintenance_job(ctx)]
+                elif domain_zone is ZoneId.PROVENANCE:
+                    jobs = [lifecycle.make_provenance_outbox_relay_job(ctx)]
+                else:
+                    repo = _zone_repository_for_requests(
+                        domain_zone,
+                        ctx.shape_a_episodic,
+                        ctx.shape_a_semantic_aware,
+                        ctx.shape_a_provenance,
+                        ctx.shape_a_manifest,
+                    )
+                    if repo is not None:
+                        fetch = getattr(repo, "fetch", None)
+                        if callable(fetch):
+                            fetch(
+                                ZoneQuery(
+                                    tenant_id=caller.tenant_id,
+                                    task="sweep",
+                                    query_embedding=None,
+                                    max_items=100,
+                                    min_provenance_conf=0.0,
+                                )
+                            )
+                for job in jobs:
+                    job()
+                admin_job_store.record(
+                    st.AdminJobEntry(job_id=job_id, status="succeeded", progress=1.0)
+                )
+            except Exception as exc:  # noqa: BLE001 -- job failure is reported via status
+                admin_job_store.record(
+                    st.AdminJobEntry(
+                        job_id=job_id,
+                        status="failed",
+                        progress=1.0,
+                        error_message=str(exc),
+                    )
+                )
+
+        try:
+            job_runner.submit(job_id, run_sweep)
+        except Exception as exc:  # noqa: BLE001
+            return _error(503, "SERVICE_DEGRADED", f"sweep queue unavailable: {exc}")
+        return JSONResponse(
+            status_code=202,
+            content=sc.JobAccepted(job_id=job_id).model_dump(mode="json"),
+        )
 
     @app.get("/zones/{zone}/items", operation_id="listZoneItems")
     def list_zone_items(

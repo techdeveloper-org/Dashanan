@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.15, 2026-12-21)
+# Production readiness checklist (v0.4.16, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,16 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.16 additions
+- [x] `/zones` and `/zones/{zone}` return real tenant item counts, capacity utilization and
+  real adapter health across Shape A stores / per-request Shape B SQL repositories.
+- [x] `forceZoneSweep` runs real lifecycle jobs (working/episodic/maintenance/provenance/
+  integrity) in the background via job runner with status polling.
+- [x] HNSW search enforces deterministic AC-023 tie-break on both compiled and pure-Python
+  backends.
+- [x] Root `.mcp.json` Claude Code registration present and verified by a real stdio
+  initialize test.
 
 ## v0.4.15 additions
 - [x] `/readyz` probes real adapter health (`is_available`) for vector/lexical indexes, Redis

@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.16] - 2026-12-21
+
+### Audit v11 fixes
+
+- `/zones` and `/zones/{zone}` now return real per-zone item counts (all 8 zones, Shape A
+  stores or per-request Shape B SQL repositories), capacity utilization, and real adapter
+  health (including Shape A healthy status and object-store check for consolidation).
+- `forceZoneSweep` now runs real background jobs: working eviction+promotion, episodic
+  rotation sweep+fast-track+backstop, Zone 6 index maintenance, provenance outbox relay,
+  integrity read sweep for remaining zones; failures surface on `/jobs/{id}`.
+- `HnswVectorIndex.search` enforces AC-023 deterministic tie-break (distance, newest
+  updated_at, lowest item_id) for both hnswlib and pure-Python HNSW backends.
+- Added root `.mcp.json` Claude Code registration file; MCP docs updated; test validates the
+  config and performs a real stdio initialize handshake.
+- Tests: `tests/test_audit_v11_fixes.py` (5 tests including both HNSW backends).
+- Full suite with Docker + live Postgres/Qdrant/OpenSearch/MinIO/Redis: **2176 passed,
+  0 skipped, 0 failed** in 315.07 s. Version 0.4.16.
+
 ## [0.4.15] - 2026-12-21
 
 ### Audit v10 fixes
