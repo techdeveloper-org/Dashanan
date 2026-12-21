@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.17, 2026-12-21)
+# Production readiness checklist (v0.4.18, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,11 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.18 additions
+- [x] MCP HTTP startup fails closed: non-loopback host or multi-tenant configuration
+  requires `DASHANAN_MCP_REQUIRE_AUTH=1` bearer JWT auth.
+- [x] Explicit uncheckpointed WAL file replay test for SQLite Shape A restart.
 
 ## v0.4.17 additions
 - [x] MCP audit log covers protocol methods/notifications/rejections/unknown methods and

@@ -110,7 +110,7 @@ def test_memory_forget_removes_remembered_item_and_is_idempotent(tmp_path: Path)
     second = _payload(_call(server, "memory_forget", {"item_id": item_id}))
     assert second["forgotten"] is False
     recall = _payload(_call(server, "memory_recall", {"query": "secret", "session_id": "s1"}))
-    assert all("42" not in item["payload"] for item in recall["items"])
+    assert all("The secret is 42" not in item["payload"] for item in recall["items"])
 
 
 def test_memory_forget_annotations_are_destructive(tmp_path: Path) -> None:

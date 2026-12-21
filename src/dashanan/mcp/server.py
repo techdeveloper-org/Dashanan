@@ -49,7 +49,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.17"
+SERVER_VERSION = "0.4.18"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -930,7 +930,18 @@ def main() -> None:
 
         host = os.environ.get("DASHANAN_MCP_HOST", "127.0.0.1").strip() or "127.0.0.1"
         port = int(os.environ.get("DASHANAN_MCP_PORT", "8765"))
+        loopback_hosts = {"127.0.0.1", "localhost", "::1", "[::1]"}
+        if host not in loopback_hosts and not require_auth:
+            raise RuntimeError(
+                "refusing to serve MCP HTTP on a non-loopback host without "
+                "DASHANAN_MCP_REQUIRE_AUTH=1"
+            )
         raw_tenants = os.environ.get("DASHANAN_MCP_TENANTS", "").strip()
+        if raw_tenants and not require_auth:
+            raise RuntimeError(
+                "DASHANAN_MCP_TENANTS requires DASHANAN_MCP_REQUIRE_AUTH=1 "
+                "for fail-closed multi-tenant authentication"
+            )
         tenant_ids: list[str] | None = None
         if raw_tenants:
             tenant_ids = [tenant_id] + [

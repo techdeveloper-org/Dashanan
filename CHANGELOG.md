@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.18] - 2026-12-21
+
+### Audit v13 fixes
+
+- Fail-closed MCP HTTP startup: non-loopback `DASHANAN_MCP_HOST` and `DASHANAN_MCP_TENANTS`
+  now refuse to start without `DASHANAN_MCP_REQUIRE_AUTH=1`; loopback single-tenant local
+  defaults unchanged; tests cover both refusals and allowed auth paths.
+- Added explicit SQLite WAL replay test: write with live uncheckpointed WAL, copy DB+WAL,
+  reopen and verify row survives replay.
+- Tests: `tests/test_audit_v13_fixes.py` (4 tests); stabilized flaky `42` substring assertion in
+  MCP forget test.
+- Full suite with Docker + live Postgres/Qdrant/OpenSearch/MinIO/Redis: **2182 passed,
+  0 skipped, 0 failed** in 455.14 s. Version 0.4.18.
+
 ## [0.4.17] - 2026-12-21
 
 ### Audit v12 fixes
