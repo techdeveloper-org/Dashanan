@@ -49,7 +49,7 @@ from dashanan.domain.zone import ZoneId
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_NAME = "dashanan-memory"
-SERVER_VERSION = "0.4.14"
+SERVER_VERSION = "0.4.15"
 
 _INDEXABLE_ZONES = frozenset(
     {
@@ -852,6 +852,9 @@ def build_mcp_ssl_context_from_env() -> Any:
 
 def main() -> None:
     """Entry point: build a Shape A context from the environment and serve stdio."""
+    from dashanan.infrastructure.structured_logging import configure_structured_logging
+
+    configure_structured_logging()
     tenant_credential_key = os.environ.get("DASHANAN_TENANT_CREDENTIAL_SIGNING_KEY", "").strip()
     jwt_key = os.environ.get("DASHANAN_JWT_SIGNING_KEY", "").strip()
     require_auth = os.environ.get("DASHANAN_MCP_REQUIRE_AUTH", "").strip().lower() in {

@@ -90,6 +90,8 @@ def test_live_s3_object_store_put_range_delete_and_errors(minio_server: dict[str
     payload = b"0123456789abcdefghijklmnopqrstuvwxyz"
     store.put_if_absent(blob_id, payload)
     store.put_if_absent(blob_id, payload)
+    store.put_if_absent(blob_id, b"different-bytes-must-not-overwrite")
+    assert store.get_range(blob_id, ByteRange(start=0, end=len(payload))) == payload
     assert store.get_range(blob_id, ByteRange(start=5, end=15)) == payload[5:15]
     assert store.get_range(blob_id, ByteRange(start=0, end=1)) == b"0"
     assert store.delete(blob_id) is True

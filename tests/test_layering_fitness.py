@@ -46,3 +46,21 @@ def test_domain_files_never_import_application_or_other_layers() -> None:
     top_level = {p.name for p in _SRC.iterdir() if p.is_dir() and not p.name.startswith("__")}
     unexpected = sorted(t for t in top_level if f"dashanan.{t}" not in allowed)
     assert unexpected == [], unexpected
+
+
+def test_layer_dependency_direction_is_enforced_for_every_layer() -> None:
+    """Inner layers never import outer layers (domain/application/infrastructure/api/mcp)."""
+    rules = {
+        "domain": ("application", "infrastructure", "api", "mcp"),
+        "application": ("api", "mcp"),
+        "infrastructure": ("api", "mcp"),
+        "api": ("mcp",),
+    }
+    violations: list[str] = []
+    for layer, banned in rules.items():
+        for path in sorted((_SRC / layer).glob("*.py")):
+            for module in _imported_modules(path):
+                for outer in banned:
+                    if module == f"dashanan.{outer}" or module.startswith(f"dashanan.{outer}."):
+                        violations.append(f"{layer}/{path.name} imports {module}")
+    assert violations == [], violations

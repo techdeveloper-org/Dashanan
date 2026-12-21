@@ -440,6 +440,19 @@ class HybridRetrievalIndexRepository:
         escaped_item_id = HybridRetrievalIndexRepository._escape_catalog_key_component(item_id)
         return f"{escaped_tenant_id}{_CATALOG_KEY_SEPARATOR}{escaped_item_id}"
 
+    def is_available(self) -> bool:
+        """Probe both underlying index adapters when they expose health checks."""
+        for index in (self._vector_index, self._lexical_index):
+            probe = getattr(index, "is_available", None)
+            if not callable(probe):
+                continue
+            try:
+                if not probe():
+                    return False
+            except Exception:  # noqa: BLE001 -- health probe failure means unavailable
+                return False
+        return True
+
     def tenants(self) -> frozenset[str]:
         """Return every tenant id present in the Zone 6 catalog."""
         with self._lock:

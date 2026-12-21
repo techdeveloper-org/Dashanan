@@ -1,4 +1,4 @@
-# Production readiness checklist (v0.4.14, 2026-12-21)
+# Production readiness checklist (v0.4.15, 2026-12-21)
 
 Every line was verified by a test, a command or a measured run in this repo.
 
@@ -91,6 +91,14 @@ Every line was verified by a test, a command or a measured run in this repo.
 - [x] Security headers middleware; one test per OWASP API Top 10 category.
 - [x] Erasure attribution via entity_refs subjects (offline Zone 3/5 writes work when
   retrieval_context_hash is supplied) and MCP `subject_id` argument.
+
+## v0.4.15 additions
+- [x] `/readyz` probes real adapter health (`is_available`) for vector/lexical indexes, Redis
+  working store, S3/local object store; 503 on unhealthy external dependencies.
+- [x] S3 `put_if_absent` never overwrites existing blob ids (HEAD + If-None-Match `*`).
+- [x] `ContextAssemblyRequest` enforces token_budget 1..262144 at the domain boundary.
+- [x] JSON structured logging configured by API/MCP entry points (`DASHANAN_LOG_FORMAT`).
+- [x] Layering fitness test covers all layer dependency directions; HLD status synced.
 
 ## v0.4.14 additions
 - [x] In-process TLS/mTLS: MCP HTTP server context + API uvicorn kwargs with fail-closed checks;

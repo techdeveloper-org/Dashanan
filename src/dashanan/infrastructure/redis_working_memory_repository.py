@@ -268,6 +268,13 @@ class RedisWorkingMemoryRepository(WorkingMemoryLRURepository):
             updated = True
         return updated
 
+    def is_available(self) -> bool:
+        """Return True when the backing Redis server answers PING."""
+        try:
+            return str(self._execute("PING")) == "PONG"
+        except Exception:  # noqa: BLE001 -- readiness probe must not raise
+            return False
+
     def sessions(self) -> list[tuple[str, str]]:
         return self._known_sessions()
 

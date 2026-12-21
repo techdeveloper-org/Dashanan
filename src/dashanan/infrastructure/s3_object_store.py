@@ -152,10 +152,27 @@ class S3ObjectStore:
         self._request("PUT", allow_status=(200, 409))
 
     def put_if_absent(self, blob_id: str, payload: bytes) -> None:
-        """Store content-addressed bytes (identical re-PUT is idempotent)."""
-        if not blob_id.strip():
-            raise ValueError("blob_id must not be blank")
-        self._request("PUT", blob_id, payload, allow_status=(200, 201, 204))
+        """Store content-addressed bytes without overwriting an existing blob."""
+        if not blob_id.strip() or "/" in blob_id or "\\" in blob_id or ".." in blob_id:
+            raise ValueError(f"invalid blob_id {blob_id!r}")
+        head_status, _head = self._request("HEAD", blob_id, allow_status=(200, 404))
+        if head_status == 200:
+            return
+        self._request(
+            "PUT",
+            blob_id,
+            payload,
+            headers={"If-None-Match": "*"},
+            allow_status=(200, 201, 204, 412),
+        )
+
+    def is_available(self) -> bool:
+        """Return True when the configured bucket answers HEAD successfully."""
+        try:
+            status, _body = self._request("HEAD", allow_status=(200, 403, 404))
+        except (Zone8ObjectStoreUnavailableError, Zone8StorePortError):
+            return False
+        return status == 200
 
     def get_range(self, blob_id: str, byte_range: ByteRange) -> bytes:
         """Issue one ranged GET and return exactly the requested slice."""

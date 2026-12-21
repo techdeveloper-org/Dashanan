@@ -71,6 +71,13 @@ class LocalObjectStore:
                 f"LocalObjectStore could not create root_dir '{root_dir}': {exc}"
             ) from exc
 
+    def is_available(self) -> bool:
+        """Return True when the backing directory exists and is a directory."""
+        try:
+            return self._root_dir.is_dir()
+        except OSError:
+            return False
+
     def put_if_absent(self, blob_id: str, payload: bytes) -> None:
         """Write `payload` to `root_dir / blob_id`, atomically, only if absent.
 

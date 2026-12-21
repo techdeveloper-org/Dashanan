@@ -74,6 +74,10 @@ class ContextAssemblyRequest:
             raise ValueError(
                 f"token_budget must be positive, got {self.token_budget}"
             )
+        if self.token_budget > 262_144:
+            raise ValueError(
+                f"token_budget must not exceed 262144, got {self.token_budget}"
+            )
         if self.max_items <= 0:
             raise ValueError(
                 f"max_items must be positive, got {self.max_items}"

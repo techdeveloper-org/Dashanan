@@ -1651,6 +1651,17 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 continue
             try:
                 adapter.fetch(probe_query)
+                health_probe = getattr(adapter, "is_available", None)
+                if callable(health_probe) and not health_probe():
+                    adapters[zone_name] = "down"
+                    continue
+                if zone_name == "consolidation":
+                    object_store_probe = getattr(
+                        getattr(ctx, "zone8_object_store", None), "is_available", None
+                    )
+                    if callable(object_store_probe) and not object_store_probe():
+                        adapters[zone_name] = "down"
+                        continue
                 adapters[zone_name] = "healthy"
             except Exception:  # noqa: BLE001 -- readiness reports, never raises
                 logger.warning("readiness probe failed", extra={"zone": zone_name})

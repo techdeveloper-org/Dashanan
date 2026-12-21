@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.15] - 2026-12-21
+
+### Audit v10 fixes
+
+- `/readyz` probes real adapter state: Hybrid index `is_available()` (Qdrant/OpenSearch),
+  Redis working `is_available()` (PING), S3 `is_available()` (bucket HEAD), LocalObjectStore
+  directory check, and consolidation object-store health; returns 503 when an adapter is down.
+- `S3ObjectStore.put_if_absent` checks HEAD and uses `If-None-Match: *` so an existing blob is
+  never overwritten; unsafe blob ids rejected; live MinIO test covers differing bytes.
+- `ContextAssemblyRequest` enforces token_budget in `1..262144` at the domain boundary.
+- Structured JSON logging (`JsonLogFormatter`, `configure_structured_logging`,
+  `DASHANAN_LOG_FORMAT`, `DASHANAN_LOG_LEVEL`) installed by API and MCP entry points.
+- Layering AST fitness test extended to all layer dependency directions (domain/application/
+  infrastructure/api/mcp); HLD implementation-status line synced.
+- Full suite with Docker + live Postgres/Qdrant/OpenSearch/MinIO/Redis: **2171 passed,
+  0 skipped, 0 failed** in 336.18 s.
+- Tests: `tests/test_audit_v10_fixes.py` (6 tests), extended `test_layering_fitness.py`,
+  extended live MinIO overwrite test. Version 0.4.15.
+
 ## [0.4.14] - 2026-12-21
 
 ### Remaining platform/scope facts closed (no assumed proxy/config)

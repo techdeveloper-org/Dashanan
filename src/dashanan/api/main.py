@@ -45,6 +45,9 @@ def build_api_ssl_kwargs(env: Mapping[str, str] | None = None) -> dict[str, Any]
 
 def main() -> None:
     """Build and serve the app. Fails closed via `create_app`'s own startup checks."""
+    from dashanan.infrastructure.structured_logging import configure_structured_logging
+
+    configure_structured_logging()
     host = os.environ.get("DASHANAN_API_HOST", "0.0.0.0")
     port = int(os.environ.get("DASHANAN_API_PORT", "8000"))
     uvicorn.run(create_app(), host=host, port=port, **build_api_ssl_kwargs())
