@@ -16,3 +16,4 @@ venv/
 .env
 .env.local
 .env.*.local
+coverage.json
