@@ -147,10 +147,16 @@ def _live_redis_url() -> str | None:
     for url in candidates:
         if not url:
             continue
-        hostport = url.split("://", 1)[1].split("/", 1)[0]
-        host, _, port = hostport.partition(":")
+        # Use urlsplit so credential-bearing URLs (redis://:password@host:port/db,
+        # which is what this project's own docker-compose Redis requires) parse
+        # correctly -- a naive split on ":" mis-reads the password as the port.
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(url)
         try:
-            with socket.create_connection((host or "127.0.0.1", int(port or 6379)), timeout=0.5):
+            with socket.create_connection(
+                (parts.hostname or "127.0.0.1", parts.port or 6379), timeout=0.5
+            ):
                 return url
         except OSError:
             continue

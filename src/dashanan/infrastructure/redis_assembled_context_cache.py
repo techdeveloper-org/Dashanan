@@ -85,8 +85,22 @@ class _MiniRedisClient:
 
     def __init__(self, url: str, timeout: float = 0.5) -> None:
         parsed = urlparse(url)
-        self._host = parsed.hostname or "127.0.0.1"
-        self._port = parsed.port or 6379
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or 6379
+        # Prefer an IPv4 address. On a Windows host "localhost" resolves to
+        # ::1 first, and the failed IPv6 attempt costs ~1s before the IPv4
+        # fallback succeeds -- with one fresh TCP socket per command (this
+        # client opens a new connection for every call) that made each
+        # command take ~1s and made redis_reachable()'s SET/GET probe flake
+        # against a perfectly healthy Redis.
+        try:
+            infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+            if infos:
+                host = str(infos[0][4][0])
+        except OSError:
+            pass
+        self._host = host
+        self._port = port
         self._password = parsed.password or ""
         self._db = int((parsed.path or "").lstrip("/") or 0)
         self._timeout = timeout
@@ -178,7 +192,13 @@ def redis_reachable(url: str, timeout: float = 0.2) -> bool:
     probe_key = f"{KEY_PREFIX}probe:{uuid.uuid4().hex}"
     try:
         client = _MiniRedisClient(url, timeout=timeout)
-        return bool(client.set(probe_key, "1", px=500) and client.get(probe_key) == "1")
+        # The probe key TTL must outlive one full SET round-trip + one GET
+        # round-trip. _MiniRedisClient opens a fresh TCP connection per
+        # command, and on a Windows host with DASHANAN_REDIS_HOST=localhost
+        # the ::1 -> 127.0.0.1 fallback costs ~1s per connection, so a 500ms
+        # TTL expired before the GET arrived and this probe falsely reported
+        # a healthy, authenticated Redis as unreachable.
+        return bool(client.set(probe_key, "1", px=10_000) and client.get(probe_key) == "1")
     except Exception:  # noqa: BLE001 -- probe must never raise
         return False
 
