@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ErrorDetail(BaseModel):
@@ -208,6 +208,32 @@ class ScoringConfigModel(BaseModel):
     promote_threshold: float = 0.70
     compress_threshold: float
     archive_threshold: float = 0.25
+
+    @model_validator(mode="after")
+    def _enforce_srs_invariants(self) -> ScoringConfigModel:
+        """Enforce FR-012 / AC-012 / AC-020 at the wire boundary.
+
+        FR-012: the three thresholds must stay strictly ordered
+        (`PromoteThreshold > CompressThreshold > ArchiveThreshold`) "by
+        construction" so compression can never be skipped; AC-020: every
+        xw_i in [0,1] and the six weights sum to 1. A payload that breaks
+        either invariant is rejected 422 instead of being stored.
+        """
+        if not (
+            self.promote_threshold > self.compress_threshold > self.archive_threshold
+        ):
+            raise ValueError(
+                "thresholds must satisfy promote_threshold > compress_threshold > "
+                "archive_threshold (FR-012 / AC-012)"
+            )
+        weights = (self.w1, self.w2, self.w3, self.w4, self.w5, self.w6)
+        if any(w < 0.0 or w > 1.0 for w in weights):
+            raise ValueError("every scoring weight must lie in [0, 1] (AC-020)")
+        if abs(sum(weights) - 1.0) > 1e-6:
+            raise ValueError(
+                f"scoring weights w1..w6 must sum to 1 (AC-020), got {sum(weights):.6f}"
+            )
+        return self
 
 
 class JobAccepted(BaseModel):
