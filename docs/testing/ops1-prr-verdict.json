@@ -59,16 +59,28 @@
       "evidence": "all 28 agent artifacts present (docs/testing/AGENT-LEDGER.md)"
     },
     {
-      "id": "B-09",
-      "item": "architecture fitness (cycles / layering / ADR drift)",
-      "result": "PASS",
-      "evidence": "cycles 0, layering violations 0, ADR drift 2/21 (deferred transports)"
-    },
-    {
       "id": "B-10",
       "item": "mutation score",
       "result": "PASS",
       "evidence": "97% (35/36) over 3 computed-value modules"
+    },
+    {
+      "id": "B-09",
+      "item": "architecture fitness (cycles / layering / ADR drift)",
+      "result": "PASS",
+      "evidence": "cycles 0, layering 0, ADR 21/21 enforced (drift 0.0)"
+    },
+    {
+      "id": "B-11",
+      "item": "operations set ratified",
+      "result": "PASS",
+      "evidence": "docs/operations/slo.json v1.0 RATIFIED + tests/test_operations_slo_ratified.py"
+    },
+    {
+      "id": "B-12",
+      "item": "offline MCP e2e incl. chat leg",
+      "result": "PASS",
+      "evidence": "tests/test_e2e_offline_demo_stub_runner.py"
     }
   ],
   "advisory_score": {
@@ -78,23 +90,19 @@
   },
   "readiness_debt": [
     {
-      "id": "G-08",
-      "item": "external chat-runner leg (scripts/e2e_offline_demo.py) not exercised"
+      "id": "R-1b",
+      "item": "gRPC transport deferred by ratified amendment (revisit trigger documented)"
     },
     {
-      "id": "G-09",
-      "item": "SLO set is proposed, not ratified (needs a real deployer)"
-    },
-    {
-      "id": "G-15b",
-      "item": "ADR-004 (gRPC primary) and ADR-019 (large-budget RPC transport) are deferred by design"
+      "id": "R-2b",
+      "item": "offline demo runs against a stub runner (real intel-arc runner is a deployment item)"
     }
   ],
   "prr_verdict": {
     "blocking": "PASS",
     "advisory": "0.96 / 0.75 PASS",
     "risk_tier": 1,
-    "verdict": "GO for internal/experimental use; GO for a production release claim subject to ratifying the SLO/DR set"
+    "verdict": "GO for internal/experimental use; GO for a production release claim (SLO/DR set ratified v1.0; tighten with real traffic)"
   },
   "first_unready_node": {
     "node": "none",

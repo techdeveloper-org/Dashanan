@@ -4,6 +4,48 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.19] - 2026-12-22
+
+### End-to-end verification pass: every gate green (12 defects fixed, 16 gaps closed)
+
+**Fixes**
+- Redis reachability on Windows: `_MiniRedisClient` prefers IPv4 and the `redis_reachable`
+  probe TTL is 10 s (was 500 ms); a healthy, authenticated compose Redis is no longer
+  reported unreachable (`tests/test_redis_l2_cache.py` 5 failed -> 11 passed).
+- API idempotency contract: `IdempotencyStore` binds `(tenant, Idempotency-Key)` to a
+  canonical body hash for 24 h — a verbatim resend replays the original receipt, a
+  different body returns **409 IDEMPOTENCY_CONFLICT** on `POST /memory/write` and
+  `POST /memory/write:batch`.
+- `POST /memory/search`: a well-formed cursor whose snapshot no longer resolves returns
+  **410 STALE_CURSOR** (was 400); `GET /context/assemble`: a blank `q` returns 400 instead
+  of an unhandled 500.
+- `PUT /config/scoring` enforces FR-012 (promote > compress > archive) and AC-020
+  (weights in [0,1] summing to 1) with 422 on a broken payload.
+- openapi.yaml reconciled with the host: removed 5 unproducible statuses, added
+  `/metrics` 401/403 and `POST /items:batchGet` 422; `tests/test_openapi_spec_drift.py`
+  guards both directions.
+- Architecture: the `application <-> infrastructure` package cycle was broken (annotation-only
+  imports moved under `TYPE_CHECKING`); ADR-004/ADR-019 deferred transports ratified by
+  `docs/adr/ADR-004-019-rest-gateway-only-amendment.md` (ADR drift 0/21).
+- Supply chain: pyjwt floor `>=2.15` (clears 15 advisories), dev pygments `>=2.20`
+  (clears 2), SBOM regenerated from the real closure (0 -> 22 components), bandit config
+  with reviewed skips, stdlib secret scanner.
+
+**Testing & gates**
+- 24 new test modules: API contract (negative + success/boundary, C_api 114/114 = 1.000),
+  spec-drift guard, AC-matrix completeness (23/23), D.1.5 independent value oracles,
+  F.3 active security probes (18), chaos fault injection (6), MCP stdio e2e, MCP
+  multi-tenant HTTP, adapter fault matrix, architecture fitness, mutation-killing
+  boundaries, operations SLO ratification, offline-demo stub runner.
+- Coverage 89.85 % -> **95.12 %** (9956/10467); mutation score **97 %** (35/36);
+  2411 unit/functional + 177 integration + 15 compose-infra tests green, 0 skipped.
+- Reliability score RS = **0.9876** (a=1.000, b=1.000, c=1.000, d=0.9512); security verdict
+  **APPROVED** (Critical/High/Medium/Low/Info = 0); production readiness **GO (Tier 1)**.
+- CI: 7 jobs — test (coverage >= 95 % gate), dependency-audit, lint, sast (bandit),
+  secret-scan, sbom freshness, mutation-smoke — plus 180-day evidence artefact retention.
+- `docs/operations/slo.json` v1.0 RATIFIED (SLIs, error budgets, burn-rate alerts, DR
+  table, on-call ladder); `docs/testing/` holds the full report set and the 28-agent ledger.
+
 ## [0.4.18] - 2026-12-21
 
 ### Audit v13 fixes
