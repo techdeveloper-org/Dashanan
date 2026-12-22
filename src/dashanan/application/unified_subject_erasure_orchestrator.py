@@ -65,7 +65,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from dashanan.application.subject_erasure_cascade import (
     SubjectErasureCascadeService,
@@ -79,7 +79,9 @@ from dashanan.domain.subject_erasure import (
     ErasureCascadeAccepted,
     SubjectErasureRequest,
 )
-from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
+
+if TYPE_CHECKING:  # annotation-only: keeps `application` free of a runtime import of `infrastructure`
+    from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
 
 logger = logging.getLogger(__name__)
 

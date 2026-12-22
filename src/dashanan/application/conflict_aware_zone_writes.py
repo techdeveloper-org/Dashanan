@@ -103,7 +103,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from dashanan.domain.entity_record import EntityRecord
 from dashanan.domain.ports import Clock
@@ -111,8 +111,10 @@ from dashanan.domain.provenance_record import ProvenanceRecord, SourceType
 from dashanan.domain.semantic_memory import GeneralFact, SemanticEdge
 from dashanan.domain.write_gate import WriteGateResult
 from dashanan.domain.zone import ZoneId
-from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
-from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
+
+if TYPE_CHECKING:  # annotation-only: keeps `application` free of a runtime import of `infrastructure`
+    from dashanan.infrastructure.entity_memory_repository import EntityMemoryRepository
+    from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
 
 logger = logging.getLogger(__name__)
 
