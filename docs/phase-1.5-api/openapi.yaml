@@ -98,8 +98,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/StaleCursor'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -223,8 +221,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/IdempotencyConflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
     # FR-009. Soft delete + tombstone propagation to Zone 6 (Section 3.7:
@@ -402,8 +398,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/BatchWriteReceiptItem'
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -455,8 +449,8 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/BatchGetItemReceiptItem'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -964,10 +958,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
 
-  # NFR-006 DPDP data-portability.
+  # NFR-006 DPDP data-portability. Erasure is idempotent: a subject that holds
+  # no rows is still accepted (202), so this operation never returns 404.
   /tenants/{tenant_id}/subjects/{subject_id}/export:
     parameters:
       - name: tenant_id
@@ -987,23 +980,15 @@ paths:
         - bearerAuth: [admin:tenants]
       responses:
         '200':
-          description: Export bundle (synchronous for small subjects; 202 for large ones)
+          description: Export bundle (synchronous; an unknown subject yields an empty bundle)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SubjectExportBundle'
-        '202':
-          description: Export queued (large subject)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/JobAccepted'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
 
   # NFR-002. Standard operability triad; no FR maps directly (deployment
   # concern, not a product feature), noted here rather than silently omitted.
@@ -1052,6 +1037,10 @@ paths:
           content:
             text/plain:
               schema: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
 components:
   securitySchemes:

@@ -22,6 +22,7 @@ from __future__ import annotations
 import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from typing import Any
 
 from dashanan.domain.zone import ZoneId
 
@@ -78,6 +79,69 @@ class ItemRegistry:
                 return False
             item.deleted = True
             return True
+
+
+@dataclass(slots=True)
+class IdempotencyEntry:
+    """One recorded `(tenant, Idempotency-Key)` bind: body hash + the response it produced."""
+
+    body_hash: str
+    status_code: int
+    response_body: dict[str, Any]
+    recorded_at: datetime
+
+
+class IdempotencyStore:
+    """Binds `(tenant_id, Idempotency-Key)` to a hash of the request body (24h retention).
+
+    openapi.yaml (`components.parameters.IdempotencyKey`): "Bound server-side
+    to a hash of the request body. Retained 24h. A resend with the same key and
+    a DIFFERENT body returns 409, never the cached response for the original
+    body" (api-design-core anti-pattern 2). `check` returns one of:
+
+      * `("new", None)`      -- first use of the key
+      * `("replay", entry)`   -- same key AND same body -> replay the original response
+      * `("conflict", entry)` -- same key, DIFFERENT body -> the caller must get 409
+    """
+
+    TTL_SECONDS = 24 * 60 * 60
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._entries: dict[tuple[str, str], IdempotencyEntry] = {}
+
+    def check(
+        self, tenant_id: str, key: str, body_hash: str, now: datetime
+    ) -> tuple[str, IdempotencyEntry | None]:
+        """Classify one request against the recorded binding (purging expired ones)."""
+        with self._lock:
+            entry = self._entries.get((tenant_id, key))
+            if entry is not None and (now - entry.recorded_at).total_seconds() > self.TTL_SECONDS:
+                self._entries.pop((tenant_id, key), None)
+                entry = None
+            if entry is None:
+                return "new", None
+            if entry.body_hash == body_hash:
+                return "replay", entry
+            return "conflict", entry
+
+    def record(
+        self,
+        tenant_id: str,
+        key: str,
+        body_hash: str,
+        status_code: int,
+        response_body: dict[str, Any],
+        now: datetime,
+    ) -> None:
+        """Remember the response produced for this `(tenant, key, body)` triple."""
+        with self._lock:
+            self._entries[(tenant_id, key)] = IdempotencyEntry(
+                body_hash=body_hash,
+                status_code=status_code,
+                response_body=response_body,
+                recorded_at=now,
+            )
 
 
 @dataclass(slots=True)

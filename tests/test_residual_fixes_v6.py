@@ -270,7 +270,10 @@ def test_search_cursor_expires_with_clear_error(monkeypatch: pytest.MonkeyPatch)
             json={"query": "theta note", "page_size": 2, "cursor": first["next_cursor"]},
             headers=_auth("context:read"),
         )
-        assert expired.status_code == 400
+        # openapi.yaml declares 410 StaleCursor for a well-formed cursor that no longer
+        # resolves (400 BadRequest is reserved for a MALFORMED cursor).
+        assert expired.status_code == 410
+        assert expired.json()["error"]["code"] == "STALE_CURSOR"
         assert "expired" in expired.text
 
 

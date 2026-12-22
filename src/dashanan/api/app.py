@@ -43,6 +43,7 @@ by this story (AC-026-DEV-2).
 
 import base64
 import hashlib
+import json
 import logging
 import os
 import uuid
@@ -284,6 +285,12 @@ def _decode_cursor(cursor: str | None, prefix: str) -> str | None:
     return raw[len(prefix):]
 
 
+def _idempotency_body_hash(payload: dict[str, object]) -> str:
+    """Return the canonical hash an `Idempotency-Key` is bound to (openapi.yaml)."""
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _make_lifespan(worker: Any, job_runner: Any = None) -> Any:
     """Return the app lifespan that starts/stops the lifecycle worker and job runner.
 
@@ -359,6 +366,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     )
 
     write_status_store = st.WriteStatusStore()
+    idempotency_store = st.IdempotencyStore()
     admin_job_store = st.AdminJobStore()
     zone_config_store = st.ZoneConfigStore()
     scoring_config_store = st.ScoringConfigStore()
@@ -567,6 +575,11 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         caller: Annotated[AuthenticatedCaller, Depends(context_read)],
         orchestrator: Any = Depends(get_memory_orchestrator),
     ) -> Response:
+        if not q or not q.strip():
+            # openapi.yaml declares 400 BadRequest for this operation: a blank `q`
+            # used to reach the procedure-signature hash and raise an unhandled
+            # ValueError (500). Reject it here as the contract says.
+            return _error(400, "INVALID_REQUEST", "q must be a non-blank query string")
         return assemble_context(
             sc.AssembleContextRequest(session_id=session_id, task=q, token_budget=token_budget),
             caller,
@@ -623,7 +636,10 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 return _error(400, "INVALID_REQUEST", "invalid cursor")
             snapshot = search_snapshots.get(token, tenant_id=caller.tenant_id)
             if snapshot is None:
-                return _error(400, "INVALID_REQUEST", "cursor expired or unknown")
+                # openapi.yaml draws a deliberate line: a MALFORMED cursor is 400
+                # BadRequest, while a well-formed cursor that no longer resolves
+                # (expired / rotated snapshot) is 410 StaleCursor.
+                return _error(410, "STALE_CURSOR", "cursor expired or unknown")
             all_items = snapshot.items
             retrieval_mode = snapshot.retrieval_mode
             page_items = all_items[offset : offset + page_size]
@@ -1207,9 +1223,31 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             Depends(get_conflict_aware_entity_repository),
         ],
     ) -> Response:
-        response, _ = _do_write(
+        body_hash = _idempotency_body_hash(body.model_dump(mode="json"))
+        outcome, entry = idempotency_store.check(
+            caller.tenant_id, idempotency_key, body_hash, ctx.clock.now()
+        )
+        if outcome == "conflict":
+            return _error(
+                409,
+                "IDEMPOTENCY_CONFLICT",
+                "Idempotency-Key was already used for a different request body",
+            )
+        if outcome == "replay" and entry is not None:
+            return JSONResponse(status_code=entry.status_code, content=entry.response_body)
+        response, _write_id = _do_write(
             caller, body, episodic_repository, semantic_repository, conflict_aware_entity_repository
         )
+        if 200 <= response.status_code < 300:
+            payload = json.loads(bytes(response.body).decode("utf-8"))
+            idempotency_store.record(
+                caller.tenant_id,
+                idempotency_key,
+                body_hash,
+                response.status_code,
+                payload,
+                ctx.clock.now(),
+            )
         return response
 
     @app.post("/memory/write:batch", operation_id="writeMemoryBatch")
@@ -1228,6 +1266,18 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
             Depends(get_conflict_aware_entity_repository),
         ],
     ) -> Response:
+        body_hash = _idempotency_body_hash(body.model_dump(mode="json"))
+        outcome, entry = idempotency_store.check(
+            caller.tenant_id, idempotency_key, body_hash, ctx.clock.now()
+        )
+        if outcome == "conflict":
+            return _error(
+                409,
+                "IDEMPOTENCY_CONFLICT",
+                "Idempotency-Key was already used for a different request body",
+            )
+        if outcome == "replay" and entry is not None:
+            return JSONResponse(status_code=entry.status_code, content=entry.response_body)
         receipts = []
         for index, item in enumerate(body.items):
             _response, write_id = _do_write(
@@ -1237,9 +1287,13 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                 receipts.append(sc.BatchWriteReceiptItem(index=index, status="accepted", write_id=write_id))
             else:
                 receipts.append(sc.BatchWriteReceiptItem(index=index, status="rejected"))
+        batch_payload = {"receipts": [r.model_dump(mode="json") for r in receipts]}
+        idempotency_store.record(
+            caller.tenant_id, idempotency_key, body_hash, 202, batch_payload, ctx.clock.now()
+        )
         return JSONResponse(
             status_code=202,
-            content={"receipts": [r.model_dump(mode="json") for r in receipts]},
+            content=batch_payload,
         )
 
     @app.get("/writes/{write_id}", operation_id="getWriteStatus")
