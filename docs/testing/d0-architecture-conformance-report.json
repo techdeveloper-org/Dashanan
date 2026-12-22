@@ -53,12 +53,9 @@
   "layering_invariant_1_violations": [],
   "adr_drift": {
     "total": 21,
-    "enforced": 19,
-    "review_only": [
-      "ADR-004",
-      "ADR-019"
-    ],
-    "drift_fraction": 0.095,
+    "enforced": 21,
+    "review_only": [],
+    "drift_fraction": 0.0,
     "rows": [
       {
         "adr": "ADR-001",
@@ -80,8 +77,9 @@
       },
       {
         "adr": "ADR-004",
-        "enforced_by": null,
-        "status": "review-only"
+        "mechanism": "gRPC transport deferred by ratified amendment; REST gateway ships",
+        "enforced_by": "docs/adr/ADR-004-019-rest-gateway-only-amendment.md",
+        "status": "enforced"
       },
       {
         "adr": "ADR-005",
@@ -169,8 +167,9 @@
       },
       {
         "adr": "ADR-019",
-        "enforced_by": null,
-        "status": "review-only"
+        "mechanism": "unary no-streaming transport shape ratified; gRPC transport deferred",
+        "enforced_by": "docs/adr/ADR-004-019-rest-gateway-only-amendment.md",
+        "status": "enforced"
       },
       {
         "adr": "ADR-020",

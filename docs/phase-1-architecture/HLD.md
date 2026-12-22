@@ -496,7 +496,9 @@ ADR-003: Event bus
 
 ```
 ADR-004: Wire protocol
-  Status:    APPROVED
+  Status:    APPROVED -- gRPC transport DEFERRED by amendment 2026-12-22
+             (docs/adr/ADR-004-019-rest-gateway-only-amendment.md); the REST gateway is
+             the shipped wire surface for this release line
   Chosen:    gRPC (protobuf) as the canonical sidecar contract, with a generated
              REST/JSON gateway for ergonomics and browser/curl access. In Shape A the
              wire is bypassed entirely by a native Python facade.
@@ -1258,6 +1260,9 @@ ADR-018: Zone 1 (Working) concurrency control
 ```
 ADR-019: Assemble RPC transport shape
   Status:    ADOPTED (transport shape only)  [tightens ADR-004; consensus-gate
+             note 2026-12-22: the gRPC transport itself is deferred by
+             docs/adr/ADR-004-019-rest-gateway-only-amendment.md -- the unary/no-streaming
+             transport shape decision) remains in force for when it is built
              sign-off 2026-09-18, OAQ-22 PARTIALLY closed -- the streaming-
              mandatory threshold sub-question below remains OPEN]
   Chosen:    `context.assemble` REMAINS A UNARY gRPC RPC at all token budgets up to

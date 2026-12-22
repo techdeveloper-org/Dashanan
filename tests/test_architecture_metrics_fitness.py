@@ -46,12 +46,12 @@ def test_every_package_reports_a_distance_from_the_main_sequence() -> None:
         assert 0.0 <= row["distance_D"] <= 1.0, name
 
 
-def test_adr_drift_is_limited_to_the_two_deferred_transports() -> None:
-    """Every ADR is enforced by a real mechanism except the two deferred transport ADRs."""
+def test_every_adr_is_enforced_or_ratified_by_an_explicit_amendment() -> None:
+    """All 21 ADRs point at an existing enforcement artefact (ADR-004/019 via their amendment)."""
     adr = _METRICS["adr"]
     assert adr["total"] == 21
-    assert sorted(adr["review_only"]) == ["ADR-004", "ADR-019"]
-    assert adr["drift_fraction"] <= 0.10
+    assert adr["review_only"] == []
+    assert adr["drift_fraction"] == 0.0
 
 
 def test_clone_density_stays_within_the_triage_budget() -> None:

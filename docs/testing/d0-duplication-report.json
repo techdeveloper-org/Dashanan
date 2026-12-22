@@ -9,7 +9,7 @@
   "clone_density": 0.1214,
   "top_classes": [
     {
-      "hash": 3588513453691998255,
+      "hash": 8241184980373064116,
       "n_instances": 65,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -22,7 +22,7 @@
       "fraction_removed": 0.985
     },
     {
-      "hash": 4070217511634786287,
+      "hash": -5204146965887056641,
       "n_instances": 65,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -35,7 +35,7 @@
       "fraction_removed": 0.985
     },
     {
-      "hash": 6188756800175311848,
+      "hash": -2062332374866271852,
       "n_instances": 64,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -48,7 +48,7 @@
       "fraction_removed": 0.984
     },
     {
-      "hash": 4343115834614018631,
+      "hash": 9081530964291932411,
       "n_instances": 61,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -61,7 +61,7 @@
       "fraction_removed": 0.984
     },
     {
-      "hash": 8481699630880425943,
+      "hash": 2878150641835537845,
       "n_instances": 58,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -74,7 +74,7 @@
       "fraction_removed": 0.983
     },
     {
-      "hash": -2302043290741208347,
+      "hash": -5638050904091006848,
       "n_instances": 55,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -87,7 +87,7 @@
       "fraction_removed": 0.982
     },
     {
-      "hash": 6860163167358278142,
+      "hash": -5927491975936505970,
       "n_instances": 41,
       "files": [
         "src\\dashanan\\domain\\consolidated_blob.py",
@@ -100,7 +100,7 @@
       "fraction_removed": 0.976
     },
     {
-      "hash": -5057769749096674444,
+      "hash": -5746132797932658926,
       "n_instances": 40,
       "files": [
         "src\\dashanan\\application\\archive_engine.py",
@@ -113,7 +113,7 @@
       "fraction_removed": 0.975
     },
     {
-      "hash": -3219120635088779625,
+      "hash": 8128071282299004886,
       "n_instances": 36,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -126,7 +126,7 @@
       "fraction_removed": 0.972
     },
     {
-      "hash": 7479412435751475104,
+      "hash": 3245761066467023764,
       "n_instances": 36,
       "files": [
         "src\\dashanan\\api\\composition.py",

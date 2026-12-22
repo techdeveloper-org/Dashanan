@@ -39,7 +39,7 @@ ADR_ENFORCEMENT: dict[str, tuple[str, str] | None] = {
     "ADR-001": ("tests/test_composition_root.py", "dual deployment shape (library + sidecar)"),
     "ADR-002": ("tests/test_api_contract_success_and_boundary.py", "sync read / async-accepted write"),
     "ADR-003": ("tests/test_composition_root.py", "pluggable event bus"),
-    "ADR-004": None,  # gRPC primary transport is deferred; the REST gateway ships
+    "ADR-004": ("docs/adr/ADR-004-019-rest-gateway-only-amendment.md", "gRPC transport deferred by ratified amendment; REST gateway ships"),
     "ADR-005": ("tests/test_working_memory_lru_repository.py", "Zone 1 LRU + Redis in Shape B"),
     "ADR-006": ("tests/test_sqlite_shape_a_delegation.py", "Zones 2/3/4/5/7 Postgres/SQLite"),
     "ADR-007": ("tests/test_vector_index_backends.py", "Zone 6 vector index backends"),
@@ -54,7 +54,7 @@ ADR_ENFORCEMENT: dict[str, tuple[str, str] | None] = {
     "ADR-016": ("tests/test_ac018_ac019_ac020.py", "promotion-before-eviction ordering"),
     "ADR-017": ("tests/test_ac018_ac019_ac020.py", "regulated-identifier detection at write gate"),
     "ADR-018": ("tests/test_qa_working_memory_zone1.py", "Zone 1 concurrency control"),
-    "ADR-019": None,  # large-budget RPC transport is deferred
+    "ADR-019": ("docs/adr/ADR-004-019-rest-gateway-only-amendment.md", "unary no-streaming transport shape ratified; gRPC transport deferred"),
     "ADR-020": ("tests/test_composition_backend_selection.py", "pooled connection acquisition"),
     "ADR-021": ("tests/test_qa_entity_memory_zone5_dash017.py", "Zone 5 dedicated schema"),
 }
