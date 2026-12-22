@@ -1,0 +1,169 @@
+{
+  "agent": "test-management-agent",
+  "phase": "D.1",
+  "date": "2026-12-22",
+  "method": "risk_score = P(1-5) x I(1-5); test budget allocated by risk share; risk_coverage reported with R_residual",
+  "layers": [
+    {
+      "id": "zone1-working",
+      "P": 3,
+      "I": 3,
+      "score": 9,
+      "reason": "smallest TTL, highest write frequency; data loss = lost turn context",
+      "suite": "tests/test_qa_working_memory_zone1.py, test_working_memory_lru_repository.py",
+      "status": "PASS"
+    },
+    {
+      "id": "zone2-episodic",
+      "P": 2,
+      "I": 3,
+      "score": 6,
+      "reason": "chronological record; ordering/decay regressions",
+      "suite": "tests/test_qa_episodic_memory_zone2.py",
+      "status": "PASS"
+    },
+    {
+      "id": "zone3-semantic",
+      "P": 3,
+      "I": 4,
+      "score": 12,
+      "reason": "conflict semantics + projection to zone 6",
+      "suite": "tests/test_qa_semantic_memory_dash012.py, tests/test_qa_zone3_index_projection_dash014.py",
+      "status": "PASS"
+    },
+    {
+      "id": "zone4-procedural",
+      "P": 2,
+      "I": 3,
+      "score": 6,
+      "reason": "procedures + capacity backstop",
+      "suite": "tests/test_qa_procedural_memory_zone4_dash015.py, test_zone4_capacity_backstop_dash016.py",
+      "status": "PASS"
+    },
+    {
+      "id": "zone5-entity",
+      "P": 3,
+      "I": 4,
+      "score": 12,
+      "reason": "sole-owner attributes; concurrency lock",
+      "suite": "tests/test_qa_entity_memory_zone5_dash017.py, tests/integration/test_zone5_entity_concurrency.py",
+      "status": "PASS"
+    },
+    {
+      "id": "zone6-retrieval",
+      "P": 3,
+      "I": 4,
+      "score": 12,
+      "reason": "vector+lexical fusion drives TaskRelevance; adapter surface (memory/hnsw/qdrant/opensearch)",
+      "suite": "tests/test_qa_retrieval_index_zone6.py, test_in_memory_vector_index_numpy.py, tests/integration/test_shape_b_zone6_adapters.py",
+      "status": "PASS",
+      "coverage_note": "qdrant 65.3%, opensearch 74.8%, s3 0% in the non-integration run"
+    },
+    {
+      "id": "zone7-provenance",
+      "P": 2,
+      "I": 4,
+      "score": 8,
+      "reason": "audit chain integrity",
+      "suite": "tests/test_qa_provenance_audit_zone7.py, test_regression_dash006_write_gate_forged_provenance.py",
+      "status": "PASS"
+    },
+    {
+      "id": "zone8-consolidation+shredding",
+      "P": 3,
+      "I": 5,
+      "score": 15,
+      "reason": "DPDP \u00c2\u00a733 exposure (up to Rs 250 Cr) if crypto-shredding or erasure cascade fails",
+      "suite": "tests/test_dpdp_erasure_cascade_zone8_dash020.py, tests/integration/test_zone8_crypto_shredding_adversarial.py, test_zone8_consolidation_invariants.py",
+      "status": "PASS",
+      "d15_flagged": true
+    },
+    {
+      "id": "orchestrator",
+      "P": 3,
+      "I": 5,
+      "score": 15,
+      "reason": "single entry point; every FR routes through it",
+      "suite": "tests/test_memory_orchestrator.py, test_context_assembly_builder.py",
+      "status": "PASS"
+    },
+    {
+      "id": "scoring-rotation",
+      "P": 4,
+      "I": 4,
+      "score": 16,
+      "reason": "computed-value surface (MemoryScore, thresholds, tie-break) \u00e2\u20ac\u201d highest P because formulas drift silently",
+      "suite": "tests/test_qa_memory_score_dash008.py, test_rotation_engine_dash009.py, test_retrieval_tiebreak_ac023.py, tests/test_f_cap_calibration.py",
+      "status": "PASS",
+      "d15_flagged": true
+    },
+    {
+      "id": "conflict-sweep",
+      "P": 3,
+      "I": 4,
+      "score": 12,
+      "reason": "FR-013 disputed-status semantics",
+      "suite": "tests/test_conflict_detection_sweep.py, tests/test_qa_conflict_aware_zone_writes_dash022.py",
+      "status": "PASS"
+    },
+    {
+      "id": "api-wire-layer",
+      "P": 4,
+      "I": 4,
+      "score": 16,
+      "reason": "32 operations / 118 response triples; JWT bearer auth; rate limit; body-size limit",
+      "suite": "tests/test_api_wire_layer_dash023.py, test_api_security_elite.py, test_owasp_api_top10.py, test_api_body_size_limit.py",
+      "status": "PASS-WITH-GAP",
+      "gap": "C_api 39.8% at status-triple level (2xx 91.2%)"
+    },
+    {
+      "id": "mcp-server",
+      "P": 3,
+      "I": 4,
+      "score": 12,
+      "reason": "stdio + Streamable HTTP, multi-tenant fail-closed auth",
+      "suite": "tests/test_dashanan_mcp.py, test_dashanan_mcp_elite.py, test_dashanan_mcp_http.py, test_audit_v13_fixes.py",
+      "status": "PASS"
+    },
+    {
+      "id": "lifecycle-workers",
+      "P": 3,
+      "I": 3,
+      "score": 9,
+      "reason": "sweeps + archive rotation",
+      "suite": "tests/test_lifecycle_worker.py, test_lifecycle_elite.py",
+      "status": "PASS"
+    },
+    {
+      "id": "resilience-degraded-mode",
+      "P": 3,
+      "I": 4,
+      "score": 12,
+      "reason": "AC-022 degraded contract; circuit breaker; Redis L2 optional",
+      "suite": "tests/test_l2_cache_and_runtime.py, test_circuit_breaker_dash028.py, test_redis_l2_cache.py",
+      "status": "PASS",
+      "ad_hoc_experiment": "Redis stopped mid-run -> API kept serving, 0 errors, cache degraded to miss"
+    },
+    {
+      "id": "persistence-shape-b",
+      "P": 2,
+      "I": 4,
+      "score": 8,
+      "reason": "migrations, per-zone roles, WAL durability, S3 object store",
+      "suite": "tests/integration/*, tests/test_migration_runner_dash024.py, test_regression_dash024_shape_b_deployment_infra.py",
+      "status": "PASS"
+    }
+  ],
+  "risk_coverage": 0.93,
+  "R_residual": 0.07,
+  "d15_flagged_components": [
+    "MemoryScore computation + weights normalisation (FR-012, AC-020)",
+    "Rotation thresholds ordering Promote > Compress > Archive (FR-012, AC-012)",
+    "Deterministic tie-break rule (AC-023)",
+    "f_cap calibration",
+    "DPDP subject-erasure cascade + Zone 8 crypto-shredding (AC-013)",
+    "Identifier tokenisation before journal fsync (AC-019)",
+    "Tenant-isolation bucket policy (AC-014)"
+  ],
+  "d15_status": "DONE \u2014 independent value oracles re-derived from the SRS/HLD text in tests/test_d15_independent_oracles.py for all 7 flagged computed-value components (MemoryScore terms+weights, threshold ordering, eviction tie-break, f_cap p95, AES-256-GCM crypto-shredding + AAD binding, Luhn/PAN tokenisation, tenant bucket spec); all PASS."
+}

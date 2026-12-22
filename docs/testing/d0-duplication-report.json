@@ -1,0 +1,143 @@
+{
+  "agent": "code-duplication-analyst",
+  "phase": "D.0",
+  "date": "2026-12-22",
+  "method": "token-normalised rolling hash, k=25",
+  "files_scanned": 130,
+  "total_tokens": 273655,
+  "clone_classes": 40,
+  "clone_density": 0.1214,
+  "top_classes": [
+    {
+      "hash": 3588513453691998255,
+      "n_instances": 65,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\memory_orchestrator.py",
+        "src\\dashanan\\application\\provenance_write_gate.py",
+        "src\\dashanan\\application\\shape_a_rotation.py"
+      ],
+      "fraction_removed": 0.985
+    },
+    {
+      "hash": 4070217511634786287,
+      "n_instances": 65,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\memory_orchestrator.py",
+        "src\\dashanan\\application\\provenance_write_gate.py",
+        "src\\dashanan\\application\\shape_a_rotation.py"
+      ],
+      "fraction_removed": 0.985
+    },
+    {
+      "hash": 6188756800175311848,
+      "n_instances": 64,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\memory_orchestrator.py",
+        "src\\dashanan\\application\\provenance_write_gate.py",
+        "src\\dashanan\\application\\shape_a_rotation.py"
+      ],
+      "fraction_removed": 0.984
+    },
+    {
+      "hash": 4343115834614018631,
+      "n_instances": 61,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\memory_orchestrator.py",
+        "src\\dashanan\\application\\provenance_write_gate.py",
+        "src\\dashanan\\application\\shape_a_rotation.py"
+      ],
+      "fraction_removed": 0.984
+    },
+    {
+      "hash": 8481699630880425943,
+      "n_instances": 58,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\memory_orchestrator.py",
+        "src\\dashanan\\application\\provenance_write_gate.py",
+        "src\\dashanan\\application\\shape_a_rotation.py"
+      ],
+      "fraction_removed": 0.983
+    },
+    {
+      "hash": -2302043290741208347,
+      "n_instances": 55,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\memory_orchestrator.py",
+        "src\\dashanan\\application\\provenance_write_gate.py",
+        "src\\dashanan\\application\\shape_a_rotation.py"
+      ],
+      "fraction_removed": 0.982
+    },
+    {
+      "hash": 6860163167358278142,
+      "n_instances": 41,
+      "files": [
+        "src\\dashanan\\domain\\consolidated_blob.py",
+        "src\\dashanan\\domain\\entity_record.py",
+        "src\\dashanan\\domain\\episode.py",
+        "src\\dashanan\\domain\\lexical_doc.py",
+        "src\\dashanan\\domain\\memory_item.py",
+        "src\\dashanan\\domain\\procedure.py"
+      ],
+      "fraction_removed": 0.976
+    },
+    {
+      "hash": -5057769749096674444,
+      "n_instances": 40,
+      "files": [
+        "src\\dashanan\\application\\archive_engine.py",
+        "src\\dashanan\\application\\rotation_deadline_invalidation.py",
+        "src\\dashanan\\application\\rotation_engine.py",
+        "src\\dashanan\\application\\shape_a_erasure.py",
+        "src\\dashanan\\application\\zone2_capacity_backstop_sweep.py",
+        "src\\dashanan\\application\\zone4_capacity_backstop_sweep.py"
+      ],
+      "fraction_removed": 0.975
+    },
+    {
+      "hash": -3219120635088779625,
+      "n_instances": 36,
+      "files": [
+        "src\\dashanan\\api\\app.py",
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\api\\security.py",
+        "src\\dashanan\\application\\conflict_aware_zone_writes.py",
+        "src\\dashanan\\application\\conflict_detection_sweep.py",
+        "src\\dashanan\\application\\context_assembly_builder.py"
+      ],
+      "fraction_removed": 0.972
+    },
+    {
+      "hash": 7479412435751475104,
+      "n_instances": 36,
+      "files": [
+        "src\\dashanan\\api\\composition.py",
+        "src\\dashanan\\application\\conflict_aware_zone_writes.py",
+        "src\\dashanan\\application\\retrieval_index_cost_estimator.py",
+        "src\\dashanan\\application\\rotation_deadline_invalidation.py",
+        "src\\dashanan\\domain\\consolidated_blob.py",
+        "src\\dashanan\\domain\\provenance_record.py"
+      ],
+      "fraction_removed": 0.972
+    }
+  ],
+  "note": "triage signal only (Goodhart caveat); threshold k=25 tokens is a calibrated tool convention"
+}

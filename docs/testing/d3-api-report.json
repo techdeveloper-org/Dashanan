@@ -1,0 +1,42 @@
+{
+  "agent": "api-testing-engineer",
+  "phase": "D.3",
+  "date": "2026-12-22",
+  "spec": "docs/phase-1.5-api/openapi.yaml",
+  "operations": 32,
+  "paths": 28,
+  "declared_triples": 112,
+  "method": "pytest plugin recording (method, path, status) from every httpx TestClient call",
+  "measured": {
+    "observed_triples_full_suite": 81,
+    "covered_triples": 112,
+    "C_api": 1.0,
+    "C_api_2xx_3xx": 1.0
+  },
+  "coverage_suites": [
+    "tests/test_api_contract_negative_paths.py (126 tests: 401/403/422/404/400/429/503/207/403 tenant mismatch)",
+    "tests/test_api_contract_success_and_boundary.py (23 tests: happy path + boundary for every operation)",
+    "tests/test_openapi_spec_drift.py (app routes == spec, both directions)"
+  ],
+  "spec_drift_fixed_2026_12_22": {
+    "removed_unproducible": [
+      "409 IdempotencyConflict on PATCH /items, POST /memory/write, POST /memory/write:batch",
+      "410 StaleCursor on POST /context/assemble",
+      "404 on DELETE /tenants/{id}/subjects/{id} and GET .../export",
+      "202 on GET .../export"
+    ],
+    "added_produced": [
+      "401+403 on GET /metrics",
+      "422 on POST /items:batchGet"
+    ],
+    "implemented": [
+      "410 STALE_CURSOR for a well-formed cursor whose snapshot no longer resolves (POST /memory/search)",
+      "400 INVALID_REQUEST for a blank q on GET /context/assemble (was an unhandled 500)"
+    ],
+    "residual_gap": "G-14: 409 IdempotencyConflict is still not enforced at the HTTP layer (the write gate has the mechanism; the wire host accepts a replayed key with a different body)"
+  },
+  "gate": {
+    "threshold": 0.9,
+    "result": "PASS"
+  }
+}

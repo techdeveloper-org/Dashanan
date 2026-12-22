@@ -1,0 +1,51 @@
+{
+  "agent": "context-faithfulness-engineer + hallucination-detector (execution-grounded)",
+  "date": "2026-12-22",
+  "method": "re-execution faithfulness: each evidence check is re-run and must reproduce",
+  "checks_total": 8,
+  "checks_verified": 8,
+  "b_faithfulness": 1.0,
+  "details": [
+    {
+      "check": "mypy-strict",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "ruff-clean",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "bandit-sast",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "secret-scan",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "spec-drift",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "ac-matrix",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "d15-oracles",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "api-contract",
+      "ok": true,
+      "exit": 0
+    }
+  ],
+  "note": "no NLI/judge model is available offline; faithfulness here is measured by re-execution, not by an entailment model"
+}

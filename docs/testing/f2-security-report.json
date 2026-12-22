@@ -1,0 +1,85 @@
+{
+  "phase": "F.2 (SAST + secrets + SCA)",
+  "date": "2026-12-22",
+  "scope": "local repo + local compose stack only",
+  "sast": {
+    "tool": "bandit (new, [tool.bandit] configured) + ruff + mypy --strict + repo adversarial suites",
+    "findings_high": 0,
+    "findings_medium": 0,
+    "findings_low": 0,
+    "reviewed_skips": [
+      "B608",
+      "B310",
+      "B323",
+      "B104"
+    ],
+    "adversarial_suites_passed": [
+      "tests/test_api_security_elite.py",
+      "tests/test_owasp_api_top10.py",
+      "tests/test_api_body_size_limit.py",
+      "tests/integration/test_pentest_f3_hmac_attestation_forgery.py",
+      "tests/integration/test_zone8_crypto_shredding_adversarial.py",
+      "tests/integration/test_adversarial_dshn59_reaudit.py",
+      "tests/test_f3_active_security_probes.py (NEW: alg:none, HS512, tampered sig, kid injection, expired, wrong aud, missing claims, cross-tenant BOLA)"
+    ],
+    "verdict": "APPROVED"
+  },
+  "secrets": {
+    "tool": "scripts/secret_scan.py (tracked files) + git log -S over full history",
+    "tracked_hits": 0,
+    "history_hits": 0,
+    "allowlisted_test_fixtures": 9,
+    "env_hygiene": {
+      ".env_tracked": false,
+      ".env_gitignored": true
+    },
+    "verdict": "APPROVED"
+  },
+  "dependency_vulnerabilities": {
+    "tool": "pip-audit on the 33-package runtime+dev closure",
+    "runtime_closure": {
+      "packages": 22,
+      "vulnerabilities": 0
+    },
+    "dev_closure": {
+      "packages": 33,
+      "vulnerabilities": 0
+    },
+    "fixed_in_run": [
+      {
+        "id": "F-03",
+        "package": "pyjwt",
+        "before": "2.13.0 (15 advisories)",
+        "after": "2.15.1",
+        "floor": "pyjwt>=2.15"
+      },
+      {
+        "id": "F-09",
+        "package": "pygments",
+        "before": "2.19.2 (2 advisories, dev-only)",
+        "after": "2.21.1",
+        "floor": "dev extra pygments>=2.20"
+      }
+    ],
+    "sbom": {
+      "before": "0 components @0.1.0",
+      "after": "22 components @0.4.18 (scripts/generate_sbom.py, CI freshness job)"
+    },
+    "verdict": "APPROVED \u2014 0 advisories in both closures"
+  },
+  "ci_gate_mechanics": {
+    "jobs": [
+      "test (coverage gate >=95%)",
+      "dependency-audit",
+      "lint (mypy+ruff)",
+      "sast (bandit)",
+      "secret-scan",
+      "sbom freshness"
+    ],
+    "closed_finding": "G-04"
+  },
+  "india": {
+    "dpdp": "synthetic fixtures only; crypto-shredding + erasure cascade tested",
+    "cert_in": "180-day evidence artefacts recommended"
+  }
+}

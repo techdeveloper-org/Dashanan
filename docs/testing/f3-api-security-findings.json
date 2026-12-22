@@ -1,0 +1,78 @@
+{
+  "agent": "api-security-auditor",
+  "phase": "F.3",
+  "date": "2026-12-22",
+  "scope": "local Shape-A FastAPI host (32 operations) \u2014 active probes only, no external target",
+  "probes_executed": [
+    {
+      "id": "A-01",
+      "probe": "BOLA: tenant B reads tenant A item/provenance/score-explain/delete",
+      "expected": "404/403, never the item",
+      "observed": "404 for reads, 403 for delete",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_cross_tenant_item_read_is_not_found"
+    },
+    {
+      "id": "A-02",
+      "probe": "Cross-tenant assembly leakage",
+      "expected": "tenant A's stored text never appears in tenant B's assembled context",
+      "observed": "not present",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_cross_tenant_assembly_does_not_leak_the_other_tenants_text"
+    },
+    {
+      "id": "A-03",
+      "probe": "JWT alg:none unsigned token",
+      "expected": "401",
+      "observed": "401",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_alg_none_unsigned_token_is_rejected"
+    },
+    {
+      "id": "A-04",
+      "probe": "JWT algorithm substitution (HS512 with the right key)",
+      "expected": "401",
+      "observed": "401",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_non_allowlisted_hmac_algorithm_is_rejected"
+    },
+    {
+      "id": "A-05",
+      "probe": "JWT signature tampering (payload edited after signing)",
+      "expected": "401",
+      "observed": "401",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_signature_tampering_is_rejected"
+    },
+    {
+      "id": "A-06",
+      "probe": "kid header injection (SQLi / path traversal / empty), 4 variants",
+      "expected": "no crash, no auth bypass",
+      "observed": "signed token ok, foreign-key token 401, never 500",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_kid_header_injection_never_crashes_or_authenticates"
+    },
+    {
+      "id": "A-07",
+      "probe": "Authz matrix cell coverage",
+      "expected": "untested cell = NOT_TESTED, never PASS",
+      "observed": "29 secured ops x (no token / wrong scope / valid scope) = 87 cells exercised",
+      "result": "PASS",
+      "test": "tests/test_api_contract_negative_paths.py"
+    },
+    {
+      "id": "A-08",
+      "probe": "Idempotency-Key replay with a different body",
+      "expected": "409 IDEMPOTENCY_CONFLICT (F-11 fix)",
+      "observed": "409",
+      "result": "PASS",
+      "test": "tests/test_idempotency_conflict.py"
+    }
+  ],
+  "findings": [],
+  "not_tested": [
+    "GraphQL (the product exposes none)",
+    "rate-limit bypass via distributed IPs (out of local scope)"
+  ],
+  "verdict": "APPROVED"
+}

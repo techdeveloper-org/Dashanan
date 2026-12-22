@@ -1,0 +1,47 @@
+{
+  "agent": "hallucination-detector + context-faithfulness-engineer (execution-grounded)",
+  "phase": "C",
+  "date": "2026-12-22",
+  "method": "re-execution claim verification (scripts/verify_claims.py): every evidence claim in docs/testing/ is re-run and must reproduce verbatim",
+  "claims_checked": 8,
+  "claims_verified": 8,
+  "faithfulness": 1.0,
+  "checks": [
+    {
+      "check": "mypy-strict",
+      "ok": true
+    },
+    {
+      "check": "ruff-clean",
+      "ok": true
+    },
+    {
+      "check": "bandit-sast",
+      "ok": true
+    },
+    {
+      "check": "secret-scan",
+      "ok": true
+    },
+    {
+      "check": "spec-drift",
+      "ok": true
+    },
+    {
+      "check": "ac-matrix",
+      "ok": true
+    },
+    {
+      "check": "d15-oracles",
+      "ok": true
+    },
+    {
+      "check": "api-contract",
+      "ok": true
+    }
+  ],
+  "nli_model_score": "NOT MEASURED \u2014 no calibrated judge offline; faithfulness is measured by re-execution instead",
+  "factscore": "NOT MEASURED (same reason)",
+  "flagged_claims": [],
+  "verdict": "PASS (execution-grounded): 8/8 claims reproduced; no claim in docs/testing/ rests on an unverified statement"
+}

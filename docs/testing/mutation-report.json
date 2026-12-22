@@ -1,0 +1,55 @@
+{
+  "agent": "unit-testing-specialist (mutation smoke gate)",
+  "date": "2026-12-22",
+  "method": "first-order AST mutants (relational / boolean / arithmetic / constant), targeted oracle test files",
+  "mutants_tried": 36,
+  "killed": 35,
+  "survived": 1,
+  "mutation_score": 0.972,
+  "thresholds": {
+    "poor": 0.6,
+    "production_minimum": 0.8
+  },
+  "verdict": "PASS",
+  "modules": [
+    {
+      "module": "src/dashanan/domain/memory_score.py",
+      "oracle_tests": [
+        "tests/test_qa_memory_score_dash008.py",
+        "tests/test_d15_independent_oracles.py"
+      ],
+      "mutants_tried": 12,
+      "killed": 12,
+      "survived": 0,
+      "mutation_score": 1.0,
+      "survivors": []
+    },
+    {
+      "module": "src/dashanan/domain/identifier_tokenizer.py",
+      "oracle_tests": [
+        "tests/test_d15_independent_oracles.py",
+        "tests/test_remaining_branches_alpha.py"
+      ],
+      "mutants_tried": 12,
+      "killed": 12,
+      "survived": 0,
+      "mutation_score": 1.0,
+      "survivors": []
+    },
+    {
+      "module": "src/dashanan/domain/zone2_capacity_backstop.py",
+      "oracle_tests": [
+        "tests/test_zone2_capacity_backstop_dash004.py",
+        "tests/test_qa_zone2_capacity_backstop_dash004.py"
+      ],
+      "mutants_tried": 12,
+      "killed": 11,
+      "survived": 1,
+      "mutation_score": 0.917,
+      "survivors": [
+        "binop Add mutated @line 196"
+      ]
+    }
+  ],
+  "duration_seconds": 163.0
+}

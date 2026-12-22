@@ -1,0 +1,190 @@
+{
+  "agent": "architecture-conformance-auditor",
+  "phase": "D.0",
+  "date": "2026-12-22",
+  "packages": {
+    "api": {
+      "afferent_coupling_Ca": 1,
+      "efferent_coupling_Ce": 3,
+      "instability_I": 0.75,
+      "abstractness_A": 0.0,
+      "distance_D": 0.25,
+      "abstract_classes": 0,
+      "classes": 59
+    },
+    "application": {
+      "afferent_coupling_Ca": 3,
+      "efferent_coupling_Ce": 1,
+      "instability_I": 0.25,
+      "abstractness_A": 0.263,
+      "distance_D": 0.487,
+      "abstract_classes": 31,
+      "classes": 118
+    },
+    "domain": {
+      "afferent_coupling_Ca": 4,
+      "efferent_coupling_Ce": 0,
+      "instability_I": 0.0,
+      "abstractness_A": 0.096,
+      "distance_D": 0.904,
+      "abstract_classes": 8,
+      "classes": 83
+    },
+    "infrastructure": {
+      "afferent_coupling_Ca": 2,
+      "efferent_coupling_Ce": 2,
+      "instability_I": 0.5,
+      "abstractness_A": 0.217,
+      "distance_D": 0.283,
+      "abstract_classes": 20,
+      "classes": 92
+    },
+    "mcp": {
+      "afferent_coupling_Ca": 0,
+      "efferent_coupling_Ce": 4,
+      "instability_I": 1.0,
+      "abstractness_A": 0.0,
+      "distance_D": 0.0,
+      "abstract_classes": 0,
+      "classes": 4
+    }
+  },
+  "cycles": [],
+  "layering_invariant_1_violations": [],
+  "adr_drift": {
+    "total": 21,
+    "enforced": 19,
+    "review_only": [
+      "ADR-004",
+      "ADR-019"
+    ],
+    "drift_fraction": 0.095,
+    "rows": [
+      {
+        "adr": "ADR-001",
+        "mechanism": "dual deployment shape (library + sidecar)",
+        "enforced_by": "tests/test_composition_root.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-002",
+        "mechanism": "sync read / async-accepted write",
+        "enforced_by": "tests/test_api_contract_success_and_boundary.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-003",
+        "mechanism": "pluggable event bus",
+        "enforced_by": "tests/test_composition_root.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-004",
+        "enforced_by": null,
+        "status": "review-only"
+      },
+      {
+        "adr": "ADR-005",
+        "mechanism": "Zone 1 LRU + Redis in Shape B",
+        "enforced_by": "tests/test_working_memory_lru_repository.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-006",
+        "mechanism": "Zones 2/3/4/5/7 Postgres/SQLite",
+        "enforced_by": "tests/test_sqlite_shape_a_delegation.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-007",
+        "mechanism": "Zone 6 vector index backends",
+        "enforced_by": "tests/test_vector_index_backends.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-008",
+        "mechanism": "BM25 + reciprocal-rank fusion",
+        "enforced_by": "tests/test_qa_retrieval_index_zone6.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-009",
+        "mechanism": "Zone 8 object store + manifest",
+        "enforced_by": "tests/test_zone8_consolidation_store_dash018.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-010",
+        "mechanism": "provenance WAL/outbox",
+        "enforced_by": "tests/test_qa_write_gate_cross_cutting_zone_agnostic.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-011",
+        "mechanism": "modular monolith layering",
+        "enforced_by": "tests/test_layering_fitness.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-012",
+        "mechanism": "rotation trigger model",
+        "enforced_by": "tests/test_rotation_engine_dash009.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-013",
+        "mechanism": "tenant isolation by physical partition",
+        "enforced_by": "tests/test_api_contract_negative_paths.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-014",
+        "mechanism": "structured JSON logging / observability",
+        "enforced_by": "tests/test_audit_v10_fixes.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-015",
+        "mechanism": "pluggable embedding provider port",
+        "enforced_by": "tests/test_arc_embedding_provider.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-016",
+        "mechanism": "promotion-before-eviction ordering",
+        "enforced_by": "tests/test_ac018_ac019_ac020.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-017",
+        "mechanism": "regulated-identifier detection at write gate",
+        "enforced_by": "tests/test_ac018_ac019_ac020.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-018",
+        "mechanism": "Zone 1 concurrency control",
+        "enforced_by": "tests/test_qa_working_memory_zone1.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-019",
+        "enforced_by": null,
+        "status": "review-only"
+      },
+      {
+        "adr": "ADR-020",
+        "mechanism": "pooled connection acquisition",
+        "enforced_by": "tests/test_composition_backend_selection.py",
+        "status": "enforced"
+      },
+      {
+        "adr": "ADR-021",
+        "mechanism": "Zone 5 dedicated schema",
+        "enforced_by": "tests/test_qa_entity_memory_zone5_dash017.py",
+        "status": "enforced"
+      }
+    ]
+  },
+  "verdict": "PASS"
+}

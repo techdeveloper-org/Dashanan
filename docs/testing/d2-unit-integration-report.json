@@ -1,0 +1,41 @@
+{
+  "agent": "unit-testing-specialist + integration-testing-engineer",
+  "phase": "D.2",
+  "date": "2026-12-22",
+  "unit": {
+    "cmd": "python -m pytest tests -q --ignore=tests/integration --cov=src/dashanan",
+    "final": "2396 passed, 0 skipped, 0 failed in 142.66 s (compose stack up)",
+    "earlier": "1999 passed, 6 skipped (docker down) -> 1965 passed, 40 skipped (first pass, docker down)",
+    "skips_remaining": "0 when the compose stack is up; the 6 live-Redis tests skip only when it is down (and pass 11/11 when it is up)"
+  },
+  "integration": {
+    "cmd": "python -m pytest tests/integration -q --cov=src/dashanan --cov-append",
+    "result": "177 passed, 0 failed, 0 skipped in 258.04 s",
+    "stack": "Postgres 16, Redis 7.4, Qdrant 1.11, OpenSearch 2.17, MinIO/S3"
+  },
+  "compose_infra_regression": {
+    "result": "15 passed in 76.86 s (needs the main stack stopped so its own stack becomes healthy within 180 s)"
+  },
+  "coverage": {
+    "combined_percent": 95.11,
+    "covered": 9912,
+    "statements": 10422,
+    "missing": 510,
+    "gate": "PASS (>= 95%)",
+    "delta_from_first_pass": "89.85% -> 95.11%"
+  },
+  "d15_independent_verification": {
+    "status": "DONE",
+    "oracle_file": "tests/test_d15_independent_oracles.py",
+    "components_verified": [
+      "MemoryScore recency/frequency/weighted-sum + weight normalisation",
+      "threshold ordering (AC-012)",
+      "eviction tie-break (AC-023)",
+      "f_cap p95 derivation",
+      "AES-256-GCM crypto-shredding + AAD binding",
+      "Luhn card + PAN tokenisation",
+      "tenant bucket spec residency"
+    ]
+  },
+  "mutation_testing": "not run (no mutation runner in the environment)"
+}

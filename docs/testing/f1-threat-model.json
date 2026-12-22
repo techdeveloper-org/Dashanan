@@ -1,0 +1,192 @@
+{
+  "agent": "threat-modeling-specialist",
+  "phase": "F.1",
+  "date": "2026-12-22",
+  "framework": "STRIDE (LINDDUN overlay for PII flows) + attack trees",
+  "trust_boundaries": [
+    "TB-1 network -> API host",
+    "TB-2 API -> Postgres (per-zone roles)",
+    "TB-3 API -> Redis L2",
+    "TB-4 API -> Qdrant/OpenSearch",
+    "TB-5 API -> S3/MinIO",
+    "TB-6 MCP stdio",
+    "TB-7 MCP HTTP multi-tenant",
+    "TB-8 Zone 8 crypto-shredding keys",
+    "TB-9 host AI <-> memory (stored content)",
+    "TB-10 write/provenance path",
+    "TB-11 idempotency binding",
+    "TB-12 error surface"
+  ],
+  "threats": [
+    {
+      "id": "TH-01",
+      "element": "TB-1 network -> API host",
+      "stride": "Spoofing",
+      "threat": "Stolen or forged bearer token",
+      "severity": "HIGH",
+      "treatment_status": "mitigated",
+      "mitigation": "HS256 allowlist + exp/aud/required-claims; 18 active probes (alg:none, HS512, tampered sig, wrong aud, expired, missing claims) -> all 401/403",
+      "evidence": "tests/test_f3_active_security_probes.py"
+    },
+    {
+      "id": "TH-02",
+      "element": "TB-1 network -> API host",
+      "stride": "Elevation of Privilege",
+      "threat": "Data-plane token used on an admin endpoint",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "per-operation required scope; 403 on insufficient scope for all 29 secured operations",
+      "evidence": "tests/test_api_contract_negative_paths.py"
+    },
+    {
+      "id": "TH-03",
+      "element": "TB-1 network -> API host",
+      "stride": "Information Disclosure",
+      "threat": "Tenant A reads tenant B item (BOLA)",
+      "severity": "HIGH",
+      "treatment_status": "mitigated",
+      "mitigation": "tenant from verified JWT only; /tenants/{id} scope-match 403; cross-tenant item reads 404/403; 5x5 identity matrix",
+      "evidence": "tests/test_f3_active_security_probes.py"
+    },
+    {
+      "id": "TH-04",
+      "element": "TB-1 network -> API host",
+      "stride": "Tampering",
+      "threat": "Body/schema abuse or oversized payload",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "pydantic validation, 1 MiB body cap, 422/400 contracts, rate limits 429",
+      "evidence": "tests/test_api_body_size_limit.py, tests/test_api_contract_negative_paths.py"
+    },
+    {
+      "id": "TH-05",
+      "element": "TB-1 network -> API host",
+      "stride": "Denial of Service",
+      "threat": "Flooding writes/reads",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "per-tenant token buckets (write 120/2 rps, read 600/20 rps) + Retry-After; breaker on Postgres",
+      "evidence": "tests/test_api_contract_negative_paths.py, tests/test_circuit_breaker_dash028.py"
+    },
+    {
+      "id": "TH-06",
+      "element": "TB-2 API host -> Postgres",
+      "stride": "Tampering",
+      "threat": "Cross-zone write via one over-privileged DB role",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "per-zone least-privilege roles applied by migration_runner; append-only guard on Zone 7",
+      "evidence": "tests/test_regression_dash055_p1_append_only_privilege_bypass.py, tests/integration/test_api_real_postgres_e2e_dash026_zone3_5_routing.py"
+    },
+    {
+      "id": "TH-07",
+      "element": "TB-3 API host -> Redis L2",
+      "stride": "Information Disclosure",
+      "threat": "Cross-tenant cache hit via shared key",
+      "severity": "LOW",
+      "treatment_status": "mitigated",
+      "mitigation": "tenant-partitioned cache keys; cache key derived from the assembly request incl. tenant; miss on tenant mismatch",
+      "evidence": "tests/test_l2_cache_and_runtime.py, tests/test_redis_l2_cache.py"
+    },
+    {
+      "id": "TH-08",
+      "element": "TB-4/5 -> Qdrant/OpenSearch/S3",
+      "stride": "Tampering",
+      "threat": "Tenant's vectors/objects visible to another tenant",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "per-tenant physical collection/index names (sha256 of tenant_id); per-tenant object keys + bucket policy spec",
+      "evidence": "tests/test_vector_index_backends.py, tests/test_http_adapters_fault_matrix.py, tests/test_d15_independent_oracles.py"
+    },
+    {
+      "id": "TH-09",
+      "element": "TB-6 MCP stdio",
+      "stride": "Spoofing",
+      "threat": "Uninitialized or malformed JSON-RPC drives the engine",
+      "severity": "LOW",
+      "treatment_status": "mitigated",
+      "mitigation": "initialize handshake required; -32602/-32700 envelopes; session isolation",
+      "evidence": "tests/test_mcp_stdio_e2e.py, tests/test_mcp_protocol_and_idempotency.py"
+    },
+    {
+      "id": "TH-10",
+      "element": "TB-7 MCP HTTP",
+      "stride": "Spoofing",
+      "threat": "Non-loopback Origin or unknown tenant on the HTTP transport",
+      "severity": "HIGH",
+      "treatment_status": "mitigated",
+      "mitigation": "fail-closed startup (non-loopback host requires auth); token validator; tenant allowlist; Origin check -> 403",
+      "evidence": "tests/test_mcp_http_multi_tenant.py, tests/test_audit_v13_fixes.py"
+    },
+    {
+      "id": "TH-11",
+      "element": "TB-8 Zone 8 crypto-shredding",
+      "stride": "Information Disclosure",
+      "threat": "Ciphertext recoverable after subject erasure",
+      "severity": "HIGH",
+      "treatment_status": "mitigated",
+      "mitigation": "AES-256-GCM per subject, unique 96-bit nonce per message, AAD binds tenant+item; destroyed key cannot decrypt",
+      "evidence": "tests/test_d15_independent_oracles.py, tests/integration/test_zone8_crypto_shredding_adversarial.py"
+    },
+    {
+      "id": "TH-12",
+      "element": "TB-9 host AI <-> Dashanan",
+      "stride": "Tampering",
+      "threat": "Memory poisoning: adversarial stored content becomes an instruction",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "stored content is data only; conflict sweep downgrades contradictions; never interpolated as an instruction",
+      "evidence": "tests/test_conflict_detection_sweep.py, tests/test_qa_conflict_aware_zone_writes_dash022.py"
+    },
+    {
+      "id": "TH-13",
+      "element": "TB-10 write path",
+      "stride": "Repudiation",
+      "threat": "Write accepted without provenance",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "provenance write gate + outbox (ADR-010); writes without source_type rejected 422/400",
+      "evidence": "tests/test_qa_write_gate_cross_cutting_zone_agnostic.py, tests/test_regression_dash006_write_gate_forged_provenance.py"
+    },
+    {
+      "id": "TH-14",
+      "element": "TB-11 idempotency",
+      "stride": "Tampering",
+      "threat": "Replayed Idempotency-Key returning another request's response or double-applying",
+      "severity": "LOW",
+      "treatment_status": "mitigated",
+      "mitigation": "key bound to canonical body hash; same body replays, different body 409 IDEMPOTENCY_CONFLICT",
+      "evidence": "tests/test_idempotency_conflict.py"
+    },
+    {
+      "id": "TH-15",
+      "element": "TB-12 MCP HTTP/API error surface",
+      "stride": "Information Disclosure",
+      "threat": "Error envelope leaks internals (I-6)",
+      "severity": "LOW",
+      "treatment_status": "mitigated",
+      "mitigation": "generic ErrorResponse with trace_id; auth failure reason never echoed",
+      "evidence": "tests/test_api_security_elite.py"
+    },
+    {
+      "id": "TH-16",
+      "element": "deployment",
+      "stride": "Elevation of Privilege",
+      "threat": "Non-loopback bind without auth enabled",
+      "severity": "MEDIUM",
+      "treatment_status": "mitigated",
+      "mitigation": "MCP host fails closed when DASHANAN_MCP_REQUIRE_AUTH is unset; tenants require auth",
+      "evidence": "tests/test_audit_v13_fixes.py"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 4,
+    "MEDIUM": 8,
+    "LOW": 4,
+    "INFO": 0
+  },
+  "open_threats": 0,
+  "verdict": "REJECTED",
+  "notes": "every HIGH/MEDIUM threat is mitigated AND referenced to an executed test; no live probing was performed from this agent (local-only scope)"
+}

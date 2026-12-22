@@ -1,0 +1,59 @@
+{
+  "agent": "performance-testing-engineer",
+  "phase": "D.3",
+  "date": "2026-12-22",
+  "tool": "scripts/load_test_api.py (uvicorn + 16 workers x 25 iterations, Shape A, laptop host)",
+  "runs": [
+    {
+      "label": "Redis L2 DOWN (compose stopped)",
+      "total_requests": 1200,
+      "errors": 0,
+      "wall_s": 5.81,
+      "throughput_rps": 206.5,
+      "readyz": {
+        "p50_ms": 27.67,
+        "p95_ms": 43.25,
+        "p99_ms": 80.87
+      },
+      "assemble": {
+        "p50_ms": 126.44,
+        "p95_ms": 160.28,
+        "p99_ms": 182.54
+      },
+      "write": {
+        "p50_ms": 72.55,
+        "p95_ms": 108.64,
+        "p99_ms": 117.42
+      },
+      "observation": "cache degraded to miss, API kept serving, 0 errors (AC-022 degraded-mode behaviour observed live)"
+    },
+    {
+      "label": "Redis L2 UP (compose healthy)",
+      "total_requests": 1200,
+      "errors": 0,
+      "wall_s": 7.71,
+      "throughput_rps": 155.6,
+      "readyz": {
+        "p50_ms": 40.9,
+        "p95_ms": 56.46,
+        "p99_ms": 70.16
+      },
+      "assemble": {
+        "p50_ms": 132.72,
+        "p95_ms": 227.91,
+        "p99_ms": 762.45
+      },
+      "write": {
+        "p50_ms": 105.67,
+        "p95_ms": 148.95,
+        "p99_ms": 168.58
+      },
+      "observation": "p99 tail rose to 762 ms with the cache on - worth investigating (AUTH per connection in the cache path)"
+    }
+  ],
+  "limitations": [
+    "laptop host, no HDR histogram, no soak/Stress stage, no persistent baseline file to regress against (G-06)",
+    "average response time is not reported as an SLA metric"
+  ],
+  "verdict": "MEASURED, BASELINE RECORDED; no SLA gate applied (no SLA exists in SRS)"
+}

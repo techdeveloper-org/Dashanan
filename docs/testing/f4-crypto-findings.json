@@ -1,0 +1,52 @@
+{
+  "agent": "crypto-security-specialist",
+  "phase": "F.4",
+  "date": "2026-12-22",
+  "scope": "local repo; no external TLS target probed",
+  "checks": [
+    {
+      "id": "CR-01",
+      "check": "AES-256-GCM per-subject envelope encryption for Zone 8 crypto-shredding",
+      "result": "PASS",
+      "evidence": "src/dashanan/domain/zone8_crypto_shredding.py: AESGCM(key) with a 96-bit nonce from os.urandom per message; AAD = tenant_id + item_id; key destroyed => ciphertext unrecoverable",
+      "test": "tests/test_d15_independent_oracles.py::test_crypto_shredding_uses_a_fresh_nonce_per_encryption_and_key_loss_is_unrecoverable"
+    },
+    {
+      "id": "CR-02",
+      "check": "constant-time HMAC comparison",
+      "result": "PASS",
+      "evidence": "hmac.compare_digest used at src/dashanan/domain/tenant_credential.py:163 and src/dashanan/domain/write_gate.py:316 (no `==` comparison of a digest anywhere in src/)",
+      "test": "tests/integration/test_pentest_f3_hmac_attestation_forgery.py"
+    },
+    {
+      "id": "CR-03",
+      "check": "JWT verification pins the algorithm (no alg confusion) and enforces exp/iat/aud/scope/tenant",
+      "result": "PASS",
+      "evidence": "src/dashanan/api/security.py:45 _JWT_ALGORITHM = 'HS256', :191 algorithms=[_JWT_ALGORITHM], options require exp/iat/tenant_id/scope/aud; MCP validator delegates to the same function",
+      "test": "tests/test_f3_active_security_probes.py (18 probes)"
+    },
+    {
+      "id": "CR-04",
+      "check": "TLS verification defaults ON for the OpenSearch adapter",
+      "result": "PASS",
+      "evidence": "src/dashanan/infrastructure/opensearch_lexical_index.py:42 verify_tls: bool = True; unverified context only when explicitly disabled",
+      "test": "tests/test_http_adapters_fault_matrix.py"
+    },
+    {
+      "id": "CR-05",
+      "check": "no secret material in source or git history",
+      "result": "PASS",
+      "evidence": "scripts/secret_scan.py -> 0 findings over 429 tracked files; git log -S over all history -> 0",
+      "test": "scripts/secret_scan.py"
+    },
+    {
+      "id": "CR-06",
+      "check": "key handling: no key material logged; env-sourced keys fail closed",
+      "result": "PASS",
+      "evidence": "api/security.py load_jwt_signing_key_from_env rejects unset/non-hex/short keys; MCP requires auth on non-loopback hosts",
+      "test": "tests/test_remaining_branches_alpha.py, tests/test_audit_v13_fixes.py"
+    }
+  ],
+  "findings": [],
+  "verdict": "APPROVED \u2014 0 P1/HIGH/MEDIUM findings"
+}

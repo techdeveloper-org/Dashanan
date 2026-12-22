@@ -1,0 +1,44 @@
+{
+  "agent": "chaos-engineering-specialist",
+  "phase": "D.4",
+  "date": "2026-12-22",
+  "committed_suite": "tests/test_chaos_fault_injection.py (Redis down, Qdrant down, OpenSearch down, S3 down, embedding-provider failure)",
+  "hypotheses_held": [
+    {
+      "id": "CH-01",
+      "hypothesis": "Redis L2 down degrades gracefully (AC-022)",
+      "evidence": "1200/1200 requests OK, 0 errors; cache treated as miss"
+    },
+    {
+      "id": "CH-02",
+      "hypothesis": "circuit breaker opens and recovers",
+      "evidence": "tests/test_circuit_breaker_dash028.py green"
+    },
+    {
+      "id": "CH-03",
+      "hypothesis": "WAL replay survives unclean restart",
+      "evidence": "test_sqlite_wal_replays_when_restarting_from_uncheckpointed_copies green"
+    },
+    {
+      "id": "CH-04",
+      "hypothesis": "Qdrant/OpenSearch adapters degrade to empty on outage",
+      "evidence": "tests/test_chaos_fault_injection.py + tests/test_http_adapters_fault_matrix.py"
+    },
+    {
+      "id": "CH-05",
+      "hypothesis": "S3 outage raises a typed durability error",
+      "evidence": "tests/test_chaos_fault_injection.py"
+    },
+    {
+      "id": "CH-06",
+      "hypothesis": "embedding provider failure keeps context.assemble answering",
+      "evidence": "tests/test_chaos_fault_injection.py"
+    }
+  ],
+  "not_exercised": [
+    "Postgres pool exhaustion under real load",
+    "DNS failure injection",
+    "full game day"
+  ],
+  "verdict": "6 hypotheses HELD in a committed suite"
+}

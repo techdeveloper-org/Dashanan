@@ -1,0 +1,221 @@
+{
+  "agent": "reverse-engineering-analyst",
+  "date": "2026-12-22",
+  "version": "0.4.18",
+  "git_head": "3fdcbfa",
+  "requirements": {
+    "FR-001": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.9,
+      "code_refs": [
+        "src/dashanan/domain/working_item.py",
+        "src/dashanan/infrastructure/working_memory_lru_repository.py",
+        "src/dashanan/infrastructure/redis_working_memory_repository.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_working_memory_zone1.py",
+        "tests/test_working_memory_lru_repository.py"
+      ]
+    },
+    "FR-002": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.88,
+      "code_refs": [
+        "src/dashanan/domain/episode.py",
+        "src/dashanan/domain/episodic_query.py",
+        "src/dashanan/infrastructure/sql_episodic_repository.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_episodic_memory_zone2.py",
+        "tests/test_smoke_episodic.py"
+      ]
+    },
+    "FR-003": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.86,
+      "code_refs": [
+        "src/dashanan/domain/semantic_memory.py",
+        "src/dashanan/infrastructure/sql_semantic_repository.py",
+        "src/dashanan/application/zone3_index_projection.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_semantic_memory_dash012.py",
+        "tests/test_qa_zone3_index_projection_dash014.py"
+      ]
+    },
+    "FR-004": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.86,
+      "code_refs": [
+        "src/dashanan/domain/procedure.py",
+        "src/dashanan/domain/procedural_memory_ports.py",
+        "src/dashanan/infrastructure/in_memory_procedural_memory_repository.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_procedural_memory_zone4_dash015.py",
+        "tests/test_procedural_memory_repository_dash015.py"
+      ]
+    },
+    "FR-005": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.89,
+      "code_refs": [
+        "src/dashanan/domain/entity_record.py",
+        "src/dashanan/domain/entity_ownership_specification.py",
+        "src/dashanan/infrastructure/entity_memory_repository.py",
+        "src/dashanan/infrastructure/sql_entity_memory_repository.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_entity_memory_zone5_dash017.py",
+        "tests/test_entity_memory_repository.py"
+      ]
+    },
+    "FR-006": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.88,
+      "code_refs": [
+        "src/dashanan/domain/retrieval_fusion.py",
+        "src/dashanan/infrastructure/hybrid_retrieval_index_repository.py",
+        "src/dashanan/infrastructure/qdrant_vector_index.py",
+        "src/dashanan/infrastructure/opensearch_lexical_index.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_retrieval_index_zone6.py",
+        "tests/test_in_memory_vector_index_numpy.py",
+        "tests/integration/test_shape_b_zone6_adapters.py"
+      ]
+    },
+    "FR-007": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.88,
+      "code_refs": [
+        "src/dashanan/domain/provenance_record.py",
+        "src/dashanan/infrastructure/sql_provenance_repository.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_provenance_audit_zone7.py",
+        "tests/test_smoke_provenance.py"
+      ]
+    },
+    "FR-008": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.87,
+      "code_refs": [
+        "src/dashanan/domain/consolidated_blob.py",
+        "src/dashanan/domain/archive_transition.py",
+        "src/dashanan/application/zone8_consolidation_store.py",
+        "src/dashanan/application/archive_engine.py"
+      ],
+      "test_refs": [
+        "tests/test_zone8_consolidation_store_dash018.py",
+        "tests/integration/test_zone8_consolidation_invariants.py"
+      ]
+    },
+    "FR-009": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.92,
+      "code_refs": [
+        "src/dashanan/application/memory_orchestrator.py",
+        "src/dashanan/application/context_assembly_builder.py"
+      ],
+      "test_refs": [
+        "tests/test_memory_orchestrator.py",
+        "tests/test_context_assembly_builder.py"
+      ]
+    },
+    "FR-010": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.9,
+      "code_refs": [
+        "src/dashanan/domain/write_gate.py",
+        "src/dashanan/application/provenance_write_gate.py",
+        "src/dashanan/application/provenance_outbox.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_write_gate_cross_cutting_zone_agnostic.py",
+        "tests/test_regression_dash006_write_gate_forged_provenance.py"
+      ]
+    },
+    "FR-011": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.86,
+      "code_refs": [
+        "src/dashanan/domain/ports.py",
+        "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+        "src/dashanan/infrastructure/sql_zone_repository_adapters.py"
+      ],
+      "test_refs": [
+        "tests/test_zone_repository_contract_dash021.py",
+        "tests/test_in_memory_shape_a_repositories.py"
+      ]
+    },
+    "FR-012": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.92,
+      "code_refs": [
+        "src/dashanan/domain/memory_score.py",
+        "src/dashanan/domain/rotation_state.py",
+        "src/dashanan/application/memory_score_engine.py",
+        "src/dashanan/application/rotation_engine.py"
+      ],
+      "test_refs": [
+        "tests/test_qa_memory_score_dash008.py",
+        "tests/test_rotation_engine_dash009.py",
+        "tests/test_retrieval_tiebreak_ac023.py"
+      ]
+    },
+    "FR-013": {
+      "status": "IMPLEMENTED+TESTED",
+      "confidence": 0.9,
+      "code_refs": [
+        "src/dashanan/domain/conflict_detection.py",
+        "src/dashanan/application/conflict_detection_sweep.py",
+        "src/dashanan/application/conflict_aware_zone_writes.py"
+      ],
+      "test_refs": [
+        "tests/test_conflict_detection_sweep.py",
+        "tests/test_qa_conflict_aware_zone_writes_dash022.py"
+      ]
+    }
+  },
+  "summary": {
+    "fr_total": 13,
+    "implemented": 13,
+    "tested": 13,
+    "missing": 0
+  },
+  "acceptance_criteria": {
+    "total": 23,
+    "with_test_reference": 23,
+    "all_passing": true,
+    "matrix": "docs/testing/d3-acceptance-matrix.md"
+  },
+  "gaps": [
+    "G-01",
+    "G-02",
+    "G-03",
+    "G-04",
+    "G-05",
+    "G-06",
+    "G-07",
+    "G-08",
+    "G-09",
+    "G-10",
+    "G-11",
+    "G-12",
+    "G-13"
+  ],
+  "detail_document": "docs/testing/re-assessment.md",
+  "final_gates": {
+    "coverage_percent": 95.11,
+    "C_api": 1.0,
+    "RS": 0.9875,
+    "unit": "2396 passed / 0 skipped",
+    "integration": "177 passed"
+  },
+  "gaps_open": [
+    "G-14",
+    "G-15",
+    "G-16"
+  ]
+}

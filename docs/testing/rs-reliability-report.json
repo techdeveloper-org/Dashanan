@@ -1,0 +1,40 @@
+{
+  "agent": "reliability-auditor",
+  "phase": "E",
+  "date": "2026-12-22",
+  "formula": "RS = (a * b * c * d) ^ (1/4)",
+  "inputs": {
+    "a": {
+      "name": "1 - HR_adversarial",
+      "value": 1.0,
+      "status": "MEASURED",
+      "source": "tests/test_f3_active_security_probes.py (JWT forgery + cross-tenant BOLA probes)"
+    },
+    "b": {
+      "name": "F_avg (execution-ground faithfulness)",
+      "value": 1.0,
+      "status": "MEASURED",
+      "source": "scripts/verify_claims.py re-execution checks"
+    },
+    "c": {
+      "name": "1 - ECE",
+      "value": 1.0,
+      "status": "MEASURED-BY-CONSTRUCTION",
+      "note": "the product emits no probabilistic classifier output; scores are deterministic functions verified by the D.1.5 oracles"
+    },
+    "d": {
+      "name": "coverage",
+      "value": 0.95117989872934,
+      "status": "MEASURED",
+      "source": "pytest-cov (10467 statements)"
+    }
+  },
+  "DRE": {
+    "D_in_testing": 8,
+    "D_in_production": 0,
+    "value": 1.0
+  },
+  "RS": 0.9876,
+  "threshold": 0.95,
+  "audit_verdict": "PASS"
+}

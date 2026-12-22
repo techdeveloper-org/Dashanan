@@ -1,0 +1,15 @@
+{
+  "metric": "context_assemble_p95_ms",
+  "recorded": "2026-12-22",
+  "recorded_on": "local Windows host, CPython 3.13, in-process TestClient, Shape A, 20 seeded items, 40 assemble calls",
+  "baseline_p95_ms": 44.6,
+  "baseline_p50_ms": 21.1,
+  "regression_factor": 10.0,
+  "hard_ceiling_ms": 2000.0,
+  "gate": "p95 < min(hard_ceiling_ms, baseline_p95_ms * regression_factor) — a catastrophic-regression smoke gate, not an SLA",
+  "external_load_reference": {
+    "tool": "scripts/load_test_api.py --workers 16 --iterations 25",
+    "redis_down": {"throughput_rps": 206.5, "assemble_p95_ms": 160.28, "assemble_p99_ms": 182.54, "errors": 0},
+    "redis_up": {"throughput_rps": 155.6, "assemble_p95_ms": 227.91, "assemble_p99_ms": 762.45, "errors": 0}
+  }
+}

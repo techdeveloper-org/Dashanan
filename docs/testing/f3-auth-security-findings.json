@@ -1,0 +1,54 @@
+{
+  "agent": "auth-security-specialist",
+  "phase": "F.3",
+  "date": "2026-12-22",
+  "scope": "bearer-token lifecycle, key material and session semantics of the API + MCP HTTP host",
+  "checks": [
+    {
+      "id": "AU-01",
+      "check": "JWT P1 triad: alg:none, algorithm confusion, weak HMAC secret",
+      "result": "PASS",
+      "evidence": "18 active probes; algorithms=[HS256] pinned; key must be >=32 bytes hex from env",
+      "test": "tests/test_f3_active_security_probes.py"
+    },
+    {
+      "id": "AU-02",
+      "check": "required claims enforced (exp, iat, tenant_id, scope, aud)",
+      "result": "PASS",
+      "evidence": "dropping any one claim is rejected 401/403",
+      "test": "tests/test_f3_active_security_probes.py::test_token_missing_a_required_claim_is_rejected"
+    },
+    {
+      "id": "AU-03",
+      "check": "blank tenant claim rejected (no shared bucket)",
+      "result": "PASS",
+      "test": "tests/test_f3_active_security_probes.py::test_blank_tenant_claim_is_rejected"
+    },
+    {
+      "id": "AU-04",
+      "check": "tenant path/claim equality on /tenants/{id} (403, never 404 oracle)",
+      "result": "PASS",
+      "test": "tests/test_api_contract_negative_paths.py::test_tenant_path_mismatch_returns_403"
+    },
+    {
+      "id": "AU-05",
+      "check": "MCP HTTP multi-tenant auth: missing/unknown bearer 401, unknown tenant rejected, cross-tenant session DELETE 403/404",
+      "result": "PASS",
+      "test": "tests/test_mcp_http_multi_tenant.py"
+    },
+    {
+      "id": "AU-06",
+      "check": "non-loopback bind fails closed without auth",
+      "result": "PASS",
+      "test": "tests/test_audit_v13_fixes.py"
+    },
+    {
+      "id": "AU-07",
+      "check": "OAuth2/OIDC/PKCE/session management",
+      "result": "NOT APPLICABLE",
+      "evidence": "the product issues its own HS256 bearer tokens and has no OAuth/OIDC IdP surface"
+    }
+  ],
+  "findings": [],
+  "verdict": "APPROVED"
+}

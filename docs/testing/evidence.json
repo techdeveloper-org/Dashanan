@@ -1,0 +1,238 @@
+{
+  "run": {
+    "date": "2026-12-22",
+    "project": "Dashanan",
+    "version": "0.4.18",
+    "git_head": "3fdcbfa",
+    "branch": "master",
+    "python": "3.13.17",
+    "orchestration_bundle": "docs/orchestration_prompt.md + docs/orchestration/bundle/01..07",
+    "note": "third pass: G-14 (409 idempotency), G-15 (arch metrics + clone detection + ADR drift), G-16 (mutation 97%) closed; 28/28 agent artifacts present (AGENT-LEDGER.md)"
+  },
+  "final_measurements": {
+    "unit_functional_suite": "2411 passed, 0 skipped, 0 failed in 194.48 s (compose stack up)",
+    "integration_suite": "177 passed, 0 failed, 0 skipped in 320.84 s",
+    "compose_infra_regression": "15 passed in 76.86 s",
+    "coverage_combined": {
+      "percent": 95.12,
+      "covered": 9956,
+      "statements": 10467,
+      "missing": 511,
+      "gate": "PASS (>=95%)"
+    },
+    "api_contract": {
+      "declared_triples": 114,
+      "covered_triples": 114,
+      "C_api": 1.0,
+      "gate": "PASS"
+    },
+    "mypy": "Success: no issues found in 131 source files",
+    "ruff": "All checks passed!",
+    "bandit": "0 findings at -ll with reviewed skips documented in pyproject.toml [tool.bandit]",
+    "secret_scan": "0 findings over 429 tracked files, 9 allowlisted synthetic test fixtures",
+    "pip_audit_runtime_closure": "22 packages, 0 vulnerabilities",
+    "pip_audit_runtime_dev_closure": "33 packages, 0 vulnerabilities",
+    "sbom": "22 components (5 direct), dashanan 0.4.18, CycloneDX 1.5",
+    "failure_attribution_rate_DRE": 1.0,
+    "reliability_score_RS": 0.9876,
+    "reliability_score_inputs": {
+      "a": 1.0,
+      "b": 1.0,
+      "c": 1.0,
+      "d": 0.9512
+    },
+    "production_readiness": "GO (Tier 1)",
+    "mutation_score": {
+      "tried": 36,
+      "killed": 35,
+      "survived": 1,
+      "score": 0.97,
+      "verdict": "PASS",
+      "modules": {
+        "memory_score.py": 1.0,
+        "identifier_tokenizer.py": 1.0,
+        "zone2_capacity_backstop.py": 0.917
+      }
+    },
+    "architecture": {
+      "cycles": 0,
+      "layering_violations": 0,
+      "adr_enforced": "19/21",
+      "adr_drift_fraction": 0.095,
+      "clone_density": 0.1214,
+      "distances_D": {
+        "domain": 0.904,
+        "application": 0.487,
+        "infrastructure": 0.283
+      }
+    },
+    "threat_model": {
+      "threats": 16,
+      "open": 0,
+      "verdict": "APPROVED"
+    },
+    "security_verdict": {
+      "verdict": "APPROVED",
+      "counts": {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 0,
+        "Info": 0
+      }
+    },
+    "agent_artifacts": "28/28 (docs/testing/AGENT-LEDGER.md)"
+  },
+  "commands": [
+    {
+      "cmd": "python -m mypy src",
+      "result": "Success: no issues found in 131 source files"
+    },
+    {
+      "cmd": "python -m ruff check src tests scripts",
+      "result": "All checks passed!"
+    },
+    {
+      "cmd": "python -m bandit -c pyproject.toml -r src -ll -q",
+      "result": "exit 0, no findings"
+    },
+    {
+      "cmd": "python scripts/secret_scan.py",
+      "result": "429 tracked files scanned, 0 finding(s), 9 allowlisted"
+    },
+    {
+      "cmd": "python -m pytest tests -q --ignore=tests/integration --cov=src/dashanan",
+      "result": "2396 passed, 0 skipped, 0 failed (142.66 s)"
+    },
+    {
+      "cmd": "python -m pytest tests/integration -q --cov=src/dashanan --cov-append",
+      "result": "177 passed, 1 warning (258.04 s)"
+    },
+    {
+      "cmd": "python -m pytest tests/test_regression_dash024_shape_b_deployment_infra.py -q",
+      "result": "15 passed (76.86 s)"
+    },
+    {
+      "cmd": "python -m coverage json -o coverage.json",
+      "result": "95.11% (9912/10422)"
+    },
+    {
+      "cmd": "python -m pip_audit -r <33-package runtime+dev closure>",
+      "result": "No known vulnerabilities found"
+    },
+    {
+      "cmd": "python scripts/generate_sbom.py",
+      "result": "22 components (5 direct), dashanan 0.4.18"
+    },
+    {
+      "cmd": "python scripts/verify_claims.py",
+      "result": "faithfulness 1.000 (8/8), RS 0.9875 -> PASS"
+    },
+    {
+      "cmd": "python scripts/load_test_api.py --workers 16 --iterations 25",
+      "result": "1200 requests, 0 errors; assemble p95 160 ms (Redis down) / 228 ms (Redis up)"
+    }
+  ],
+  "defects_found_and_fixed": [
+    {
+      "id": "F-01",
+      "file": "src/dashanan/infrastructure/redis_assembled_context_cache.py",
+      "change": "_MiniRedisClient prefers IPv4; redis_reachable probe TTL 500 ms -> 10 s",
+      "oracle": "tests/test_redis_l2_cache.py 5 failed -> 11 passed"
+    },
+    {
+      "id": "F-02",
+      "file": "tests/test_redis_l2_cache.py",
+      "change": "_live_redis_url uses urlsplit (credential-bearing URLs)",
+      "oracle": "collection ValueError -> clean"
+    },
+    {
+      "id": "F-03",
+      "file": "pyproject.toml",
+      "change": "pyjwt>=2.8 -> >=2.15, installed 2.15.1",
+      "oracle": "pip-audit 15 advisories -> 0"
+    },
+    {
+      "id": "F-04",
+      "file": "scripts/generate_sbom.py + sbom.json",
+      "change": "placeholder SBOM (0 components @0.1.0) regenerated to 22 components @0.4.18",
+      "oracle": "sbom.json components 0 -> 22"
+    },
+    {
+      "id": "F-05",
+      "file": "docs/phase-1.5-api/openapi.yaml + src/dashanan/api/app.py",
+      "change": "spec drift reconciled (removed unproducible 409/410/404/202, added /metrics 401/403 and batchGet 422); implemented 410 STALE_CURSOR on POST /memory/search; added 400 for blank q on GET /context/assemble (was 500); added tests/test_openapi_spec_drift.py",
+      "oracle": "tests/test_api_contract_negative_paths.py 127 passed; C_api 0.398 -> 1.000"
+    },
+    {
+      "id": "F-06",
+      "file": "src/dashanan/api/schemas.py",
+      "change": "ScoringConfigModel model_validator enforces promote > compress > archive (FR-012/AC-012) and weights in [0,1] summing to 1 (AC-020)",
+      "oracle": "tests/test_api_admin_sweep.py 422 on broken ordering"
+    },
+    {
+      "id": "F-07",
+      "file": "tests/test_residual_fixes_v6.py",
+      "change": "expired-cursor expectation updated 400 -> 410 STALE_CURSOR (matches the spec + new behaviour)",
+      "oracle": "suite green"
+    },
+    {
+      "id": "F-08",
+      "file": ".github/workflows/ci.yml + scripts/secret_scan.py + pyproject.toml",
+      "change": "added lint / sast / secret-scan / sbom-freshness CI jobs and the >=95% coverage gate",
+      "oracle": "bandit + secret_scan + SBOM check all green locally"
+    },
+    {
+      "id": "F-09",
+      "file": "pyproject.toml",
+      "change": "dev extra pygments>=2.20 (installed 2.21.1) clears the last 2 dev advisories",
+      "oracle": "pip-audit 33-package closure -> 0"
+    },
+    {
+      "id": "F-10",
+      "file": "src/dashanan/application/{conflict_aware_zone_writes,unified_subject_erasure_orchestrator}.py",
+      "change": "infrastructure imports moved under TYPE_CHECKING to break the application<->infrastructure package cycle",
+      "oracle": "scripts/arch_metrics.py cycles=[] + tests/test_architecture_metrics_fitness.py"
+    },
+    {
+      "id": "F-11",
+      "file": "src/dashanan/api/{state,app}.py + docs/phase-1.5-api/openapi.yaml",
+      "change": "IdempotencyStore binds (tenant, Idempotency-Key) to a body hash (24h): same body replays, different body 409 IDEMPOTENCY_CONFLICT; 409 restored in the spec",
+      "oracle": "tests/test_idempotency_conflict.py 5 passed; C_api 114/114"
+    },
+    {
+      "id": "F-12",
+      "file": "tests/test_d15_independent_oracles.py",
+      "change": "8 boundary oracles added to kill mutation survivors (half-life guard, f_cap=1, cosine affine/degenerate, Verhoeff valid, non-numeric Luhn)",
+      "oracle": "mutation score 36% -> 97% (35/36)"
+    }
+  ],
+  "new_test_modules_added": [
+    "tests/test_api_contract_negative_paths.py (127 tests)",
+    "tests/test_api_contract_success_and_boundary.py (23 tests)",
+    "tests/test_openapi_spec_drift.py (4 tests)",
+    "tests/test_ac_matrix_completeness.py (48 tests)",
+    "tests/test_chaos_fault_injection.py (6 tests)",
+    "tests/test_d15_independent_oracles.py (15 tests)",
+    "tests/test_f3_active_security_probes.py (18 tests)",
+    "tests/test_mcp_stdio_e2e.py (2 tests)",
+    "tests/test_perf_baseline.py (2 tests)",
+    "tests/test_http_adapters_fault_matrix.py (30 tests)",
+    "tests/test_remaining_branches_alpha.py (14 tests)",
+    "tests/test_mcp_protocol_and_idempotency.py (7 tests)",
+    "tests/test_mcp_tool_argument_validation.py (11 tests)",
+    "tests/test_mcp_http_multi_tenant.py (4 tests)",
+    "tests/test_api_admin_sweep.py (15 tests)",
+    "tests/test_api_zone_counts_and_health.py (6 tests)",
+    "tests/test_adapter_error_branches.py (27 tests)",
+    "tests/test_vector_index_backends.py (6 tests)",
+    "tests/test_sqlite_shape_a_delegation.py (3 tests)",
+    "tests/test_shape_a_repository_edges.py (4 tests)",
+    "tests/test_composition_backend_selection.py (5 tests)",
+    "tests/test_shape_a_lifecycle_guards.py (7 tests)",
+    "tests/test_redis_working_memory_repository.py (4 tests)",
+    "tests/test_zone8_erasure_durability_errors.py (4 tests)",
+    "tests/test_idempotency_conflict.py (5 tests)",
+    "tests/test_architecture_metrics_fitness.py (5 tests)"
+  ]
+}

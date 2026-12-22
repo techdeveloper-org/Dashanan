@@ -1,0 +1,65 @@
+{
+  "agent": "e2e-testing-engineer",
+  "phase": "D.3",
+  "date": "2026-12-22",
+  "note": "Dashanan has no rendered frontend; the live walkthrough is the real-stack run (API + MCP + lifecycle) \u2014 the platform-equivalent of D.3a",
+  "flows": [
+    {
+      "id": "E2E-01",
+      "flow": "API write -> write receipt -> item read (Shape A)",
+      "golden": "PASS",
+      "determinism": "2 runs identical",
+      "evidence": "tests/test_api_contract_success_and_boundary.py::test_write_then_read_item_provenance_and_score_explain"
+    },
+    {
+      "id": "E2E-02",
+      "flow": "Real Postgres API e2e write/read/route across zones 3/5",
+      "golden": "PASS",
+      "evidence": "tests/integration/test_api_real_postgres_e2e_dash026_zone3_5_routing.py (suite green)"
+    },
+    {
+      "id": "E2E-03",
+      "flow": "DPDP subject erasure cascade + Zone 8 crypto-shredding",
+      "golden": "PASS",
+      "evidence": "tests/integration/test_unified_subject_erasure_orchestrator_dash025.py, tests/test_dpdp_erasure_cascade_zone8_dash020.py"
+    },
+    {
+      "id": "E2E-04",
+      "flow": "MCP stdio initialize -> tools/list -> memory_remember -> memory_recall",
+      "golden": "PASS",
+      "determinism": "real subprocess, 2 tests",
+      "evidence": "tests/test_mcp_stdio_e2e.py"
+    },
+    {
+      "id": "E2E-05",
+      "flow": "MCP Streamable HTTP session lifecycle + multi-tenant isolation",
+      "golden": "PASS",
+      "evidence": "tests/test_mcp_http_multi_tenant.py, tests/test_dashanan_mcp_http.py"
+    },
+    {
+      "id": "E2E-06",
+      "flow": "Cross-zone rotation/compaction under the lifecycle worker",
+      "golden": "PASS",
+      "evidence": "tests/test_lifecycle_worker.py, tests/test_lifecycle_elite.py"
+    },
+    {
+      "id": "E2E-07",
+      "flow": "Conflict-detection sweep on Zone 3/5 writes",
+      "golden": "PASS",
+      "evidence": "tests/integration/test_conflict_detection_sweep_wired.py, tests/test_conflict_detection_sweep.py"
+    }
+  ],
+  "not_executed": [
+    {
+      "id": "E2E-08",
+      "flow": "MCP -> chat-model answer (scripts/e2e_offline_demo.py)",
+      "reason": "needs the intel-arc runner on 127.0.0.1:11434 (external to this environment)",
+      "status": "documented in docs/operations/production-readiness.md as a pre-launch item"
+    }
+  ],
+  "flaky": {
+    "quarantined": [],
+    "note": "0 failures across 3 full-suite runs"
+  },
+  "verdict": "PASS (7 flows; 1 external-runner leg documented)"
+}

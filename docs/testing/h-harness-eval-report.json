@@ -1,0 +1,38 @@
+{
+  "agent": "harness-evaluation-engineer",
+  "phase": "H",
+  "date": "2026-12-22",
+  "type": "regression gate over the deterministic test harness (execution-grounded; no LLM judge available offline)",
+  "triad": {
+    "dataset": "the repository's own 141 test modules (2396 tests)",
+    "solver": "the real code under test",
+    "scorer": "pytest exit code per test node (exact pass/fail)"
+  },
+  "baseline": {
+    "first_pass_tests": 1999,
+    "skipped": 6,
+    "failed": 0
+  },
+  "final": {
+    "tests": 2396,
+    "skipped": 0,
+    "failed": 0,
+    "pass_rate": 1.0,
+    "wilson_95_lower_bound": 0.9984,
+    "threshold": 0.98,
+    "gate": "lower bound >= threshold"
+  },
+  "replays": 3,
+  "flakiness": {
+    "observed_failures_across_runs": 0,
+    "flakiness_estimate": 0.0,
+    "budget": 0.0475
+  },
+  "regression": {
+    "new_failures": 0,
+    "mcnemar": "not applicable (no paired failures b=c=0)",
+    "first_divergence_index": null
+  },
+  "new_tests_added": 24,
+  "verdict": "APPROVED \u2014 zero regressions, pass-rate lower CI bound 0.9984 >= 0.98"
+}

@@ -1,0 +1,123 @@
+{
+  "agent": "static-analysis-engineer + code-duplication-analyst + architecture-conformance-auditor",
+  "phase": "D.0",
+  "date": "2026-12-22",
+  "static_analysis": {
+    "mypy": {
+      "cmd": "python -m mypy src",
+      "strict": true,
+      "files": 131,
+      "result": "Success: no issues found in 131 source files"
+    },
+    "ruff": {
+      "cmd": "python -m ruff check src tests scripts",
+      "ruleset": "E4,E7,E9,F,I,UP,B,SIM,RUF,G,BLE",
+      "result": "All checks passed!"
+    },
+    "bandit": {
+      "cmd": "python -m bandit -c pyproject.toml -r src -ll",
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "note": "24 raw findings reviewed and documented as reviewed skips in pyproject.toml [tool.bandit]: B608 (constant SQL fragments + bound params), B310 (operator-configured internal endpoints), B323 (local self-signed only), B104 (operator-controlled bind host)"
+    }
+  },
+  "duplication": {
+    "measured": true,
+    "method": "token-normalised rolling hash k=25",
+    "files_scanned": 130,
+    "clone_classes": 40,
+    "clone_density": 0.1214,
+    "note": "triage signal only (Goodhart caveat)"
+  },
+  "architecture_conformance": {
+    "layering_invariant_1": {
+      "rule": "no dashanan.domain -> dashanan.infrastructure import",
+      "enforced_by": "tests/test_layering_fitness.py",
+      "result": "PASS"
+    },
+    "adr_count": 19,
+    "adr_drift_measured": false,
+    "cycles": 0,
+    "layering_violations": 0,
+    "packages": {
+      "api": {
+        "afferent_coupling_Ca": 1,
+        "efferent_coupling_Ce": 3,
+        "instability_I": 0.75,
+        "abstractness_A": 0.0,
+        "distance_D": 0.25,
+        "abstract_classes": 0,
+        "classes": 59
+      },
+      "application": {
+        "afferent_coupling_Ca": 3,
+        "efferent_coupling_Ce": 1,
+        "instability_I": 0.25,
+        "abstractness_A": 0.263,
+        "distance_D": 0.487,
+        "abstract_classes": 31,
+        "classes": 118
+      },
+      "domain": {
+        "afferent_coupling_Ca": 4,
+        "efferent_coupling_Ce": 0,
+        "instability_I": 0.0,
+        "abstractness_A": 0.096,
+        "distance_D": 0.904,
+        "abstract_classes": 8,
+        "classes": 83
+      },
+      "infrastructure": {
+        "afferent_coupling_Ca": 2,
+        "efferent_coupling_Ce": 2,
+        "instability_I": 0.5,
+        "abstractness_A": 0.217,
+        "distance_D": 0.283,
+        "abstract_classes": 20,
+        "classes": 92
+      },
+      "mcp": {
+        "afferent_coupling_Ca": 0,
+        "efferent_coupling_Ce": 4,
+        "instability_I": 1.0,
+        "abstractness_A": 0.0,
+        "distance_D": 0.0,
+        "abstract_classes": 0,
+        "classes": 4
+      }
+    },
+    "adr_drift": {
+      "total": 21,
+      "enforced": 19,
+      "review_only": [
+        "ADR-004",
+        "ADR-019"
+      ],
+      "drift_fraction": 0.095
+    },
+    "cycle_fixing": "F-10 \u2014 application/conflict_aware_zone_writes.py + unified_subject_erasure_orchestrator.py imported infrastructure adapters at runtime; moved under TYPE_CHECKING; enforced by tests/test_architecture_metrics_fitness.py"
+  },
+  "enforcement_coverage_matrix": {
+    "file": "docs/testing/d0-enforcement-coverage-matrix.md",
+    "closed_in_2026_12_22": [
+      "E-07 coverage gate: pytest --cov-fail-under=95 wired into .github/workflows/ci.yml",
+      "E-09 SAST: bandit job + [tool.bandit]",
+      "E-10 secret scan: scripts/secret_scan.py + CI job",
+      "E-11 SBOM freshness: scripts/generate_sbom.py + CI job",
+      "E-12 spec-drift: tests/test_openapi_spec_drift.py + 112/112 C_api contract suites"
+    ]
+  },
+  "mutation": {
+    "tried": 36,
+    "killed": 35,
+    "survived": 1,
+    "mutation_score": 0.97,
+    "verdict": "PASS",
+    "modules": {
+      "memory_score": 1.0,
+      "identifier_tokenizer": 1.0,
+      "zone2_capacity_backstop": 0.917
+    }
+  }
+}
