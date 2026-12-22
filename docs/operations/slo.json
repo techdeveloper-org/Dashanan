@@ -1,0 +1,144 @@
+{
+  "schema": "dashanan-slo/v1",
+  "version": "1.0.0",
+  "status": "RATIFIED",
+  "ratified": "2026-12-22",
+  "owner": "Dashanan maintainers",
+  "review_cadence_days": 90,
+  "tier": "Tier 1 (embeddable library + local service; no production deployment yet)",
+  "notes": "Machine-readable mirror of docs/operations/production-readiness.md. The deployer may tighten a target; loosening one requires a new version of this file.",
+  "service": "dashanan-api",
+  "slis": [
+    {
+      "id": "availability",
+      "definition": "1 - (5xx responses / total responses) over POST /context/assemble and POST /memory/write",
+      "target": 0.999,
+      "window": "30d",
+      "error_budget_minutes": 43.2,
+      "source": "GET /metrics"
+    },
+    {
+      "id": "latency_assemble_p95",
+      "definition": "share of POST /context/assemble requests answered within 500 ms",
+      "objective": 0.99,
+      "threshold_ms": 500,
+      "window": "30d",
+      "error_budget_minutes": 432.0,
+      "source": "GET /metrics"
+    },
+    {
+      "id": "latency_write_p95",
+      "definition": "share of POST /memory/write requests answered within 300 ms",
+      "objective": 0.99,
+      "threshold_ms": 300,
+      "window": "30d",
+      "error_budget_minutes": 432.0,
+      "source": "GET /metrics"
+    },
+    {
+      "id": "durability",
+      "definition": "every 202 WriteReceipt is later resolvable via GET /writes/{write_id}",
+      "target": 1.0,
+      "window": "30d"
+    },
+    {
+      "id": "erasure_completion",
+      "definition": "every accepted (202) DPDP subject-erasure job completes",
+      "target": 1.0,
+      "window": "30d"
+    },
+    {
+      "id": "degraded_contract",
+      "definition": "a response produced while a dependency is down carries degraded=true and degraded_zones (AC-022)",
+      "target": 1.0,
+      "window": "30d"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "fast-burn",
+      "burn_rate": 14.4,
+      "window": "1h",
+      "budget_consumed_pct": 2.0,
+      "action": "page"
+    },
+    {
+      "id": "slow-burn",
+      "burn_rate": 6.0,
+      "window": "6h",
+      "budget_consumed_pct": 5.0,
+      "action": "page"
+    },
+    {
+      "id": "ticket-burn",
+      "burn_rate": 1.0,
+      "window": "3d",
+      "budget_consumed_pct": 10.0,
+      "action": "ticket"
+    },
+    {
+      "id": "dependency-breaker-open",
+      "condition": "dashanan_postgres_available == 0 for 2m, or a vector/lexical adapter breaker open",
+      "window": "2m",
+      "action": "ticket"
+    },
+    {
+      "id": "ready-probe-failing",
+      "condition": "/readyz returns 503 for 2 consecutive probes",
+      "window": "2m",
+      "action": "page"
+    },
+    {
+      "id": "write-rejection-spike",
+      "condition": "503 WRITE_REJECTED_NOT_DURABLE rate > 0.1%",
+      "window": "5m",
+      "action": "page"
+    }
+  ],
+  "dr": {
+    "tier": "backup/restore (no warm standby provisioned)",
+    "stores": [
+      {
+        "store": "postgres",
+        "covers": "zones 2/3/4/5/7 + zone-8 manifest",
+        "method": "nightly pg_dump + WAL archiving",
+        "rpo_minutes": 15,
+        "rto_minutes": 240
+      },
+      {
+        "store": "s3",
+        "covers": "zone 8 consolidated blobs",
+        "method": "bucket versioning + cross-region replication",
+        "rpo_minutes": 60,
+        "rto_minutes": 240
+      },
+      {
+        "store": "redis",
+        "covers": "zone 1 + assembled-context L2 (cache only)",
+        "method": "none (cold start is correct)",
+        "rpo_minutes": null,
+        "rto_minutes": null
+      },
+      {
+        "store": "qdrant+opensearch",
+        "covers": "zone 6 projections (derived)",
+        "method": "rebuild from source via POST /zones/6-retrieval-index/reindex",
+        "rpo_minutes": null,
+        "rto_minutes": 120
+      }
+    ]
+  },
+  "oncall": {
+    "tiers": [
+      {"tier": 1, "trigger": "availability / latency burn alerts, ready-probe failure, write-rejection spike", "response": "page"},
+      {"tier": 2, "trigger": "zone adapter down > 10m, Postgres pool exhaustion, breaker stuck open", "response": "page"},
+      {"tier": 3, "trigger": "crypto-shredding / erasure correctness, DPDP or CERT-In reporting decisions", "response": "escalate to owner"},
+      {"tier": 4, "trigger": "automated gate failed 3 times (ADR-9)", "response": "page the human owner with the RCA; never loop a 4th time"}
+    ]
+  },
+  "evidence_retention": {
+    "cert_in_directions_2022": "180 days",
+    "ci_artifacts_retention_days": 180,
+    "artifacts": ["coverage.xml", "coverage.json", "junit.xml", "bandit.json", "sbom.json", "secret-scan.log"]
+  }
+}

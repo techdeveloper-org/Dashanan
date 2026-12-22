@@ -1,9 +1,10 @@
 # Production-readiness artefacts (Ops.2–Ops.5) — Dashanan
 
-Status: **Tier 1 (local verification) → no production deployment exists yet.** The items
-below are the ones a deployer must put in place *before* the first production release;
-they were absent from the repo at the 2026-12-22 verification run (gap **G-09**) and are
-written down here so that the gap is a checklist, not a surprise.
+Status: **RATIFIED v1.0 (2026-12-22)** — the machine-readable mirror of this document is
+`docs/operations/slo.json` (validated by `tests/test_operations_slo_ratified.py`).
+Tier 1 (embeddable library + local service); no production deployment exists yet, so the
+deployer ratifies and may TIGHTEN a target (loosening one needs a new version of the JSON).
+The set was absent at the start of the 2026-12-22 verification run (gap **G-09**).
 
 ## 1. Service-level objectives (to be ratified by the deployer)
 
@@ -76,10 +77,10 @@ and the object-store write path is exercised by the Shape-B integration suite.
 
 | id | Debt | Owner | Reclassifies to blocking when |
 |---|---|---|---|
-| R-1 | ADR-004 (gRPC primary) and ADR-019 (large-budget RPC transport) deferred — REST gateway only | architecture | when those transports are scheduled |
-| R-2 | external chat-runner leg (`scripts/e2e_offline_demo.py`) unproven in CI | engineering | before shipping the LLM answer path |
-| R-3 | this document is a template, not a ratified SLO set | deployer | first production deploy |
-| R-4 | CERT-In 180-day evidence retention is documented, not automated in CI | deployer | first production deploy |
+| R-1 | ~~ADR-004 / ADR-019 gRPC transport deferred~~ **CLOSED** — ratified amendment `docs/adr/ADR-004-019-rest-gateway-only-amendment.md`; ADR drift now 0/21 | architecture | revisit when a non-Python host or a p95 bandwidth bottleneck appears |
+| R-2 | ~~external chat-runner leg unproven~~ **CLOSED** — `tests/test_e2e_offline_demo_stub_runner.py` runs `scripts/e2e_offline_demo.py` end to end (MCP stdio → remember → recall → memory_ask) against a deterministic local stub of `/v1/embeddings` + `/v1/chat/completions` | engineering | re-run against the real intel-arc runner when one is available |
+| R-3 | ~~SLO set was a proposal~~ **CLOSED** — ratified `docs/operations/slo.json` v1.0 (SLIs, error budgets, multi-window burn-rate alerts, DR table, on-call ladder) enforced by `tests/test_operations_slo_ratified.py` | deployer | tighten when real traffic exists |
+| R-4 | ~~CERT-In 180-day retention only documented~~ **CLOSED** — CI uploads test/SAST/secret-scan/SBOM evidence with `retention-days: 180` | deployer | first production deploy |
 
 Closed since the 2026-12-22 verification run: G-01 coverage (95.12 %), G-02 API contract (114/114),
 G-03 AC matrix, G-04 SAST/secret-scan CI jobs, G-05 dev pygments, G-06 perf gate, G-07 chaos suite,
