@@ -100,6 +100,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -137,8 +139,9 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/Unauthorized'
 
+        '403':
+          $ref: '#/components/responses/Forbidden'
   # FR-006. Advanced/debug: raw retrieval without assembly or budget-fitting.
   # Cursor-paginated: this is a genuine list resource, unlike assembleContext's
   # single budget-fitted snapshot (api-design-core M1).
@@ -167,6 +170,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '410':
           $ref: '#/components/responses/StaleCursor'
 
@@ -189,8 +196,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryItem'
         '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
+        '403':
+          $ref: '#/components/responses/Forbidden'
           $ref: '#/components/responses/NotFound'
     # FR-010. Never mutates in place: appends a new provenance record and
     # supersedes, per Section 3.6 (attribute-level provenance) and Section 3.8
@@ -218,11 +226,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/WriteReceipt'
         '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
+        '403':
+          $ref: '#/components/responses/Forbidden'
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
     # FR-009. Soft delete + tombstone propagation to Zone 6 (Section 3.7:
     # Zone 6 is fully rebuildable, so tombstoning there is a projection
     # update, not a primary-fact deletion).
@@ -241,8 +252,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/WriteReceipt'
         '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
+        '403':
+          $ref: '#/components/responses/Forbidden'
           $ref: '#/components/responses/NotFound'
 
   # FR-010, FR-007. The full Zone 7 record chain for an item — append-only,
@@ -265,8 +277,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProvenanceChain'
         '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ZoneUnavailable'
           $ref: '#/components/responses/NotFound'
 
   # FR-012. Returns all six score terms, weights, weighted score, lifecycle
@@ -292,8 +307,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScoreExplanation'
         '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
+        '403':
+          $ref: '#/components/responses/Forbidden'
           $ref: '#/components/responses/NotFound'
 
   # FR-009, FR-010, FR-013 (Zone 3/5-targeting writes enter the conflict
@@ -346,10 +362,14 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/IdempotencyConflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -400,10 +420,14 @@ paths:
                       $ref: '#/components/schemas/BatchWriteReceiptItem'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/IdempotencyConflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   # FR-009, FR-012 (closes doc-gap #5: multi-zone bulk retrieve, symmetric to
   # /memory/write:batch above). Up to 100 item_ids; per-item receipts;
@@ -451,8 +475,12 @@ paths:
                       $ref: '#/components/schemas/BatchGetItemReceiptItem'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   # FR-009. Poll status of an accepted write (accepted / indexed / failed).
   /writes/{write_id}:
@@ -476,8 +504,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/WriteStatus'
         '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
+        '403':
+          $ref: '#/components/responses/Forbidden'
           $ref: '#/components/responses/NotFound'
 
   # FR-012, NFR-009: weights/thresholds/adapter bindings are per-deployment
@@ -552,6 +581,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     put:
       operationId: putZoneConfig
       tags: [zones]
@@ -576,8 +607,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   # FR-012. Force a rotation sweep. O(k log N) by construction (Section 12C,
   # threat control D-2).
@@ -602,6 +637,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceDegraded'
 
   # FR-009, FR-002 (Episodic zone's own cursor-pagination rule generalized to
   # every zone's admin browse per api-design-core M1: offset pagination is
@@ -626,6 +665,8 @@ paths:
       responses:
         '200':
           description: Page of zone items
+        '400':
+          $ref: '#/components/responses/BadRequest'
           content:
             application/json:
               schema:
@@ -634,6 +675,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/ZoneUnavailable'
 
   # FR-006. Zone 6 is fully rebuildable by design (Section 3.7).
   /zones/{zone}/reindex:
@@ -657,6 +704,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceDegraded'
 
   # FR-012, NFR-009. w1..w6 + the three thresholds — per-deployment, never
   # compiled in.
@@ -705,6 +756,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
 
   # FR-012. Async admin job status (sweep, reindex, DPDP erasure).
   /jobs/{job_id}:
@@ -762,6 +815,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
     get:
       operationId: listTenants
       tags: [tenants]
@@ -902,6 +957,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
     delete:
       operationId: deleteTenant
       tags: [tenants]
@@ -1097,6 +1154,39 @@ components:
         cached response for the original body (api-design-core anti-pattern 2).
 
   responses:
+    ZoneUnavailable:
+      description: >-
+        A zone's storage or index is temporarily unavailable (NFR-015 read-path
+        degradation). Retry after the dependency recovers.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            zone_unavailable:
+              summary: Zone storage unavailable
+              value:
+                success: false
+                data: null
+                error:
+                  code: ZONE_UNAVAILABLE
+                  message: zone storage is unavailable
+    PayloadTooLarge:
+      description: >-
+        Request body exceeds the configured cap (DASHANAN_MAX_BODY_BYTES,
+        default 1 MiB). Rejected by the body-size middleware before auth or
+        validation, for every body-accepting operation.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            payload_too_large:
+              summary: Body over the cap
+              value:
+                success: false
+                data: null
+                error:
+                  code: PAYLOAD_TOO_LARGE
+                  message: request body exceeds the configured maximum
     BadRequest:
       description: >-
         Malformed request — includes a syntactically invalid opaque `cursor`

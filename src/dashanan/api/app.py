@@ -399,11 +399,18 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
     tenant_registry = st.TenantRegistry()
     item_registry = st.ItemRegistry()
 
+    # Interactive schema endpoints (/docs, /redoc, /openapi.json) are OFF by default:
+    # they are unauthenticated by construction and would expose the whole API surface to
+    # an anonymous caller. Opt in per environment with DASHANAN_API_DOCS=1 (local/dev).
+    docs_enabled = os.environ.get("DASHANAN_API_DOCS", "").strip() == "1"
     app = FastAPI(
         title="Dashanan Memory Orchestration API",
         version="1.0.0",
         description="FR-014 REST gateway (DASH-STORY-023). See docs/phase-1.5-api/openapi.yaml.",
         lifespan=_make_lifespan(lifecycle_worker, job_runner),
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
     )
     app.state.lifecycle_worker = lifecycle_worker
     app.state.job_runner = job_runner

@@ -1,0 +1,632 @@
+{
+  "agent": "api-testing-engineer",
+  "mode": "full-suite",
+  "declared_triples": 146,
+  "covered_declared_triples": 146,
+  "C_api": 1.0,
+  "date": "2026-12-22",
+  "spec": "docs/phase-1.5-api/openapi.yaml",
+  "operations": 32,
+  "triples_recorded": 561,
+  "verdict_summary": {
+    "MATCH": 32,
+    "PARTIAL": 0,
+    "UNDECLARED-ONLY": 0
+  },
+  "undeclared_observed_total": 0,
+  "operations_detail": [
+    {
+      "operation": "DELETE /items/{item_id}",
+      "declared": [
+        202,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        202,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "DELETE /tenants/{tenant_id}",
+      "declared": [
+        202,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        202,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "DELETE /tenants/{tenant_id}/subjects/{subject_id}",
+      "declared": [
+        202,
+        401,
+        403
+      ],
+      "observed": [
+        202,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /config/scoring",
+      "declared": [
+        200,
+        401,
+        403
+      ],
+      "observed": [
+        200,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /context/assemble",
+      "declared": [
+        200,
+        400,
+        401,
+        403
+      ],
+      "observed": [
+        200,
+        400,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /healthz",
+      "declared": [
+        200
+      ],
+      "observed": [
+        200
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /items/{item_id}",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /items/{item_id}/provenance",
+      "declared": [
+        200,
+        401,
+        403,
+        404,
+        503
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /jobs/{job_id}",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /metrics",
+      "declared": [
+        200,
+        401,
+        403
+      ],
+      "observed": [
+        200,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /readyz",
+      "declared": [
+        200,
+        503
+      ],
+      "observed": [
+        200,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /tenants",
+      "declared": [
+        200,
+        401,
+        403
+      ],
+      "observed": [
+        200,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /tenants/{tenant_id}",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /tenants/{tenant_id}/subjects/{subject_id}/export",
+      "declared": [
+        200,
+        401,
+        403
+      ],
+      "observed": [
+        200,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /writes/{write_id}",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /zones",
+      "declared": [
+        200,
+        401,
+        403
+      ],
+      "observed": [
+        200,
+        401,
+        403
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /zones/{zone}",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /zones/{zone}/config",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "GET /zones/{zone}/items",
+      "declared": [
+        200,
+        400,
+        401,
+        403,
+        404,
+        422,
+        503
+      ],
+      "observed": [
+        200,
+        400,
+        401,
+        403,
+        404,
+        422,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "PATCH /items/{item_id}",
+      "declared": [
+        202,
+        401,
+        403,
+        404,
+        413,
+        422
+      ],
+      "observed": [
+        202,
+        401,
+        403,
+        404,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "PATCH /tenants/{tenant_id}",
+      "declared": [
+        200,
+        401,
+        403,
+        404,
+        413,
+        422
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /context/assemble",
+      "declared": [
+        200,
+        400,
+        401,
+        403,
+        413,
+        422,
+        429,
+        503
+      ],
+      "observed": [
+        200,
+        400,
+        401,
+        403,
+        413,
+        422,
+        429,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /items/{item_id}/score:explain",
+      "declared": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /items:batchGet",
+      "declared": [
+        200,
+        401,
+        403,
+        413,
+        422
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /memory/search",
+      "declared": [
+        200,
+        400,
+        401,
+        403,
+        410,
+        413
+      ],
+      "observed": [
+        200,
+        400,
+        401,
+        403,
+        410,
+        413
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /memory/write",
+      "declared": [
+        202,
+        207,
+        400,
+        401,
+        403,
+        409,
+        413,
+        422,
+        429,
+        503
+      ],
+      "observed": [
+        202,
+        207,
+        400,
+        401,
+        403,
+        409,
+        413,
+        422,
+        429,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /memory/write:batch",
+      "declared": [
+        202,
+        401,
+        403,
+        409,
+        413,
+        422
+      ],
+      "observed": [
+        202,
+        401,
+        403,
+        409,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /tenants",
+      "declared": [
+        201,
+        401,
+        403,
+        413,
+        422
+      ],
+      "observed": [
+        201,
+        401,
+        403,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /zones/{zone}/reindex",
+      "declared": [
+        202,
+        401,
+        403,
+        404,
+        503
+      ],
+      "observed": [
+        202,
+        401,
+        403,
+        404,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "POST /zones/{zone}/sweep",
+      "declared": [
+        202,
+        401,
+        403,
+        404,
+        503
+      ],
+      "observed": [
+        202,
+        401,
+        403,
+        404,
+        503
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "PUT /config/scoring",
+      "declared": [
+        200,
+        401,
+        403,
+        413,
+        422
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    },
+    {
+      "operation": "PUT /zones/{zone}/config",
+      "declared": [
+        200,
+        401,
+        403,
+        404,
+        413,
+        422
+      ],
+      "observed": [
+        200,
+        401,
+        403,
+        404,
+        413,
+        422
+      ],
+      "undeclared_observed": [],
+      "declared_not_observed_here": [],
+      "verdict": "MATCH"
+    }
+  ],
+  "note": "PARTIAL means a declared code was not exercised by these three suites in this run; C_api=112/112 is the full-suite number recorded in d3-api-report.json"
+}

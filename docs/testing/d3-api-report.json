@@ -5,11 +5,11 @@
   "spec": "docs/phase-1.5-api/openapi.yaml",
   "operations": 32,
   "paths": 28,
-  "declared_triples": 112,
+  "declared_triples": 146,
   "method": "pytest plugin recording (method, path, status) from every httpx TestClient call",
   "measured": {
-    "observed_triples_full_suite": 81,
-    "covered_triples": 112,
+    "observed_triples_full_suite": 561,
+    "covered_triples": 146,
     "C_api": 1.0,
     "C_api_2xx_3xx": 1.0
   },
@@ -27,16 +27,39 @@
     ],
     "added_produced": [
       "401+403 on GET /metrics",
-      "422 on POST /items:batchGet"
+      "422 on POST /items:batchGet",
+      "403 Forbidden on all 12 scoped operations that declared only 401 (found by scripts/api_drift_probe.py, 2026-12-22 second pass)"
     ],
     "implemented": [
       "410 STALE_CURSOR for a well-formed cursor whose snapshot no longer resolves (POST /memory/search)",
-      "400 INVALID_REQUEST for a blank q on GET /context/assemble (was an unhandled 500)"
+      "400 INVALID_REQUEST for a blank q on GET /context/assemble (was an unhandled 500)",
+      "409 IDEMPOTENCY_CONFLICT on POST /memory/write and POST /memory/write:batch (G-14/F-11 closed: IdempotencyStore binds tenant+Idempotency-Key to the canonical body hash for 24h)"
     ],
-    "residual_gap": "G-14: 409 IdempotencyConflict is still not enforced at the HTTP layer (the write gate has the mechanism; the wire host accepts a replayed key with a different body)"
+    "residual_gap": null
   },
   "gate": {
     "threshold": 0.9,
-    "result": "PASS"
+    "result": "PASS",
+    "evidence": "scripts/api_drift_probe.py --full"
+  },
+  "drift_probe_2026_12_22": {
+    "harness": "scripts/api_drift_probe.py --full (records every TestClient triple from the whole non-integration suite)",
+    "report": "docs/testing/d3-api-drift-report.json",
+    "triples_recorded": 561,
+    "verdict_summary": {
+      "MATCH": 32,
+      "PARTIAL": 0,
+      "UNDECLARED-ONLY": 0
+    },
+    "undeclared_observed_total": 0,
+    "declared_triples": 146,
+    "covered_declared_triples": 146,
+    "C_api": 1.0,
+    "drift_closed_2026_12_22": [
+      "403 declared on 12 scoped operations",
+      "413 declared on all 10 body-accepting operations",
+      "400/404/422/503 declared on the /zones/{zone}/... family and /items/{id}/provenance"
+    ],
+    "verdict": "PASS \u2014 32/32 operations MATCH (every declared code observed, no undeclared code observed)"
   }
 }
