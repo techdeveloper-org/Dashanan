@@ -1,0 +1,254 @@
+[
+  {
+    "agent": "reverse-engineering-analyst",
+    "part": "01-assessment-and-code-quality.md",
+    "skills": 6,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "static-analysis-engineer",
+    "part": "01-assessment-and-code-quality.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "code-duplication-analyst",
+    "part": "01-assessment-and-code-quality.md",
+    "skills": 2,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "architecture-conformance-auditor",
+    "part": "01-assessment-and-code-quality.md",
+    "skills": 2,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "test-management-agent",
+    "part": "02-test-strategy-and-core-tests.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "unit-testing-specialist",
+    "part": "02-test-strategy-and-core-tests.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "integration-testing-engineer",
+    "part": "02-test-strategy-and-core-tests.md",
+    "skills": 2,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "api-testing-engineer",
+    "part": "03-api-e2e-performance.md",
+    "skills": 2,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "e2e-testing-engineer",
+    "part": "03-api-e2e-performance.md",
+    "skills": 2,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "performance-testing-engineer",
+    "part": "03-api-e2e-performance.md",
+    "skills": 1,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "security-testing-engineer",
+    "part": "04-security-testing-acceptance-chaos.md",
+    "skills": 1,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "acceptance-testing-bdd-engineer",
+    "part": "04-security-testing-acceptance-chaos.md",
+    "skills": 1,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "chaos-engineering-specialist",
+    "part": "04-security-testing-acceptance-chaos.md",
+    "skills": 1,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "python-backend-engineer",
+    "part": "05-fix-truth-reliability.md",
+    "skills": 13,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "hallucination-detector",
+    "part": "05-fix-truth-reliability.md",
+    "skills": 2,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "context-faithfulness-engineer",
+    "part": "05-fix-truth-reliability.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "reliability-auditor",
+    "part": "05-fix-truth-reliability.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "threat-modeling-specialist",
+    "part": "06-security-audit.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "sast-engineer",
+    "part": "06-security-audit.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "secrets-detection-specialist",
+    "part": "06-security-audit.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "dependency-vulnerability-analyst",
+    "part": "06-security-audit.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "api-security-auditor",
+    "part": "06-security-audit.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "auth-security-specialist",
+    "part": "06-security-audit.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "crypto-security-specialist",
+    "part": "06-security-audit.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "security-compliance-mapper",
+    "part": "06-security-audit.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "security-lead-auditor",
+    "part": "06-security-audit.md",
+    "skills": 5,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "harness-evaluation-engineer",
+    "part": "07-eval-and-ops.md",
+    "skills": 3,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  },
+  {
+    "agent": "production-readiness-reviewer",
+    "part": "07-eval-and-ops.md",
+    "skills": 4,
+    "missing_skills": [],
+    "agent_md": true,
+    "missing_deliverables": [],
+    "missing_task_artifacts": []
+  }
+]

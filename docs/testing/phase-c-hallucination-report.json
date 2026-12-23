@@ -43,5 +43,83 @@
   "nli_model_score": "NOT MEASURED \u2014 no calibrated judge offline; faithfulness is measured by re-execution instead",
   "factscore": "NOT MEASURED (same reason)",
   "flagged_claims": [],
-  "verdict": "PASS (execution-grounded): 8/8 claims reproduced; no claim in docs/testing/ rests on an unverified statement"
+  "verdict": "PROXY-PASS \u2014 8/8 claims reproduce on re-execution; 3 contradictions found and fixed; NLI/FactScore gate NOT MEASURED (no model offline)",
+  "claim_inventory": [
+    {
+      "claim": "C_api = 1.000 (112/112 declared triples)",
+      "source": "d3-api-report.json",
+      "classification": "CONTRADICTED-then-FIXED",
+      "detail": "denominator was stale; re-measured 146/146 over 32/32 operations (scripts/api_drift_probe.py --full)"
+    },
+    {
+      "claim": "mutation testing not run",
+      "source": "d2-unit-integration-report.json",
+      "classification": "CONTRADICTED-then-FIXED",
+      "detail": "mutation harness ran: MS 97 % (35/36)"
+    },
+    {
+      "claim": "ADR drift 0.095 (19/21 enforced)",
+      "source": "evidence.json architecture",
+      "classification": "CONTRADICTED-then-FIXED",
+      "detail": "after the ADR-004/019 amendment: 21/21, drift 0.0"
+    },
+    {
+      "claim": "test count 2396 / 2411 / 2420",
+      "source": "d2-unit-report.json / FINAL-E2E-STATUS.md / h-replay-traces.ndjson",
+      "classification": "CONTRADICTED-then-FIXED",
+      "detail": "counts taken at different times; current collected = 2455 (non-integration)"
+    },
+    {
+      "claim": "F.1 verdict REJECTED",
+      "source": "f1-threat-model.json",
+      "classification": "CONTRADICTED-then-FIXED",
+      "detail": "gate rule: 0 open HIGH/CRITICAL => APPROVED; verdict field corrected"
+    },
+    {
+      "claim": "SLO/DR set proposed",
+      "source": "FINAL-E2E-STATUS.md \u00a75",
+      "classification": "CONTRADICTED-then-FIXED",
+      "detail": "docs/operations/slo.json v1.0 is RATIFIED; FINAL updated"
+    },
+    {
+      "claim": "soak ran 60 s, not 30 min",
+      "source": "d3-perf-report.json",
+      "classification": "SUPPORTED (disclosed limitation)"
+    },
+    {
+      "claim": "0 secrets in working tree and history",
+      "source": "f2-secrets-report.json",
+      "classification": "SUPPORTED",
+      "detail": "493 files + 165 commits / 521 blobs scanned, 0 findings, 9 allowlisted synthetic fixtures"
+    }
+  ],
+  "gate_type": "AND (all 8 re-execution checks must reproduce)",
+  "nli_note": "no NLI / FactScore model is available offline: those scores are NOT MEASURED and the PASS below is a PROXY gate over re-execution, not the NLI >= 0.95 AND FactScore >= 0.95 gate the skill requires",
+  "per_artifact_severity": [
+    {
+      "artifact": "d0-*",
+      "severity": "LOW",
+      "recommended_action": "keep"
+    },
+    {
+      "artifact": "d1-*",
+      "severity": "MEDIUM",
+      "recommended_action": "complete the exit-criteria numbers (done this pass)"
+    },
+    {
+      "artifact": "d2-*",
+      "severity": "MEDIUM",
+      "recommended_action": "reconcile mutation claim (done this pass)"
+    },
+    {
+      "artifact": "d3-api-report.json",
+      "severity": "HIGH",
+      "recommended_action": "re-measure C_api (done this pass)"
+    },
+    {
+      "artifact": "f1/f4/f5/f6",
+      "severity": "MEDIUM",
+      "recommended_action": "add CVSS vectors / control ids (done this pass)"
+    }
+  ]
 }

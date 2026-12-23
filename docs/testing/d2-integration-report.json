@@ -1,0 +1,175 @@
+{
+  "agent": "integration-testing-engineer",
+  "phase": "D.2",
+  "date": "2026-12-22",
+  "command": "python -m pytest tests/integration -q --cov=src/dashanan --cov-append",
+  "result": "177 passed, 0 failed, 0 skipped in 258.04 s",
+  "stack": "Postgres 16, Redis 7.4, Qdrant 1.11, OpenSearch 2.17, MinIO/S3",
+  "compose_infra_regression": {
+    "result": "15 passed in 76.86 s (needs the main stack stopped so its own stack becomes healthy within 180 s)"
+  },
+  "zones_exercised": [
+    "1-working (redis)",
+    "2-episodic (postgres)",
+    "3-semantic (postgres)",
+    "4-procedural",
+    "5-entity (postgres)",
+    "6-retrieval-index (qdrant/opensearch)",
+    "7-provenance (postgres)",
+    "8-consolidation (s3 + postgres manifest)"
+  ],
+  "run_2026_12_22": {
+    "command": "python -m pytest tests/integration -q --durations=12",
+    "result": "177 passed, 1 warning in 233.27 s (3.9 min \u2014 under the 15-min budget)",
+    "services": {
+      "postgres": "16-alpine",
+      "redis": "7.4-alpine",
+      "qdrant": "v1.11.0",
+      "opensearch": "2.17.0",
+      "minio": "RELEASE.2024-10-13T13-34-11Z (replaced by S3ObjectStore/MinIO compose service)"
+    },
+    "slowest_calls_s": [
+      {
+        "test": "test_shape_b_zone6_adapters.py::test_live_hybrid_qdrant_opensearch_fetch",
+        "s": 5.0
+      },
+      {
+        "test": "test_shape_b_zone6_adapters.py::test_live_opensearch_bm25_isolation_update_delete",
+        "s": 4.26
+      },
+      {
+        "test": "test_api_real_postgres_e2e_dash028_qa.py::test_breaker_open_and_pool_exhausted_are_never_conflated",
+        "s": 4.12
+      }
+    ],
+    "slowest_setups_s": [
+      {
+        "test": "test_api_real_postgres_e2e_dash3.py::TestScenario1FullLifecycleDurability (own compose stack)",
+        "s": 33.69
+      },
+      {
+        "test": "test_api_real_postgres_e2e_dash028_qa.py::TestAC028QA1ConcurrencyAcrossAllFiveSurfaces",
+        "s": 33.25
+      },
+      {
+        "test": "test_api_real_postgres_e2e_dash027_qa.py::TestScenario1FullCascadeAcrossZone3Zone5Zone8",
+        "s": 33.23
+      },
+      {
+        "test": "test_api_real_postgres_e2e_dash026_zone3_5_routing.py::TestCase0RoutingGateRegressionGuard",
+        "s": 33.21
+      },
+      {
+        "test": "test_api_real_postgres_e2e_dash029_qa.py::TestAC029QA1EraseEntityInterfaceParity",
+        "s": 32.59
+      },
+      {
+        "test": "test_shape_b_zone6_adapters.py::test_live_qdrant_tenant_isolation_upsert_search_delete",
+        "s": 26.61
+      }
+    ],
+    "slowest_budget_verdict": "no test CALL exceeds 30 s (max 5.0 s). Six fixtures take 26-34 s to bring their own throwaway compose stack up \u2014 fixture SETUP, not test duration; flagged for awareness",
+    "clean_volume_migration_check": "performed via the dash024 compose-infra regression suite (fresh project + named volumes, migration runner applies the 8 zone schemas and binds the per-zone roles): 15 passed",
+    "teardown": "each throwaway stack is torn down by its own fixture; the shared main compose stack was stopped before the run so the throwaway stacks could become healthy inside their 180 s wait window"
+  },
+  "known_gap_tests": {
+    "test_cross_zone_dpdp_erasure_scope_gap.py": "CLOSED \u2014 the file's assertions were inverted by DASH-STORY-025: after request_erasure, no SemanticEdge/EntityRecord for the erased subject survives",
+    "test_cross_zone_zone3_zone6_projection_gap.py": "OPEN (documented, regression-guarded) \u2014 Zone3IndexProjector publishes zone3.semantic_edge.projected but no in-process Zone-6 consumer indexes it: test asserts the event is published AND the item is NOT found in Zone-6 immediately. Workaround: the zone-6 rebuild path (rebuild_zone6_from_sources) indexes from source zones; recorded as residual R-5",
+    "test_cross_zone_zone8_archive_sweep_vs_erasure.py": "CLOSED \u2014 DSHN-69 fix verified: the weekly archive sweep now writes subject_id + records the item in the Zone-8 subject index so a later erase_subject reaches it"
+  },
+  "zone_pass_fail_matrix": [
+    {
+      "zone": "1-working",
+      "result": "PASS",
+      "evidence": "tests/integration/test_api_real_postgres_e2e_dash3.py (write -> read back)"
+    },
+    {
+      "zone": "2-episodic",
+      "result": "PASS",
+      "evidence": "tests/integration/test_api_real_postgres_e2e_dash3.py"
+    },
+    {
+      "zone": "3-semantic",
+      "result": "PASS",
+      "evidence": "tests/integration/test_api_real_postgres_e2e_dash026_zone3_5_routing.py"
+    },
+    {
+      "zone": "5-entity",
+      "result": "PASS",
+      "evidence": "tests/integration/test_zone5_entity_concurrency.py"
+    },
+    {
+      "zone": "6-retrieval-index",
+      "result": "PASS",
+      "evidence": "tests/integration/test_shape_b_zone6_adapters.py (Qdrant + OpenSearch live)"
+    },
+    {
+      "zone": "7-provenance",
+      "result": "PASS",
+      "evidence": "tests/integration/test_api_real_postgres_e2e_dash3.py"
+    },
+    {
+      "zone": "8-consolidation",
+      "result": "PASS",
+      "evidence": "tests/integration/test_shape_b_s3_object_store.py"
+    },
+    {
+      "zone": "erasure-cascade",
+      "result": "PASS",
+      "evidence": "tests/integration/test_unified_subject_erasure_orchestrator_dash025.py"
+    }
+  ],
+  "slowest_10_calls_or_setups_s": [
+    {
+      "item": "setup: dash3 lifecycle durability (own compose stack)",
+      "s": 33.69
+    },
+    {
+      "item": "setup: dash028 QA concurrency",
+      "s": 33.25
+    },
+    {
+      "item": "setup: dash027 QA erasure cascade",
+      "s": 33.23
+    },
+    {
+      "item": "setup: dash026 routing gate",
+      "s": 33.21
+    },
+    {
+      "item": "setup: dash029 eraseEntity parity",
+      "s": 32.59
+    },
+    {
+      "item": "setup: live Qdrant tenant isolation",
+      "s": 26.61
+    },
+    {
+      "item": "call: hybrid Qdrant+OpenSearch fetch",
+      "s": 5.0
+    },
+    {
+      "item": "call: OpenSearch BM25 isolation",
+      "s": 4.26
+    },
+    {
+      "item": "call: breaker vs pool-exhausted disambiguation",
+      "s": 4.12
+    },
+    {
+      "item": "teardown: dash026 retrieval-context-hash",
+      "s": 2.94
+    }
+  ],
+  "durability_and_isolation_evidence": {
+    "transaction_rollback_isolation": "tests/test_sqlite_shape_a_delegation.py + tests/integration/test_api_real_postgres_e2e_dash3.py (a failed write leaves no partial row)",
+    "ddl_implicit_commit_exception": "recorded in docs/phase-1.5-design (migration runner commits DDL outside the write transaction by design)",
+    "duplicate_delivery_idempotency": "tests/test_idempotency_conflict.py + tests/test_mcp_protocol_and_idempotency.py",
+    "wal_replay_after_unclean_restart": "tests/test_sqlite_shape_a_delegation.py::test_sqlite_wal_replays_when_restarting_from_uncheckpointed_copies"
+  },
+  "added_integration_tests_for_uncovered_high_risk_flows": "none added in this pass (the three gap tests already guard the high-risk flows); the unresolved Zone-6 projection-consumer gap is residual R-5",
+  "reachability_evidence": {
+    "compose_ps": "docker compose ps: postgres, redis, qdrant, opensearch, minio all Healthy after `docker compose up -d --wait`",
+    "clean_volume_migration": "tests/test_migration_runner_dash024.py (15 compose-infra tests passed)"
+  }
+}

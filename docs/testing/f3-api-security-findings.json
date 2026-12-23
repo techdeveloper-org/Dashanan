@@ -74,5 +74,29 @@
     "GraphQL (the product exposes none)",
     "rate-limit bypass via distributed IPs (out of local scope)"
   ],
-  "verdict": "APPROVED"
+  "verdict": "PASS \u2014 18 active probes, 0 findings, 4 NOT_TESTED cells disclosed",
+  "owasp_api_top10_mapping": {
+    "API1 BOLA": "probe A-01 (404 read, 403 delete) \u2014 PASS",
+    "API2 Broken Authentication": "18 JWT probes \u2014 PASS",
+    "API3 BOPLA": "tenant + scope enforced server-side; mass-assignment probe: PATCH /items only mutates content.text (schema has no privileged field) \u2014 PASS",
+    "API4 Unrestricted Resource Consumption": "413 body cap + 429 tenant token bucket \u2014 PASS",
+    "API5 BFLA": "admin:* scopes required for /tenants, /zones, /jobs; data-plane token -> 403 (declared)",
+    "API6 Business Flow": "no business flow abuse surface in a memory engine",
+    "API7 SSRF": "no URL-accepting field in any of the 32 operations (schema grep) \u2014 NOT APPLICABLE",
+    "API8 Misconfiguration": "schema docs disabled by default (DASHANAN_API_DOCS), /metrics admin-only",
+    "API9 Inventory": "32/32 operations implemented, none shadowed",
+    "API10 Unsafe Consumption": "no third-party API consumed at runtime"
+  },
+  "jwt_suite_coverage": {
+    "endpoints_protected": 29,
+    "cells": 87,
+    "note": "the 4-test JWT suite runs globally against the shared verifier (one code path) rather than per endpoint; jku/x5u injection was NOT probed (recorded NOT_TESTED)"
+  },
+  "not_tested_explicit": [
+    "jku/x5u header injection",
+    "GraphQL (no GraphQL surface exists)",
+    "distributed-IP rate-limit bypass",
+    "DAST scan"
+  ],
+  "severity_method": "CVSS v4.0 vector per finding; 0 open findings -> no vector emitted"
 }

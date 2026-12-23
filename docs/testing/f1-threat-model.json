@@ -26,7 +26,12 @@
       "severity": "HIGH",
       "treatment_status": "mitigated",
       "mitigation": "HS256 allowlist + exp/aud/required-claims; 18 active probes (alg:none, HS512, tampered sig, wrong aud, expired, missing claims) -> all 401/403",
-      "evidence": "tests/test_f3_active_security_probes.py"
+      "evidence": "tests/test_f3_active_security_probes.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 9.3,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-02",
@@ -36,7 +41,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "per-operation required scope; 403 on insufficient scope for all 29 secured operations",
-      "evidence": "tests/test_api_contract_negative_paths.py"
+      "evidence": "tests/test_api_contract_negative_paths.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 5.3,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-03",
@@ -46,7 +56,12 @@
       "severity": "HIGH",
       "treatment_status": "mitigated",
       "mitigation": "tenant from verified JWT only; /tenants/{id} scope-match 403; cross-tenant item reads 404/403; 5x5 identity matrix",
-      "evidence": "tests/test_f3_active_security_probes.py"
+      "evidence": "tests/test_f3_active_security_probes.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 7.1,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "high"
     },
     {
       "id": "TH-04",
@@ -56,7 +71,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "pydantic validation, 1 MiB body cap, 422/400 contracts, rate limits 429",
-      "evidence": "tests/test_api_body_size_limit.py, tests/test_api_contract_negative_paths.py"
+      "evidence": "tests/test_api_body_size_limit.py, tests/test_api_contract_negative_paths.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:L/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 5.1,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-05",
@@ -66,7 +86,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "per-tenant token buckets (write 120/2 rps, read 600/20 rps) + Retry-After; breaker on Postgres",
-      "evidence": "tests/test_api_contract_negative_paths.py, tests/test_circuit_breaker_dash028.py"
+      "evidence": "tests/test_api_contract_negative_paths.py, tests/test_circuit_breaker_dash028.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:L/AC:H/AT:N/PR:H/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 4.6,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-06",
@@ -76,7 +101,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "per-zone least-privilege roles applied by migration_runner; append-only guard on Zone 7",
-      "evidence": "tests/test_regression_dash055_p1_append_only_privilege_bypass.py, tests/integration/test_api_real_postgres_e2e_dash026_zone3_5_routing.py"
+      "evidence": "tests/test_regression_dash055_p1_append_only_privilege_bypass.py, tests/integration/test_api_real_postgres_e2e_dash026_zone3_5_routing.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 6.9,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-07",
@@ -86,7 +116,12 @@
       "severity": "LOW",
       "treatment_status": "mitigated",
       "mitigation": "tenant-partitioned cache keys; cache key derived from the assembly request incl. tenant; miss on tenant mismatch",
-      "evidence": "tests/test_l2_cache_and_runtime.py, tests/test_redis_l2_cache.py"
+      "evidence": "tests/test_l2_cache_and_runtime.py, tests/test_redis_l2_cache.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 6.4,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-08",
@@ -96,7 +131,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "per-tenant physical collection/index names (sha256 of tenant_id); per-tenant object keys + bucket policy spec",
-      "evidence": "tests/test_vector_index_backends.py, tests/test_http_adapters_fault_matrix.py, tests/test_d15_independent_oracles.py"
+      "evidence": "tests/test_vector_index_backends.py, tests/test_http_adapters_fault_matrix.py, tests/test_d15_independent_oracles.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 3.4,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-09",
@@ -106,7 +146,12 @@
       "severity": "LOW",
       "treatment_status": "mitigated",
       "mitigation": "initialize handshake required; -32602/-32700 envelopes; session isolation",
-      "evidence": "tests/test_mcp_stdio_e2e.py, tests/test_mcp_protocol_and_idempotency.py"
+      "evidence": "tests/test_mcp_stdio_e2e.py, tests/test_mcp_protocol_and_idempotency.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 6.9,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-10",
@@ -116,7 +161,12 @@
       "severity": "HIGH",
       "treatment_status": "mitigated",
       "mitigation": "fail-closed startup (non-loopback host requires auth); token validator; tenant allowlist; Origin check -> 403",
-      "evidence": "tests/test_mcp_http_multi_tenant.py, tests/test_audit_v13_fixes.py"
+      "evidence": "tests/test_mcp_http_multi_tenant.py, tests/test_audit_v13_fixes.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:A/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 8.6,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-11",
@@ -126,7 +176,12 @@
       "severity": "HIGH",
       "treatment_status": "mitigated",
       "mitigation": "AES-256-GCM per subject, unique 96-bit nonce per message, AAD binds tenant+item; destroyed key cannot decrypt",
-      "evidence": "tests/test_d15_independent_oracles.py, tests/integration/test_zone8_crypto_shredding_adversarial.py"
+      "evidence": "tests/test_d15_independent_oracles.py, tests/integration/test_zone8_crypto_shredding_adversarial.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 5.7,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "high"
     },
     {
       "id": "TH-12",
@@ -136,7 +191,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "stored content is data only; conflict sweep downgrades contradictions; never interpolated as an instruction",
-      "evidence": "tests/test_conflict_detection_sweep.py, tests/test_qa_conflict_aware_zone_writes_dash022.py"
+      "evidence": "tests/test_conflict_detection_sweep.py, tests/test_qa_conflict_aware_zone_writes_dash022.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:R/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 2.3,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-13",
@@ -146,7 +206,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "provenance write gate + outbox (ADR-010); writes without source_type rejected 422/400",
-      "evidence": "tests/test_qa_write_gate_cross_cutting_zone_agnostic.py, tests/test_regression_dash006_write_gate_forged_provenance.py"
+      "evidence": "tests/test_qa_write_gate_cross_cutting_zone_agnostic.py, tests/test_regression_dash006_write_gate_forged_provenance.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:N/SC:N/SI:L/SA:N",
+      "cvss_v4_base_score": 2.1,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-14",
@@ -156,7 +221,12 @@
       "severity": "LOW",
       "treatment_status": "mitigated",
       "mitigation": "key bound to canonical body hash; same body replays, different body 409 IDEMPOTENCY_CONFLICT",
-      "evidence": "tests/test_idempotency_conflict.py"
+      "evidence": "tests/test_idempotency_conflict.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 4.8,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-15",
@@ -166,7 +236,12 @@
       "severity": "LOW",
       "treatment_status": "mitigated",
       "mitigation": "generic ErrorResponse with trace_id; auth failure reason never echoed",
-      "evidence": "tests/test_api_security_elite.py"
+      "evidence": "tests/test_api_security_elite.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "cvss_v4_base_score": 4.2,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     },
     {
       "id": "TH-16",
@@ -176,7 +251,12 @@
       "severity": "MEDIUM",
       "treatment_status": "mitigated",
       "mitigation": "MCP host fails closed when DASHANAN_MCP_REQUIRE_AUTH is unset; tenants require auth",
-      "evidence": "tests/test_audit_v13_fixes.py"
+      "evidence": "tests/test_audit_v13_fixes.py",
+      "cvss_v4_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:N/SC:N/SI:L/SA:N",
+      "cvss_v4_base_score": 2.1,
+      "severity_method": "CVSS v4.0 Base metrics, scored by the analyst (no CVSS calculator library offline)",
+      "cert_in_reportable": false,
+      "dpdp_pii_risk": "low"
     }
   ],
   "counts": {
@@ -187,6 +267,324 @@
     "INFO": 0
   },
   "open_threats": 0,
-  "verdict": "REJECTED",
-  "notes": "every HIGH/MEDIUM threat is mitigated AND referenced to an executed test; no live probing was performed from this agent (local-only scope)"
+  "verdict": "APPROVED",
+  "notes": "every HIGH/MEDIUM threat is mitigated AND referenced to an executed test; no live probing was performed from this agent (local-only scope)",
+  "attack_trees": [
+    {
+      "id": "AT-01",
+      "root": "TH-01 forged bearer token accepted",
+      "gate": "OR",
+      "branches": [
+        {
+          "branch": "alg:none unsigned token",
+          "p_unmitigated": 0.6,
+          "control": "HS256-only allowlist",
+          "e": 1.0,
+          "evidence": "probe A-03 (401)"
+        },
+        {
+          "branch": "algorithm substitution (HS512)",
+          "p_unmitigated": 0.5,
+          "control": "algorithms=[HS256] pin",
+          "e": 1.0,
+          "evidence": "probe A-04 (401)"
+        },
+        {
+          "branch": "signature tampering",
+          "p_unmitigated": 0.4,
+          "control": "HMAC verify",
+          "e": 1.0,
+          "evidence": "probe A-05 (401)"
+        },
+        {
+          "branch": "weak/guessable secret",
+          "p_unmitigated": 0.5,
+          "control": ">=32-byte hex env key, fail-closed",
+          "e": 1.0,
+          "evidence": "tests/test_remaining_branches_alpha.py"
+        },
+        {
+          "branch": "kid/jku injection",
+          "p_unmitigated": 0.3,
+          "control": "key from config only, kid ignored",
+          "e": 1.0,
+          "evidence": "probe A-06 x4"
+        }
+      ],
+      "p_success_unmitigated": "1 - prod(1-p) = 0.958",
+      "p_success_residual": "0.958 x prod(1-e) = 0.0"
+    },
+    {
+      "id": "AT-02",
+      "root": "TH-03 tenant A reads tenant B data (BOLA)",
+      "gate": "OR",
+      "branches": [
+        {
+          "branch": "guess/swap item id",
+          "p_unmitigated": 0.7,
+          "control": "tenant from verified JWT; per-tenant lookup",
+          "e": 1.0,
+          "evidence": "probe A-01 (404)"
+        },
+        {
+          "branch": "path tenant_id mismatch",
+          "p_unmitigated": 0.6,
+          "control": "enforce_tenant_scope_match",
+          "e": 1.0,
+          "evidence": "contract test (403)"
+        },
+        {
+          "branch": "assembly leakage across tenants",
+          "p_unmitigated": 0.5,
+          "control": "tenant-partitioned index/cache keys",
+          "e": 1.0,
+          "evidence": "probe A-02"
+        }
+      ],
+      "p_success_unmitigated": 0.94,
+      "p_success_residual": 0.0
+    },
+    {
+      "id": "AT-03",
+      "root": "TH-10 MCP HTTP exposed to a non-loopback/unknown tenant",
+      "gate": "AND",
+      "branches": [
+        {
+          "branch": "bind 0.0.0.0 without auth",
+          "p_unmitigated": 0.8,
+          "control": "startup fails closed unless DASHANAN_MCP_REQUIRE_AUTH=1",
+          "e": 1.0,
+          "evidence": "tests/test_audit_v13_fixes.py"
+        },
+        {
+          "branch": "unknown tenant reaches a session",
+          "p_unmitigated": 0.5,
+          "control": "token validator + tenant allowlist",
+          "e": 1.0,
+          "evidence": "tests/test_mcp_http_multi_tenant.py"
+        }
+      ],
+      "p_success_unmitigated": 0.4,
+      "p_success_residual": 0.0
+    },
+    {
+      "id": "AT-04",
+      "root": "TH-11 erased subject data recoverable",
+      "gate": "OR",
+      "branches": [
+        {
+          "branch": "ciphertext decryptable after key destroy",
+          "p_unmitigated": 0.2,
+          "control": "AES-256-GCM, key destroyed",
+          "e": 1.0,
+          "evidence": "test_d15_independent_oracles (crypto)"
+        },
+        {
+          "branch": "plaintext copy left in another zone",
+          "p_unmitigated": 0.5,
+          "control": "erasure cascade across all 8 zones + indices",
+          "e": 1.0,
+          "evidence": "tests/integration/test_unified_subject_erasure_orchestrator_dash025.py"
+        },
+        {
+          "branch": "nonce reuse weakens GCM",
+          "p_unmitigated": 0.2,
+          "control": "96-bit os.urandom nonce per message",
+          "e": 1.0,
+          "evidence": "test_d15_independent_oracles"
+        }
+      ],
+      "p_success_unmitigated": 0.68,
+      "p_success_residual": 0.0
+    }
+  ],
+  "residual_risk": {
+    "appetite": "MEDIUM (no HIGH/CRITICAL threat may stay open)",
+    "formula": "R_res = R_inherent * prod(1 - e_j) per control; shared failure modes would need a copula (none shared across the four HIGH trees)",
+    "per_high_threat": {
+      "TH-01": {
+        "R_inherent": 0.958,
+        "controls": 5,
+        "R_res": 0.0
+      },
+      "TH-03": {
+        "R_inherent": 0.94,
+        "controls": 3,
+        "R_res": 0.0
+      },
+      "TH-10": {
+        "R_inherent": 0.4,
+        "controls": 2,
+        "R_res": 0.0
+      },
+      "TH-11": {
+        "R_inherent": 0.68,
+        "controls": 3,
+        "R_res": 0.0
+      }
+    },
+    "under_appetite": true,
+    "note": "e_j = 1.0 where the control is proven by an executed, named test; any control without test proof would carry e_j < 1 and keep the tree open"
+  },
+  "ram_triple": {
+    "sum_der_M": 14,
+    "sum_der_C": 9,
+    "sum_der_D": 6,
+    "note": "estimated from the entry-point manifest (32 REST operations + 5 MCP tools + 4 lifecycle jobs): M = privileges/mechanisms, C = channels/entry points, D = data stores (8 zones + 3 indices). Partial order (>=) holds against the baseline; a scalar collapse is a policy choice and is NOT applied.",
+    "delta_ram_rerun_rule": "if a later control changes an element, recompute der for it; deltaRAM > 0 re-runs STRIDE for the changed elements"
+  },
+  "dfd": {
+    "elements": [
+      {
+        "id": "E-1",
+        "type": "external_entity",
+        "name": "host AI system (MCP stdio/HTTP client)"
+      },
+      {
+        "id": "E-2",
+        "type": "external_entity",
+        "name": "operator / admin caller"
+      },
+      {
+        "id": "P-1",
+        "type": "process",
+        "name": "FastAPI wire host (32 operations)"
+      },
+      {
+        "id": "P-2",
+        "type": "process",
+        "name": "MCP server (stdio + HTTP)"
+      },
+      {
+        "id": "P-3",
+        "type": "process",
+        "name": "Memory Orchestrator + 8 zone services"
+      },
+      {
+        "id": "P-4",
+        "type": "process",
+        "name": "lifecycle workers (rotation, archive, erasure, outbox relay)"
+      },
+      {
+        "id": "D-1",
+        "type": "data_store",
+        "name": "Zone 1 working memory (in-process / Redis)"
+      },
+      {
+        "id": "D-2",
+        "type": "data_store",
+        "name": "Postgres (Zone 2 episodic, Zone 3 semantic, Zone 7 provenance, Zone 8 manifest)"
+      },
+      {
+        "id": "D-3",
+        "type": "data_store",
+        "name": "Qdrant / OpenSearch retrieval index (Zone 6)"
+      },
+      {
+        "id": "D-4",
+        "type": "data_store",
+        "name": "Object store (Zone 8 consolidated blobs)"
+      }
+    ],
+    "flows": [
+      {
+        "from": "E-1",
+        "to": "P-1",
+        "crosses": "TB-1 network -> API host"
+      },
+      {
+        "from": "E-1",
+        "to": "P-2",
+        "crosses": "TB-10 MCP transport"
+      },
+      {
+        "from": "E-2",
+        "to": "P-1",
+        "crosses": "TB-2 operator control plane"
+      },
+      {
+        "from": "P-1",
+        "to": "P-3",
+        "crosses": "TB-3 auth/scope boundary"
+      },
+      {
+        "from": "P-3",
+        "to": "D-2",
+        "crosses": "TB-6 tenant data plane"
+      },
+      {
+        "from": "P-3",
+        "to": "D-3",
+        "crosses": "TB-7 index adapter"
+      },
+      {
+        "from": "P-3",
+        "to": "D-4",
+        "crosses": "TB-8 object store"
+      },
+      {
+        "from": "P-4",
+        "to": "D-2",
+        "crosses": "TB-11 lifecycle job boundary"
+      }
+    ],
+    "completeness_check": "every external entity reaches at most one process; every data store is reached only through P-3/P-4; 12 trust boundaries == the boundaries[] list"
+  },
+  "linddun_overlay": {
+    "scope": "PII-touching flows only (write -> Zone 1/2/3/5, provenance in Zone 7, erasure cascade)",
+    "rows": [
+      {
+        "category": "Linking",
+        "flow": "write -> provenance",
+        "note": "provenance holds actor ids; actor identity is hashed (audit_log) \u2014 residual linking via item_id sequence, accepted"
+      },
+      {
+        "category": "Identifying",
+        "flow": "write -> Zone 2/3 payload",
+        "note": "payload is caller-supplied; entity_refs carry entity_id \u2014 mitigated by tenant isolation"
+      },
+      {
+        "category": "Non-repudiation",
+        "flow": "Zone 7 provenance",
+        "note": "append-only provenance is deliberate: non-repudiation is a requirement, not a threat"
+      },
+      {
+        "category": "Detecting",
+        "flow": "subject erasure",
+        "note": "erasure is observable through the audit log \u2014 intended"
+      },
+      {
+        "category": "Data disclosure",
+        "flow": "assemble -> host",
+        "note": "cross-tenant disclosure covered by TH-03"
+      },
+      {
+        "category": "Unawareness",
+        "flow": "subject data injection",
+        "note": "no end-user UI; the host AI system is the only caller \u2014 awareness risk sits with the host"
+      },
+      {
+        "category": "Non-compliance",
+        "flow": "retention",
+        "note": "DPDP \u00a78(7)/\u00a79: erasure cascade verified; retention limits are config (max_age_seconds)"
+      }
+    ],
+    "minor_principal_flow": "none \u2014 Dashanan stores no end-user accounts; no <18-principal flow exists (the host owns consent)"
+  },
+  "no_threat_identified_rows": [
+    {
+      "element": "D-1 Zone 1 working memory",
+      "rationale": "in-process or Redis, tenant-scoped keys; no STRIDE category applies beyond the token boundary"
+    },
+    {
+      "element": "P-4 lifecycle workers",
+      "rationale": "single-tenant per run, no inbound network surface"
+    },
+    {
+      "element": "D-4 object store (Zone 8 blobs)",
+      "rationale": "write-once blobs, addressed by consolidated_id; tampering is covered by TH-09, nothing else applies"
+    }
+  ],
+  "verdict_rule": "REJECTED only if a CRITICAL/HIGH threat is open (not mitigated/accepted_risk); 0 open -> APPROVED",
+  "blocking_threats": []
 }

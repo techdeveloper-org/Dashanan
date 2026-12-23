@@ -1,0 +1,1302 @@
+{
+  "agent": "reverse-engineering-analyst",
+  "date": "2026-12-22",
+  "files_parsed": 131,
+  "files_total": 131,
+  "coverage_percent": 100.0,
+  "packages": {
+    "api": 10,
+    "application": 34,
+    "domain": 40,
+    "infrastructure": 42,
+    "mcp": 4
+  },
+  "modules": {
+    "src\\dashanan\\__init__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 12
+    },
+    "src\\dashanan\\api\\__init__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 44
+    },
+    "src\\dashanan\\api\\app.py": {
+      "classes": 0,
+      "functions": 60,
+      "class_names": [],
+      "lines": 2021
+    },
+    "src\\dashanan\\api\\composition.py": {
+      "classes": 3,
+      "functions": 23,
+      "class_names": [
+        "PostgresPoolExhaustedError",
+        "PostgresUnavailableError",
+        "AppContext"
+      ],
+      "lines": 1009
+    },
+    "src\\dashanan\\api\\main.py": {
+      "classes": 0,
+      "functions": 2,
+      "class_names": [],
+      "lines": 57
+    },
+    "src\\dashanan\\api\\metrics.py": {
+      "classes": 1,
+      "functions": 7,
+      "class_names": [
+        "MetricsRegistry"
+      ],
+      "lines": 111
+    },
+    "src\\dashanan\\api\\middleware.py": {
+      "classes": 4,
+      "functions": 17,
+      "class_names": [
+        "BodySizeLimitMiddleware",
+        "AuditMiddleware",
+        "MetricsMiddleware",
+        "SecurityHeadersMiddleware"
+      ],
+      "lines": 260
+    },
+    "src\\dashanan\\api\\rate_limit.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "WriteRateLimiter"
+      ],
+      "lines": 91
+    },
+    "src\\dashanan\\api\\schemas.py": {
+      "classes": 33,
+      "functions": 1,
+      "class_names": [
+        "ErrorDetail",
+        "ErrorResponse",
+        "ProvenanceWriteBlock",
+        "EntityRef",
+        "WriteMemoryContent",
+        "WriteMemoryRequest",
+        "WriteReceipt",
+        "BatchWriteReceiptItem",
+        "WriteMemoryBatchRequest",
+        "WriteStatus",
+        "ScoreTerms",
+        "Provenance"
+      ],
+      "lines": 307
+    },
+    "src\\dashanan\\api\\security.py": {
+      "classes": 3,
+      "functions": 5,
+      "class_names": [
+        "ApiSecurityConfigurationError",
+        "TenantAuthenticationError",
+        "AuthenticatedCaller"
+      ],
+      "lines": 247
+    },
+    "src\\dashanan\\api\\state.py": {
+      "classes": 14,
+      "functions": 25,
+      "class_names": [
+        "RegisteredItem",
+        "ItemRegistry",
+        "IdempotencyEntry",
+        "IdempotencyStore",
+        "WriteStatusEntry",
+        "WriteStatusStore",
+        "AdminJobEntry",
+        "AdminJobStore",
+        "ZoneConfigEntry",
+        "ZoneConfigStore",
+        "ScoringConfigEntry",
+        "ScoringConfigStore"
+      ],
+      "lines": 336
+    },
+    "src\\dashanan\\application\\__init__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 6
+    },
+    "src\\dashanan\\application\\archive_engine.py": {
+      "classes": 11,
+      "functions": 10,
+      "class_names": [
+        "ArchiveEnginePortError",
+        "ArchiveCandidatePort",
+        "ArchiveTransitionPort",
+        "ArchiveCandidateSnapshot",
+        "ArchiveMarkResult",
+        "ArchiveTransitionOutcome",
+        "ArchiveSkip",
+        "ArchiveFailure",
+        "_MarkedCandidate",
+        "ArchiveSweepResult",
+        "ArchiveEngine"
+      ],
+      "lines": 779
+    },
+    "src\\dashanan\\application\\assembled_context_cache.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "AssembledContextCache"
+      ],
+      "lines": 111
+    },
+    "src\\dashanan\\application\\assembly_result.py": {
+      "classes": 1,
+      "functions": 0,
+      "class_names": [
+        "AssemblyResult"
+      ],
+      "lines": 43
+    },
+    "src\\dashanan\\application\\audit_log.py": {
+      "classes": 1,
+      "functions": 4,
+      "class_names": [
+        "AuditLogger"
+      ],
+      "lines": 79
+    },
+    "src\\dashanan\\application\\background_jobs.py": {
+      "classes": 1,
+      "functions": 4,
+      "class_names": [
+        "BackgroundJobRunner"
+      ],
+      "lines": 61
+    },
+    "src\\dashanan\\application\\conflict_aware_zone_writes.py": {
+      "classes": 3,
+      "functions": 17,
+      "class_names": [
+        "ProvenanceRepositoryPort",
+        "ConflictAwareSemanticRepository",
+        "ConflictAwareEntityMemoryRepository"
+      ],
+      "lines": 501
+    },
+    "src\\dashanan\\application\\conflict_detection_sweep.py": {
+      "classes": 2,
+      "functions": 7,
+      "class_names": [
+        "ProvenanceRepositoryPort",
+        "ConflictDetectingProvenanceRepository"
+      ],
+      "lines": 193
+    },
+    "src\\dashanan\\application\\context_assembly_builder.py": {
+      "classes": 1,
+      "functions": 7,
+      "class_names": [
+        "ContextAssemblyBuilder"
+      ],
+      "lines": 123
+    },
+    "src\\dashanan\\application\\context_assembly_request.py": {
+      "classes": 1,
+      "functions": 1,
+      "class_names": [
+        "ContextAssemblyRequest"
+      ],
+      "lines": 84
+    },
+    "src\\dashanan\\application\\lifecycle_worker.py": {
+      "classes": 2,
+      "functions": 9,
+      "class_names": [
+        "JobOutcome",
+        "LifecycleWorker"
+      ],
+      "lines": 163
+    },
+    "src\\dashanan\\application\\memory_orchestrator.py": {
+      "classes": 1,
+      "functions": 7,
+      "class_names": [
+        "MemoryOrchestrator"
+      ],
+      "lines": 352
+    },
+    "src\\dashanan\\application\\memory_score_engine.py": {
+      "classes": 2,
+      "functions": 2,
+      "class_names": [
+        "ScoreInputs",
+        "MemoryScoreEngine"
+      ],
+      "lines": 164
+    },
+    "src\\dashanan\\application\\provenance_outbox.py": {
+      "classes": 1,
+      "functions": 4,
+      "class_names": [
+        "ProvenanceOutboxRelay"
+      ],
+      "lines": 87
+    },
+    "src\\dashanan\\application\\provenance_write_gate.py": {
+      "classes": 1,
+      "functions": 8,
+      "class_names": [
+        "ProvenanceWriteGate"
+      ],
+      "lines": 515
+    },
+    "src\\dashanan\\application\\residency_gate.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 7
+    },
+    "src\\dashanan\\application\\retrieval_index_cost_estimator.py": {
+      "classes": 4,
+      "functions": 12,
+      "class_names": [
+        "CVarBreakdown",
+        "Zone6CostInputs",
+        "AttributionEffects",
+        "Zone6CostReport"
+      ],
+      "lines": 430
+    },
+    "src\\dashanan\\application\\rotation_deadline_invalidation.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "RotationDeadlineInvalidationService"
+      ],
+      "lines": 259
+    },
+    "src\\dashanan\\application\\rotation_engine.py": {
+      "classes": 11,
+      "functions": 7,
+      "class_names": [
+        "RotationEnginePortError",
+        "RotationCandidatePort",
+        "RotationTransitionPort",
+        "RotationCandidateSnapshot",
+        "RotationCompressionResult",
+        "RotationScheduleOutcome",
+        "RotationTransitionOutcome",
+        "RotationSkip",
+        "RotationFailure",
+        "RotationSweepResult",
+        "RotationEngine"
+      ],
+      "lines": 567
+    },
+    "src\\dashanan\\application\\search_snapshots.py": {
+      "classes": 2,
+      "functions": 4,
+      "class_names": [
+        "SearchSnapshot",
+        "SearchSnapshotStore"
+      ],
+      "lines": 85
+    },
+    "src\\dashanan\\application\\session_embeddings.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "SessionEmbeddingStore"
+      ],
+      "lines": 107
+    },
+    "src\\dashanan\\application\\shape_a_erasure.py": {
+      "classes": 1,
+      "functions": 4,
+      "class_names": [
+        "ShapeASubjectErasureService"
+      ],
+      "lines": 154
+    },
+    "src\\dashanan\\application\\shape_a_lifecycle.py": {
+      "classes": 1,
+      "functions": 16,
+      "class_names": [
+        "ShapeAContextPort"
+      ],
+      "lines": 496
+    },
+    "src\\dashanan\\application\\shape_a_rotation.py": {
+      "classes": 5,
+      "functions": 19,
+      "class_names": [
+        "_SchedulingClock",
+        "_ContextEventBus",
+        "ShapeAEpisodicCandidatePort",
+        "ShapeAEpisodicTransitionPort",
+        "ShapeARotationRuntime"
+      ],
+      "lines": 315
+    },
+    "src\\dashanan\\application\\subject_erasure_cascade.py": {
+      "classes": 5,
+      "functions": 5,
+      "class_names": [
+        "SubjectErasureJobStoreError",
+        "SubjectErasureJobStatus",
+        "SubjectErasureJob",
+        "SubjectErasureJobStore",
+        "SubjectErasureCascadeService"
+      ],
+      "lines": 230
+    },
+    "src\\dashanan\\application\\tenant_bucket_provisioner.py": {
+      "classes": 4,
+      "functions": 3,
+      "class_names": [
+        "BucketProvisioningPortError",
+        "ProvisionedBucket",
+        "BucketProvisioningPort",
+        "TenantBucketProvisioningService"
+      ],
+      "lines": 119
+    },
+    "src\\dashanan\\application\\unified_subject_erasure_orchestrator.py": {
+      "classes": 8,
+      "functions": 12,
+      "class_names": [
+        "UnifiedSubjectErasureOrchestratorError",
+        "SubjectToItemIndex",
+        "Zone5ErasureCapable",
+        "Zone1ErasureCapable",
+        "NullZone1ErasureLeg",
+        "DurableZone8ErasureCoordinatorLike",
+        "NullSubjectToItemIndex",
+        "UnifiedSubjectErasureOrchestrator"
+      ],
+      "lines": 462
+    },
+    "src\\dashanan\\application\\zone2_capacity_backstop_sweep.py": {
+      "classes": 10,
+      "functions": 8,
+      "class_names": [
+        "Zone2BackstopPortError",
+        "Zone2BackstopConfigPort",
+        "Zone2CandidateSource",
+        "Zone2EvictionPort",
+        "DpdpErasureCascadePort",
+        "RetrievalIndexEvictionPort",
+        "EvictionOutcome",
+        "EvictionFailure",
+        "BackstopSweepResult",
+        "Zone2CapacityBackstopSweep"
+      ],
+      "lines": 525
+    },
+    "src\\dashanan\\application\\zone3_index_projection.py": {
+      "classes": 2,
+      "functions": 6,
+      "class_names": [
+        "SemanticWriteSink",
+        "Zone3IndexProjector"
+      ],
+      "lines": 170
+    },
+    "src\\dashanan\\application\\zone4_capacity_backstop_sweep.py": {
+      "classes": 9,
+      "functions": 7,
+      "class_names": [
+        "Zone4BackstopPortError",
+        "Zone4BackstopConfigPort",
+        "Zone4CandidateSource",
+        "Zone4EvictionPort",
+        "Zone4RetrievalIndexEvictionPort",
+        "EvictionOutcome",
+        "EvictionFailure",
+        "BackstopSweepResult",
+        "Zone4CapacityBackstopSweep"
+      ],
+      "lines": 414
+    },
+    "src\\dashanan\\application\\zone6_projection.py": {
+      "classes": 2,
+      "functions": 4,
+      "class_names": [
+        "Zone6RebuildError",
+        "SourceProjection"
+      ],
+      "lines": 272
+    },
+    "src\\dashanan\\application\\zone8_consolidation_store.py": {
+      "classes": 10,
+      "functions": 11,
+      "class_names": [
+        "Zone8StorePortError",
+        "Zone8ObjectStoreUnavailableError",
+        "ObjectStorePort",
+        "TenantProvisioningCheckPort",
+        "ManifestPort",
+        "ArchiveWritten",
+        "ArchiveDeferred",
+        "ArchiveRejected",
+        "ConsolidationBatchResult",
+        "Zone8ConsolidationStore"
+      ],
+      "lines": 587
+    },
+    "src\\dashanan\\application\\zone8_crypto_shredding_store.py": {
+      "classes": 4,
+      "functions": 9,
+      "class_names": [
+        "Zone8CryptoShreddingStoreError",
+        "SubjectKeyStorePort",
+        "Zone8SubjectIndexPort",
+        "Zone8SubjectKeyedArchiver"
+      ],
+      "lines": 316
+    },
+    "src\\dashanan\\application\\zone8_erasure_durability.py": {
+      "classes": 9,
+      "functions": 24,
+      "class_names": [
+        "Zone8ErasureDurabilityError",
+        "ErasureMarkerStatus",
+        "ErasureMarker",
+        "ErasureMarkerStore",
+        "InMemoryErasureMarkerStore",
+        "SqlCursor",
+        "SqlConnection",
+        "SqlErasureMarkerStore",
+        "DurableZone8ErasureCoordinator"
+      ],
+      "lines": 649
+    },
+    "src\\dashanan\\domain\\__init__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 5
+    },
+    "src\\dashanan\\domain\\archive_transition.py": {
+      "classes": 1,
+      "functions": 4,
+      "class_names": [
+        "ArchiveTransitionError"
+      ],
+      "lines": 222
+    },
+    "src\\dashanan\\domain\\conflict_detection.py": {
+      "classes": 1,
+      "functions": 2,
+      "class_names": [
+        "ConflictDetectionResult"
+      ],
+      "lines": 110
+    },
+    "src\\dashanan\\domain\\consolidated_blob.py": {
+      "classes": 5,
+      "functions": 8,
+      "class_names": [
+        "Zone8ConsolidationError",
+        "Zone8UnprovisionedTenantError",
+        "ByteRange",
+        "ManifestEntry",
+        "ArchiveBatchItem"
+      ],
+      "lines": 400
+    },
+    "src\\dashanan\\domain\\embedding_provider.py": {
+      "classes": 2,
+      "functions": 3,
+      "class_names": [
+        "EmbeddingProviderError",
+        "EmbeddingProvider"
+      ],
+      "lines": 58
+    },
+    "src\\dashanan\\domain\\entity_alias_trie.py": {
+      "classes": 2,
+      "functions": 8,
+      "class_names": [
+        "_AliasTrieNode",
+        "AliasTrie"
+      ],
+      "lines": 135
+    },
+    "src\\dashanan\\domain\\entity_ownership_specification.py": {
+      "classes": 4,
+      "functions": 2,
+      "class_names": [
+        "CandidateFact",
+        "SemanticEdgeRouting",
+        "GeneralFactRouting",
+        "ZoneFiveOnlyRouting"
+      ],
+      "lines": 315
+    },
+    "src\\dashanan\\domain\\entity_record.py": {
+      "classes": 2,
+      "functions": 3,
+      "class_names": [
+        "EntityAttributeRecord",
+        "EntityRecord"
+      ],
+      "lines": 158
+    },
+    "src\\dashanan\\domain\\episode.py": {
+      "classes": 2,
+      "functions": 4,
+      "class_names": [
+        "EpisodeState",
+        "Episode"
+      ],
+      "lines": 199
+    },
+    "src\\dashanan\\domain\\episodic_query.py": {
+      "classes": 2,
+      "functions": 0,
+      "class_names": [
+        "EpisodicCursor",
+        "EpisodicPage"
+      ],
+      "lines": 57
+    },
+    "src\\dashanan\\domain\\exceptions.py": {
+      "classes": 2,
+      "functions": 1,
+      "class_names": [
+        "DashananError",
+        "ZoneRepositoryError"
+      ],
+      "lines": 22
+    },
+    "src\\dashanan\\domain\\f_cap_calibration.py": {
+      "classes": 0,
+      "functions": 2,
+      "class_names": [],
+      "lines": 58
+    },
+    "src\\dashanan\\domain\\identifier_tokenizer.py": {
+      "classes": 0,
+      "functions": 8,
+      "class_names": [],
+      "lines": 146
+    },
+    "src\\dashanan\\domain\\lexical_doc.py": {
+      "classes": 1,
+      "functions": 1,
+      "class_names": [
+        "LexicalDoc"
+      ],
+      "lines": 79
+    },
+    "src\\dashanan\\domain\\memory_item.py": {
+      "classes": 1,
+      "functions": 1,
+      "class_names": [
+        "MemoryItem"
+      ],
+      "lines": 48
+    },
+    "src\\dashanan\\domain\\memory_score.py": {
+      "classes": 3,
+      "functions": 14,
+      "class_names": [
+        "ScoreWeights",
+        "ScoreTerms",
+        "MemoryScore"
+      ],
+      "lines": 505
+    },
+    "src\\dashanan\\domain\\ports.py": {
+      "classes": 4,
+      "functions": 3,
+      "class_names": [
+        "ZoneQuery",
+        "ZoneRepository",
+        "EventBus",
+        "Clock"
+      ],
+      "lines": 76
+    },
+    "src\\dashanan\\domain\\procedural_memory_ports.py": {
+      "classes": 1,
+      "functions": 2,
+      "class_names": [
+        "ProcedureRepositoryPort"
+      ],
+      "lines": 50
+    },
+    "src\\dashanan\\domain\\procedure.py": {
+      "classes": 2,
+      "functions": 3,
+      "class_names": [
+        "ProcedureState",
+        "Procedure"
+      ],
+      "lines": 176
+    },
+    "src\\dashanan\\domain\\provenance_record.py": {
+      "classes": 4,
+      "functions": 9,
+      "class_names": [
+        "SourceType",
+        "ConflictStatus",
+        "ProvenanceUpdateEntry",
+        "ProvenanceRecord"
+      ],
+      "lines": 486
+    },
+    "src\\dashanan\\domain\\residency_gate.py": {
+      "classes": 0,
+      "functions": 1,
+      "class_names": [],
+      "lines": 16
+    },
+    "src\\dashanan\\domain\\retrieval_fusion.py": {
+      "classes": 0,
+      "functions": 2,
+      "class_names": [],
+      "lines": 92
+    },
+    "src\\dashanan\\domain\\retrieval_index_ports.py": {
+      "classes": 2,
+      "functions": 6,
+      "class_names": [
+        "VectorIndexPort",
+        "LexicalIndexPort"
+      ],
+      "lines": 79
+    },
+    "src\\dashanan\\domain\\rotation_deadline.py": {
+      "classes": 0,
+      "functions": 2,
+      "class_names": [],
+      "lines": 206
+    },
+    "src\\dashanan\\domain\\rotation_invalidation_trigger.py": {
+      "classes": 1,
+      "functions": 0,
+      "class_names": [
+        "MutatedTerm"
+      ],
+      "lines": 58
+    },
+    "src\\dashanan\\domain\\rotation_state.py": {
+      "classes": 2,
+      "functions": 2,
+      "class_names": [
+        "RotationState",
+        "RotationTransitionError"
+      ],
+      "lines": 138
+    },
+    "src\\dashanan\\domain\\rotation_timer_wheel.py": {
+      "classes": 2,
+      "functions": 5,
+      "class_names": [
+        "ScheduledRotation",
+        "RotationTimerWheel"
+      ],
+      "lines": 170
+    },
+    "src\\dashanan\\domain\\rotation_zone_policy.py": {
+      "classes": 1,
+      "functions": 2,
+      "class_names": [
+        "RotationZonePolicy"
+      ],
+      "lines": 137
+    },
+    "src\\dashanan\\domain\\semantic_memory.py": {
+      "classes": 3,
+      "functions": 2,
+      "class_names": [
+        "SemanticState",
+        "SemanticEdge",
+        "GeneralFact"
+      ],
+      "lines": 185
+    },
+    "src\\dashanan\\domain\\subject_erasure.py": {
+      "classes": 3,
+      "functions": 2,
+      "class_names": [
+        "SubjectErasureError",
+        "SubjectErasureRequest",
+        "ErasureCascadeAccepted"
+      ],
+      "lines": 129
+    },
+    "src\\dashanan\\domain\\tenant_bucket_policy.py": {
+      "classes": 3,
+      "functions": 1,
+      "class_names": [
+        "TenantBucketPolicyError",
+        "ResidencyRegion",
+        "BucketProvisioningSpec"
+      ],
+      "lines": 116
+    },
+    "src\\dashanan\\domain\\tenant_credential.py": {
+      "classes": 2,
+      "functions": 5,
+      "class_names": [
+        "TenantAuthenticationError",
+        "TenantCredential"
+      ],
+      "lines": 163
+    },
+    "src\\dashanan\\domain\\vector_entry.py": {
+      "classes": 2,
+      "functions": 5,
+      "class_names": [
+        "VectorQuantization",
+        "VectorEntry"
+      ],
+      "lines": 196
+    },
+    "src\\dashanan\\domain\\working_item.py": {
+      "classes": 1,
+      "functions": 1,
+      "class_names": [
+        "WorkingItem"
+      ],
+      "lines": 68
+    },
+    "src\\dashanan\\domain\\write_gate.py": {
+      "classes": 6,
+      "functions": 10,
+      "class_names": [
+        "UserTurnAttestation",
+        "WriteRequest",
+        "WriteAccepted",
+        "WriteRejected",
+        "ProvenanceJournalEntry",
+        "ProvenanceJournalPort"
+      ],
+      "lines": 524
+    },
+    "src\\dashanan\\domain\\write_rate_limiter.py": {
+      "classes": 3,
+      "functions": 3,
+      "class_names": [
+        "WriteRateLimiterConfigError",
+        "TokenBucketConfig",
+        "TokenBucketState"
+      ],
+      "lines": 142
+    },
+    "src\\dashanan\\domain\\zone.py": {
+      "classes": 1,
+      "functions": 0,
+      "class_names": [
+        "ZoneId"
+      ],
+      "lines": 24
+    },
+    "src\\dashanan\\domain\\zone2_capacity_backstop.py": {
+      "classes": 5,
+      "functions": 6,
+      "class_names": [
+        "EvictionReason",
+        "Zone2CapacityBackstopError",
+        "Zone2BackstopConfig",
+        "EvictionCandidate",
+        "EvictionDecision"
+      ],
+      "lines": 346
+    },
+    "src\\dashanan\\domain\\zone4_capacity_backstop.py": {
+      "classes": 5,
+      "functions": 6,
+      "class_names": [
+        "EvictionReason",
+        "Zone4CapacityBackstopError",
+        "Zone4BackstopConfig",
+        "ProcedureEvictionCandidate",
+        "EvictionDecision"
+      ],
+      "lines": 367
+    },
+    "src\\dashanan\\domain\\zone8_crypto_shredding.py": {
+      "classes": 2,
+      "functions": 4,
+      "class_names": [
+        "Zone8CryptoShreddingError",
+        "SealedPayload"
+      ],
+      "lines": 222
+    },
+    "src\\dashanan\\infrastructure\\__init__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 7
+    },
+    "src\\dashanan\\infrastructure\\append_only_privilege_guard.py": {
+      "classes": 1,
+      "functions": 3,
+      "class_names": [
+        "PrivilegeCheckCursor"
+      ],
+      "lines": 100
+    },
+    "src\\dashanan\\infrastructure\\arc_chat_client.py": {
+      "classes": 2,
+      "functions": 4,
+      "class_names": [
+        "ArcChatError",
+        "ArcChatClient"
+      ],
+      "lines": 107
+    },
+    "src\\dashanan\\infrastructure\\arc_embedding_provider.py": {
+      "classes": 1,
+      "functions": 15,
+      "class_names": [
+        "ArcEmbeddingProvider"
+      ],
+      "lines": 292
+    },
+    "src\\dashanan\\infrastructure\\circuit_breaker.py": {
+      "classes": 3,
+      "functions": 13,
+      "class_names": [
+        "BreakerState",
+        "_CallOutcome",
+        "CircuitBreaker"
+      ],
+      "lines": 261
+    },
+    "src\\dashanan\\infrastructure\\composition_root.py": {
+      "classes": 2,
+      "functions": 9,
+      "class_names": [
+        "CompositionRootConfigurationError",
+        "PostgresConnectionError"
+      ],
+      "lines": 547
+    },
+    "src\\dashanan\\infrastructure\\dpdp_erasure_cascade.py": {
+      "classes": 4,
+      "functions": 10,
+      "class_names": [
+        "ErasureObligationStore",
+        "InMemoryErasureObligationStore",
+        "RetrievalIndexEviction",
+        "CrossZoneDpdpErasureCascade"
+      ],
+      "lines": 240
+    },
+    "src\\dashanan\\infrastructure\\entity_memory_repository.py": {
+      "classes": 1,
+      "functions": 15,
+      "class_names": [
+        "EntityMemoryRepository"
+      ],
+      "lines": 489
+    },
+    "src\\dashanan\\infrastructure\\hnsw_vector_index.py": {
+      "classes": 3,
+      "functions": 23,
+      "class_names": [
+        "_PyHnswGraph",
+        "HnswVectorIndex",
+        "SwitchingVectorIndex"
+      ],
+      "lines": 407
+    },
+    "src\\dashanan\\infrastructure\\hybrid_retrieval_index_repository.py": {
+      "classes": 1,
+      "functions": 19,
+      "class_names": [
+        "HybridRetrievalIndexRepository"
+      ],
+      "lines": 460
+    },
+    "src\\dashanan\\infrastructure\\in_memory_lexical_index.py": {
+      "classes": 2,
+      "functions": 10,
+      "class_names": [
+        "_TenantLexicalIndex",
+        "InMemoryLexicalIndex"
+      ],
+      "lines": 186
+    },
+    "src\\dashanan\\infrastructure\\in_memory_procedural_memory_repository.py": {
+      "classes": 1,
+      "functions": 10,
+      "class_names": [
+        "InMemoryProceduralMemoryRepository"
+      ],
+      "lines": 316
+    },
+    "src\\dashanan\\infrastructure\\in_memory_shape_a_repositories.py": {
+      "classes": 5,
+      "functions": 48,
+      "class_names": [
+        "InMemoryEpisodicRepository",
+        "InMemorySemanticRepository",
+        "InMemoryProvenanceRepository",
+        "InMemoryManifestRepository",
+        "InMemoryConsolidationZoneRepository"
+      ],
+      "lines": 902
+    },
+    "src\\dashanan\\infrastructure\\in_memory_subject_erasure_job_store.py": {
+      "classes": 1,
+      "functions": 3,
+      "class_names": [
+        "InMemorySubjectErasureJobStore"
+      ],
+      "lines": 36
+    },
+    "src\\dashanan\\infrastructure\\in_memory_subject_key_store.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "InMemorySubjectKeyStore"
+      ],
+      "lines": 64
+    },
+    "src\\dashanan\\infrastructure\\in_memory_subject_to_item_index.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "InMemorySubjectToItemIndex"
+      ],
+      "lines": 37
+    },
+    "src\\dashanan\\infrastructure\\in_memory_vector_index.py": {
+      "classes": 1,
+      "functions": 16,
+      "class_names": [
+        "InMemoryVectorIndex"
+      ],
+      "lines": 239
+    },
+    "src\\dashanan\\infrastructure\\in_memory_zone8_subject_index.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "InMemoryZone8SubjectIndex"
+      ],
+      "lines": 61
+    },
+    "src\\dashanan\\infrastructure\\local_object_store.py": {
+      "classes": 1,
+      "functions": 7,
+      "class_names": [
+        "LocalObjectStore"
+      ],
+      "lines": 176
+    },
+    "src\\dashanan\\infrastructure\\local_tenant_bucket_provisioner.py": {
+      "classes": 1,
+      "functions": 5,
+      "class_names": [
+        "LocalTenantBucketProvisioner"
+      ],
+      "lines": 203
+    },
+    "src\\dashanan\\infrastructure\\migration_runner.py": {
+      "classes": 1,
+      "functions": 4,
+      "class_names": [
+        "MigrationConnectionError"
+      ],
+      "lines": 324
+    },
+    "src\\dashanan\\infrastructure\\noop_event_bus.py": {
+      "classes": 1,
+      "functions": 1,
+      "class_names": [
+        "NoOpEventBus"
+      ],
+      "lines": 27
+    },
+    "src\\dashanan\\infrastructure\\opensearch_lexical_index.py": {
+      "classes": 2,
+      "functions": 13,
+      "class_names": [
+        "OpenSearchIndexError",
+        "OpenSearchLexicalIndex"
+      ],
+      "lines": 279
+    },
+    "src\\dashanan\\infrastructure\\qdrant_vector_index.py": {
+      "classes": 2,
+      "functions": 14,
+      "class_names": [
+        "QdrantIndexError",
+        "QdrantVectorIndex"
+      ],
+      "lines": 295
+    },
+    "src\\dashanan\\infrastructure\\redis_assembled_context_cache.py": {
+      "classes": 2,
+      "functions": 16,
+      "class_names": [
+        "_MiniRedisClient",
+        "RedisAssembledContextCache"
+      ],
+      "lines": 276
+    },
+    "src\\dashanan\\infrastructure\\redis_working_memory_repository.py": {
+      "classes": 1,
+      "functions": 20,
+      "class_names": [
+        "RedisWorkingMemoryRepository"
+      ],
+      "lines": 309
+    },
+    "src\\dashanan\\infrastructure\\s3_object_store.py": {
+      "classes": 1,
+      "functions": 10,
+      "class_names": [
+        "S3ObjectStore"
+      ],
+      "lines": 206
+    },
+    "src\\dashanan\\infrastructure\\settings.py": {
+      "classes": 6,
+      "functions": 11,
+      "class_names": [
+        "SettingsConfigurationError",
+        "PostgresSettings",
+        "RedisSettings",
+        "QdrantSettings",
+        "OpenSearchSettings",
+        "S3Settings"
+      ],
+      "lines": 322
+    },
+    "src\\dashanan\\infrastructure\\sql_entity_memory_repository.py": {
+      "classes": 3,
+      "functions": 18,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlEntityMemoryRepository"
+      ],
+      "lines": 604
+    },
+    "src\\dashanan\\infrastructure\\sql_episodic_repository.py": {
+      "classes": 3,
+      "functions": 13,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlEpisodicRepository"
+      ],
+      "lines": 445
+    },
+    "src\\dashanan\\infrastructure\\sql_manifest_repository.py": {
+      "classes": 3,
+      "functions": 14,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlManifestRepository"
+      ],
+      "lines": 255
+    },
+    "src\\dashanan\\infrastructure\\sql_provenance_repository.py": {
+      "classes": 3,
+      "functions": 15,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlProvenanceRepository"
+      ],
+      "lines": 383
+    },
+    "src\\dashanan\\infrastructure\\sql_semantic_repository.py": {
+      "classes": 3,
+      "functions": 18,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlSemanticRepository"
+      ],
+      "lines": 463
+    },
+    "src\\dashanan\\infrastructure\\sql_subject_to_item_index_repository.py": {
+      "classes": 4,
+      "functions": 9,
+      "class_names": [
+        "SubjectToItemIndexError",
+        "SqlCursor",
+        "SqlConnection",
+        "SqlSubjectToItemIndexRepository"
+      ],
+      "lines": 190
+    },
+    "src\\dashanan\\infrastructure\\sql_write_journal_repository.py": {
+      "classes": 3,
+      "functions": 7,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlWriteJournalRepository"
+      ],
+      "lines": 189
+    },
+    "src\\dashanan\\infrastructure\\sql_zone2_compliance_eviction.py": {
+      "classes": 3,
+      "functions": 5,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlZone2ComplianceEviction"
+      ],
+      "lines": 118
+    },
+    "src\\dashanan\\infrastructure\\sql_zone8_subject_index_repository.py": {
+      "classes": 3,
+      "functions": 7,
+      "class_names": [
+        "SqlCursor",
+        "SqlConnection",
+        "SqlZone8SubjectIndexRepository"
+      ],
+      "lines": 157
+    },
+    "src\\dashanan\\infrastructure\\sql_zone_repository_adapters.py": {
+      "classes": 2,
+      "functions": 4,
+      "class_names": [
+        "SqlSemanticZoneAdapter",
+        "SqlProvenanceZoneAdapter"
+      ],
+      "lines": 50
+    },
+    "src\\dashanan\\infrastructure\\sqlite_shape_a.py": {
+      "classes": 10,
+      "functions": 50,
+      "class_names": [
+        "_SqliteDatabase",
+        "SqliteEpisodicRepository",
+        "SqliteSemanticRepository",
+        "SqliteProceduralRepository",
+        "SqliteEntityMemoryRepository",
+        "SqliteHybridRetrievalIndexRepository",
+        "SqliteSubjectToItemIndex",
+        "SqliteProvenanceRepository",
+        "SqliteManifestRepository",
+        "SqliteWorkingMemoryRepository"
+      ],
+      "lines": 830
+    },
+    "src\\dashanan\\infrastructure\\structured_logging.py": {
+      "classes": 1,
+      "functions": 2,
+      "class_names": [
+        "JsonLogFormatter"
+      ],
+      "lines": 82
+    },
+    "src\\dashanan\\infrastructure\\system_clock.py": {
+      "classes": 1,
+      "functions": 1,
+      "class_names": [
+        "SystemClock"
+      ],
+      "lines": 20
+    },
+    "src\\dashanan\\infrastructure\\working_memory_lru_repository.py": {
+      "classes": 1,
+      "functions": 14,
+      "class_names": [
+        "WorkingMemoryLRURepository"
+      ],
+      "lines": 413
+    },
+    "src\\dashanan\\mcp\\__init__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 25
+    },
+    "src\\dashanan\\mcp\\__main__.py": {
+      "classes": 0,
+      "functions": 0,
+      "class_names": [],
+      "lines": 6
+    },
+    "src\\dashanan\\mcp\\http_transport.py": {
+      "classes": 2,
+      "functions": 20,
+      "class_names": [
+        "MCPHTTPServer",
+        "_MCPRequestHandler"
+      ],
+      "lines": 484
+    },
+    "src\\dashanan\\mcp\\server.py": {
+      "classes": 2,
+      "functions": 28,
+      "class_names": [
+        "_ProtocolError",
+        "DashananMCPServer"
+      ],
+      "lines": 971
+    }
+  },
+  "tests": {
+    "test_files": 170,
+    "unit_test_files": 144,
+    "integration_test_files": 26,
+    "acceptance_matrix": true
+  },
+  "docs": {
+    "srs": true,
+    "hld": true,
+    "openapi": true,
+    "changelog": true,
+    "phase_dirs": [
+      "adr",
+      "elite",
+      "operations",
+      "orchestration",
+      "phase-0-output",
+      "phase-1-architecture",
+      "phase-1.5-api",
+      "phase-1.5-design",
+      "phase-2-validation",
+      "phase-6-sprint-planning",
+      "phase-7-routing",
+      "phase-8-alignment",
+      "phase-A6-harness",
+      "spikes",
+      "testing"
+    ]
+  },
+  "tooling": {
+    "pyproject": true,
+    "docker_compose": true,
+    "ci_workflow": true,
+    "mcp_json": true,
+    "scripts": [
+      "arch_metrics.py",
+      "bench_api.py",
+      "bench_vector_index.py",
+      "calibrate_embeddings.py",
+      "calibrate_f_cap.py",
+      "e2e_offline_demo.py",
+      "gen_missing_artifacts.py",
+      "generate_ac_evidence.py",
+      "generate_sbom.py",
+      "install_hnswlib.py",
+      "load_test_api.py",
+      "mutation_smoke.py",
+      "secret_scan.py",
+      "verify_claims.py"
+    ]
+  }
+}

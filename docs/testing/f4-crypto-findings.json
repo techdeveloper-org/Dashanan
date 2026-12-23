@@ -48,5 +48,43 @@
     }
   ],
   "findings": [],
-  "verdict": "APPROVED \u2014 0 P1/HIGH/MEDIUM findings"
+  "verdict": "PASS \u2014 0 findings; HNDL assessment recorded as a deploy-time obligation",
+  "inventory": {
+    "AES-256-GCM": {
+      "key_bits": 256,
+      "nonce": "96-bit os.urandom per message",
+      "aad": "tenant_id + item_id",
+      "key_location": "in-process key material from env/config; destroyed per subject (crypto-shredding)"
+    },
+    "HMAC-SHA256": {
+      "key_min_bits": 256,
+      "use": "JWT signing"
+    },
+    "sha256": {
+      "use": "actor-identity hashing in the audit log (not a password KDF)"
+    },
+    "kdf": "none required \u2014 no password storage; keys come from env (a password-KDF misuse was searched for and not found)",
+    "nonce_collision_cap": "96-bit random nonce with 2^32 messages keeps collision probability negligible",
+    "key_store": "env (docker-compose .env) / process memory; no HSM or KMS in the local deployment"
+  },
+  "tls_and_rng": {
+    "tls": "HTTPS termination is a deployment concern; OpenSearch verify_tls defaults to True; no plaintext credential transport internally other than the compose-internal network",
+    "certificate_expiry_check": "not applicable locally (no public certificates in this deployment)",
+    "csprng": "all randomness comes from os.urandom / secrets (grep-verified: no random.random for security values)",
+    "hash_as_password_kdf": "none \u2014 no password storage"
+  },
+  "hndl_pqc": {
+    "sensitivity_window": "> 5 years (long-lived tenant memory + audit/provenance records)",
+    "hybrid_tls_configured": false,
+    "assessment": "Q-Day sensitive: data encrypted at rest under symmetric AES-256 remains safe; the transport is exposed when TLS is terminated with classical key exchange. No hybrid X25519MLKEM768 is configured in this local stack.",
+    "cert_in_note": "CERT-In PQC roadmap references (inventory by 31 Dec 2026, migration from 1 Apr 2027) \u2014 deploy-time obligation, recorded"
+  },
+  "skipped": [
+    "HSM/KMS integration (none exists)",
+    "certificate chain validation (no certificates locally)"
+  ],
+  "columns": {
+    "crypto_standard_ref": "SP 800-38D (GCM), FIPS 198-1 (HMAC), FIPS 180-4 (SHA-2)",
+    "india_reg_tag": "CERT-In PQC roadmap (deploy-time)"
+  }
 }

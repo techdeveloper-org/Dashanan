@@ -1,0 +1,167 @@
+{
+  "agent": "reverse-engineering-analyst (legacy-health metrics)",
+  "date": "2026-12-22",
+  "formulas": {
+    "DDI": "1 - (DocCoverage x TestCoverage x CommentDensity)^(1/3), CommentDensity clamped to [0, 0.25]",
+    "LHS": "100 x sum(w_i * norm_i), w = (0.30, 0.25, 0.20, 0.15, 0.10) over [test_coverage, doc_coverage, type_ratio, complexity_inverse, 1-DDI]",
+    "SCC_risk": "|S| x Avg(V(G)) x (1 + cycles_per_method); every SCC here is a singleton (cycles = 0)"
+  },
+  "per_package": [
+    {
+      "package": "(root)",
+      "modules": 1,
+      "loc": 12,
+      "doc_coverage": 1.0,
+      "test_coverage": 1.0,
+      "comment_density_clamped": 0.0,
+      "DDI": 1.0,
+      "avg_branches_per_module": 1.0,
+      "LHS": 73.6,
+      "scc_size": 1,
+      "scc_risk": 1.0
+    },
+    {
+      "package": "api",
+      "modules": 10,
+      "loc": 4490,
+      "doc_coverage": 0.413,
+      "test_coverage": 0.954,
+      "comment_density_clamped": 0.0134,
+      "DDI": 0.826,
+      "avg_branches_per_module": 30.8,
+      "LHS": 73.7,
+      "scc_size": 1,
+      "scc_risk": 30.8
+    },
+    {
+      "package": "mcp",
+      "modules": 4,
+      "loc": 1486,
+      "doc_coverage": 0.962,
+      "test_coverage": 0.9,
+      "comment_density_clamped": 0.0,
+      "DDI": 1.0,
+      "avg_branches_per_module": 38.0,
+      "LHS": 82.7,
+      "scc_size": 1,
+      "scc_risk": 38.0
+    },
+    {
+      "package": "infrastructure",
+      "modules": 42,
+      "loc": 11367,
+      "doc_coverage": 0.837,
+      "test_coverage": 0.945,
+      "comment_density_clamped": 0.0102,
+      "DDI": 0.7994,
+      "avg_branches_per_module": 16.7,
+      "LHS": 86.9,
+      "scc_size": 1,
+      "scc_risk": 16.7
+    },
+    {
+      "package": "application",
+      "modules": 34,
+      "loc": 9432,
+      "doc_coverage": 0.925,
+      "test_coverage": 0.959,
+      "comment_density_clamped": 0.0014,
+      "DDI": 0.8931,
+      "avg_branches_per_module": 10.2,
+      "LHS": 89.8,
+      "scc_size": 1,
+      "scc_risk": 10.2
+    },
+    {
+      "package": "domain",
+      "modules": 40,
+      "loc": 6683,
+      "doc_coverage": 0.918,
+      "test_coverage": 0.976,
+      "comment_density_clamped": 0.0007,
+      "DDI": 0.9125,
+      "avg_branches_per_module": 6.5,
+      "LHS": 90.6,
+      "scc_size": 1,
+      "scc_risk": 6.5
+    }
+  ],
+  "overall": {
+    "lhs": 82.9,
+    "ddi": 0.9052,
+    "cycles": 0
+  },
+  "top_10_hotspots_by_scc_risk": [
+    {
+      "module": "src/dashanan/api/app.py",
+      "loc": 2028,
+      "branches": 195,
+      "test_coverage": 0.9331,
+      "scc_risk": 195
+    },
+    {
+      "module": "src/dashanan/mcp/server.py",
+      "loc": 971,
+      "branches": 90,
+      "test_coverage": 0.9048,
+      "scc_risk": 90
+    },
+    {
+      "module": "src/dashanan/infrastructure/hnsw_vector_index.py",
+      "loc": 407,
+      "branches": 65,
+      "test_coverage": 0.9046,
+      "scc_risk": 65
+    },
+    {
+      "module": "src/dashanan/mcp/http_transport.py",
+      "loc": 484,
+      "branches": 59,
+      "test_coverage": 0.8898,
+      "scc_risk": 59
+    },
+    {
+      "module": "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+      "loc": 902,
+      "branches": 58,
+      "test_coverage": 0.9493,
+      "scc_risk": 58
+    },
+    {
+      "module": "src/dashanan/application/shape_a_lifecycle.py",
+      "loc": 496,
+      "branches": 52,
+      "test_coverage": 0.9272,
+      "scc_risk": 52
+    },
+    {
+      "module": "src/dashanan/infrastructure/sqlite_shape_a.py",
+      "loc": 830,
+      "branches": 46,
+      "test_coverage": 0.9637,
+      "scc_risk": 46
+    },
+    {
+      "module": "src/dashanan/infrastructure/qdrant_vector_index.py",
+      "loc": 295,
+      "branches": 44,
+      "test_coverage": 0.9489,
+      "scc_risk": 44
+    },
+    {
+      "module": "src/dashanan/infrastructure/arc_embedding_provider.py",
+      "loc": 292,
+      "branches": 43,
+      "test_coverage": 0.9462,
+      "scc_risk": 43
+    },
+    {
+      "module": "src/dashanan/api/composition.py",
+      "loc": 1009,
+      "branches": 38,
+      "test_coverage": 0.9502,
+      "scc_risk": 38
+    }
+  ],
+  "note": "LHS factors are analyst-chosen proxies (disclosed); DDI is mechanical from AST + coverage.json. SCCs are singletons because scripts/arch_metrics.py reports 0 cycles, so SCC_risk reduces to branch count."
+}

@@ -81,31 +81,186 @@
       "item": "offline MCP e2e incl. chat leg",
       "result": "PASS",
       "evidence": "tests/test_e2e_offline_demo_stub_runner.py"
+    },
+    {
+      "id": "B-12",
+      "criterion": "DRE >= 0.95",
+      "measured": 1.0,
+      "evidence": "docs/testing/rs-reliability-report.json (DRE)",
+      "result": "PASS"
     }
   ],
-  "advisory_score": {
-    "score": 0.96,
-    "threshold": 0.75,
-    "result": "PASS"
-  },
+  "advisory_score": 0.745,
   "readiness_debt": [
     {
       "id": "R-1b",
-      "item": "gRPC transport deferred by ratified amendment (revisit trigger documented)"
+      "item": "gRPC transport deferred by ratified amendment (revisit trigger documented)",
+      "DebtCost(t)": "interest accrues per release: each release without the item adds one unit of cost to the next PRR round",
+      "reclassification_rule": "reclassify to blocking when the item reaches a production deployment or when an incident touches it"
     },
     {
       "id": "R-2b",
-      "item": "offline demo runs against a stub runner (real intel-arc runner is a deployment item)"
+      "item": "offline demo runs against a stub runner (real intel-arc runner is a deployment item)",
+      "DebtCost(t)": "interest accrues per release: each release without the item adds one unit of cost to the next PRR round",
+      "reclassification_rule": "reclassify to blocking when the item reaches a production deployment or when an incident touches it"
     }
   ],
-  "prr_verdict": {
-    "blocking": "PASS",
-    "advisory": "0.96 / 0.75 PASS",
-    "risk_tier": 1,
-    "verdict": "GO for internal/experimental use; GO for a production release claim (SLO/DR set ratified v1.0; tighten with real traffic)"
-  },
+  "prr_verdict": "GO",
   "first_unready_node": {
     "node": "none",
     "unmet_criterion": "none \u2014 all machine-checkable blocking items PASS"
+  },
+  "risk_score": {
+    "inputs": {
+      "blast_radius": 2,
+      "reversibility": 1,
+      "user_impact": 2
+    },
+    "formula": "RiskScore = 0.45 * blast_radius + 0.25 * reversibility + 0.30 * user_impact (0-3 each)",
+    "arithmetic": "0.45*2 + 0.25*1 + 0.30*2 = 0.90 + 0.25 + 0.60 = 1.75",
+    "value": 1.75,
+    "tier": "Tier 1 (<= 2.0)"
+  },
+  "advisory_items": [
+    {
+      "item": "no DAST/IAST stage in CI",
+      "weight": 0.25,
+      "score": 0.8,
+      "evidence": "docs/testing/d3-security-testing-report.json"
+    },
+    {
+      "item": "no JSON-schema validation test for docs/testing artifacts",
+      "weight": 0.2,
+      "score": 0.7,
+      "evidence": "docs/testing/rs-reliability-report.json"
+    },
+    {
+      "item": "Zone-6 projection consumer gap (R-5)",
+      "weight": 0.2,
+      "score": 0.6,
+      "evidence": "docs/testing/d2-integration-report.json"
+    },
+    {
+      "item": "soak limited to 60 s",
+      "weight": 0.15,
+      "score": 0.7,
+      "evidence": "docs/testing/d3-perf-report.json"
+    },
+    {
+      "item": "domain package flagged Zone of Pain (D=0.904)",
+      "weight": 0.2,
+      "score": 0.9,
+      "evidence": "docs/testing/d0-architecture-conformance-report.json"
+    }
+  ],
+  "advisory_score_detail": {
+    "formula": "sum(w_j * s_j) / sum(w_j)",
+    "weights_sum": 1.0,
+    "arithmetic": "0.25*0.8 + 0.20*0.7 + 0.20*0.6 + 0.15*0.7 + 0.20*0.9 = 0.745",
+    "threshold": 0.75,
+    "value": 0.745,
+    "verdict": "0.745 < 0.75 \u2014 advisory score sits 0.005 below the threshold: advisory items are open debt, they do not block the binary verdict",
+    "note": "the earlier 0.96 figure had no itemisation; recomputed here from the itemised weights"
+  },
+  "dependency_dag": {
+    "nodes": [
+      "D.0",
+      "D.1",
+      "D.2",
+      "D.3",
+      "D.4",
+      "Phase C",
+      "Phase H",
+      "F.1",
+      "F.2",
+      "F.3",
+      "F.4",
+      "F.5",
+      "F.6",
+      "Phase E",
+      "Ops.1"
+    ],
+    "edges": [
+      [
+        "D.0",
+        "D.1"
+      ],
+      [
+        "D.1",
+        "D.2"
+      ],
+      [
+        "D.2",
+        "D.3"
+      ],
+      [
+        "D.3",
+        "D.4"
+      ],
+      [
+        "D.3",
+        "Phase C"
+      ],
+      [
+        "Phase C",
+        "Phase E"
+      ],
+      [
+        "D.2",
+        "Phase H"
+      ],
+      [
+        "D.0",
+        "F.1"
+      ],
+      [
+        "F.1",
+        "F.2"
+      ],
+      [
+        "F.2",
+        "F.3"
+      ],
+      [
+        "F.2",
+        "F.4"
+      ],
+      [
+        "F.2",
+        "F.5"
+      ],
+      [
+        "F.3",
+        "F.6"
+      ],
+      [
+        "F.4",
+        "F.6"
+      ],
+      [
+        "F.5",
+        "F.6"
+      ],
+      [
+        "Phase E",
+        "Ops.1"
+      ],
+      [
+        "F.6",
+        "Ops.1"
+      ],
+      [
+        "Phase H",
+        "Ops.1"
+      ]
+    ],
+    "traversal": "Kahn topological order, all 15 nodes ready",
+    "first_unready_node": null
+  },
+  "prr_verdict_object": {
+    "blocking": "PASS (12/12)",
+    "advisory": "0.745 vs 0.75 (open debt, non-blocking)",
+    "risk_tier": "Tier 1",
+    "verdict": "GO"
   }
 }

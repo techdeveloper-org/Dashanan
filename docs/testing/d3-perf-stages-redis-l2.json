@@ -1,0 +1,200 @@
+{
+  "label": "redis-l2",
+  "cache_mode": "redis-l2",
+  "host": {
+    "platform": "win32",
+    "python": "3.13.17",
+    "note": "developer laptop \u2014 not a production capacity proof"
+  },
+  "stages": {
+    "smoke": {
+      "workers": 2,
+      "iterations_per_worker": 5,
+      "wall_seconds": 0.7,
+      "requests": 30,
+      "errors": 0,
+      "throttled_429": 0,
+      "throughput_rps": 42.9,
+      "endpoints": {
+        "readyz": {
+          "n": 10,
+          "p50_ms": 3.02,
+          "p90_ms": 20.89,
+          "p95_ms": 24.61,
+          "p99_ms": 24.61,
+          "max_ms": 24.61,
+          "apdex_T_ms": 50.0,
+          "apdex": 1.0
+        },
+        "assemble": {
+          "n": 10,
+          "p50_ms": 5.16,
+          "p90_ms": 582.9,
+          "p95_ms": 603.71,
+          "p99_ms": 603.71,
+          "max_ms": 603.71,
+          "apdex_T_ms": 100.0,
+          "apdex": 0.8
+        },
+        "write": {
+          "n": 10,
+          "p50_ms": 4.3,
+          "p90_ms": 27.51,
+          "p95_ms": 27.82,
+          "p99_ms": 27.82,
+          "max_ms": 27.82,
+          "apdex_T_ms": 100.0,
+          "apdex": 1.0
+        }
+      }
+    },
+    "load": {
+      "workers": 16,
+      "iterations_per_worker": 25,
+      "wall_seconds": 2.69,
+      "requests": 1200,
+      "errors": 0,
+      "throttled_429": 0,
+      "throughput_rps": 446.8,
+      "endpoints": {
+        "readyz": {
+          "n": 400,
+          "p50_ms": 11.59,
+          "p90_ms": 18.1,
+          "p95_ms": 26.64,
+          "p99_ms": 32.17,
+          "max_ms": 36.95,
+          "apdex_T_ms": 50.0,
+          "apdex": 1.0
+        },
+        "assemble": {
+          "n": 400,
+          "p50_ms": 42.28,
+          "p90_ms": 61.96,
+          "p95_ms": 75.86,
+          "p99_ms": 569.6,
+          "max_ms": 606.07,
+          "apdex_T_ms": 100.0,
+          "apdex": 0.974
+        },
+        "write": {
+          "n": 400,
+          "p50_ms": 30.17,
+          "p90_ms": 43.32,
+          "p95_ms": 47.04,
+          "p99_ms": 64.87,
+          "max_ms": 68.48,
+          "apdex_T_ms": 100.0,
+          "apdex": 1.0
+        }
+      }
+    },
+    "spike": {
+      "workers": 32,
+      "iterations_per_worker": 10,
+      "wall_seconds": 2.18,
+      "requests": 960,
+      "errors": 0,
+      "throttled_429": 0,
+      "throughput_rps": 441.4,
+      "endpoints": {
+        "readyz": {
+          "n": 320,
+          "p50_ms": 34.43,
+          "p90_ms": 43.78,
+          "p95_ms": 46.7,
+          "p99_ms": 90.04,
+          "max_ms": 93.56,
+          "apdex_T_ms": 50.0,
+          "apdex": 0.992
+        },
+        "assemble": {
+          "n": 320,
+          "p50_ms": 98.15,
+          "p90_ms": 111.91,
+          "p95_ms": 117.94,
+          "p99_ms": 153.22,
+          "max_ms": 158.29,
+          "apdex_T_ms": 100.0,
+          "apdex": 0.778
+        },
+        "write": {
+          "n": 320,
+          "p50_ms": 78.29,
+          "p90_ms": 89.56,
+          "p95_ms": 92.98,
+          "p99_ms": 135.85,
+          "max_ms": 140.32,
+          "apdex_T_ms": 100.0,
+          "apdex": 0.981
+        }
+      }
+    },
+    "short_soak": {
+      "workers": 8,
+      "iterations_per_worker": null,
+      "wall_seconds": 60.27,
+      "requests": 6087,
+      "errors": 0,
+      "throttled_429": 0,
+      "throughput_rps": 101.0,
+      "endpoints": {
+        "readyz": {
+          "n": 2029,
+          "p50_ms": 33.7,
+          "p90_ms": 75.66,
+          "p95_ms": 89.27,
+          "p99_ms": 125.56,
+          "max_ms": 456.71,
+          "apdex_T_ms": 50.0,
+          "apdex": 0.867
+        },
+        "assemble": {
+          "n": 2029,
+          "p50_ms": 120.3,
+          "p90_ms": 182.99,
+          "p95_ms": 205.89,
+          "p99_ms": 247.7,
+          "max_ms": 1052.85,
+          "apdex_T_ms": 100.0,
+          "apdex": 0.65
+        },
+        "write": {
+          "n": 2029,
+          "p50_ms": 68.35,
+          "p90_ms": 118.01,
+          "p95_ms": 137.09,
+          "p99_ms": 183.15,
+          "max_ms": 987.24,
+          "apdex_T_ms": 100.0,
+          "apdex": 0.908
+        }
+      }
+    }
+  },
+  "analysis": {
+    "derived_vu_load_stage": 6.29,
+    "throughput_tps_load_assemble": 148.7,
+    "welch_load_vs_spike_assemble": {
+      "mean_a_ms": 53.38,
+      "mean_b_ms": 99.35,
+      "t": -10.616,
+      "df": 432.3,
+      "cohens_d": -0.754
+    },
+    "pool_estimate": {
+      "write_tps_load_stage": 148.7,
+      "p50_write_seconds": 0.0302,
+      "little_law_L": 4.49,
+      "recommended_pool_with_2_3x_headroom": [
+        9.0,
+        13.5
+      ],
+      "documented_design": "docs/phase-1.5-design/connection-pooling-design.md"
+    },
+    "soak": {
+      "seconds": 60.0,
+      "note": "short soak (60 s); a full 30-minute soak was not run in this engagement"
+    }
+  }
+}

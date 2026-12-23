@@ -152,7 +152,7 @@ AGREED CONTRACTS:
 - All NLI/entropy/FactScore math goes to `anti-hallucination-mathematician` (opus).
 
 INPUT CONTEXT:
-- Artifacts to verify (all produced earlier in THIS run): `docs/testing/re-assessment.md|json`, `docs/testing/d0-*.json|md`, `docs/testing/d1-*.json|md`, `docs/testing/d2-*.json`, `docs/testing/d3-*.json`, `docs/testing/d4-*.json`, `docs/testing/*-report.md`
+- Artifacts to verify (all produced earlier in THIS run): `docs/testing/re-assessment-report.md|json`, `docs/testing/d0-*.json|md`, `docs/testing/d1-*.json|md`, `docs/testing/d2-*.json`, `docs/testing/d3-*.json`, `docs/testing/d4-*.json`, `docs/testing/*-report.md`
 - Oracle text: `SRS.md` (13 FRs, 15 NFRs, 23 ACs), `docs/phase-1-architecture/HLD.md`, `docs/phase-1.5-api/openapi.yaml`
 - Ground truth available in-repo: the code (`src/`), the tests (`tests/`), and command outputs the agents claimed to have run
 
@@ -260,7 +260,7 @@ Next: Phase E (reliability-auditor)
 FEW-SHOT (2 of 2):
 ```
 Example 1 — artifact scorecard row:
-| docs/testing/re-assessment.md | F=0.96 (Neutral counted unfaithful) | AR=0.88 | SummaC_ZS mean=0.71 / ZS_min=0.36 (flag: ZS_min<0.40) | B_R=0.62 | FEQA=0.58 | H_n=0.60 | compound_flag=TRUE | verdict FAIL (one sentence-level flag) |
+| docs/testing/re-assessment-report.md | F=0.96 (Neutral counted unfaithful) | AR=0.88 | SummaC_ZS mean=0.71 / ZS_min=0.36 (flag: ZS_min<0.40) | B_R=0.62 | FEQA=0.58 | H_n=0.60 | compound_flag=TRUE | verdict FAIL (one sentence-level flag) |
 Example 2 — direction note:
 | source→candidate | B_R=0.62 means the CANDIDATE covers the source (recall-like); a high B_P with low B_R means padding — see claim rows C-31..C-34 |
 ```

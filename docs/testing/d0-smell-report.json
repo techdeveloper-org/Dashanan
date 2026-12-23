@@ -1,0 +1,1279 @@
+{
+  "agent": "static-analysis-engineer",
+  "phase": "D.0",
+  "date": "2026-12-22",
+  "method": "AND-condition smells, thresholds derived as p90 of the measured population (never a hard-coded magic number)",
+  "population": {
+    "functions": 1073,
+    "classes": 356,
+    "thresholds": {
+      "tau_loc_p90": 44,
+      "tau_cc_p90": 6,
+      "tau_cls_loc_p90": 142,
+      "tau_cls_methods_p90": 6
+    }
+  },
+  "findings": [
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 319,
+      "symbol": "create_app",
+      "metrics": {
+        "loc": 1667,
+        "cc": 245
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/mcp/server.py",
+      "line": 249,
+      "symbol": "DashananMCPServer",
+      "metrics": {
+        "class_loc": 566,
+        "methods": 21
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/application/provenance_write_gate.py",
+      "line": 76,
+      "symbol": "ProvenanceWriteGate",
+      "metrics": {
+        "class_loc": 440,
+        "methods": 8
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/sql_entity_memory_repository.py",
+      "line": 161,
+      "symbol": "SqlEntityMemoryRepository",
+      "metrics": {
+        "class_loc": 431,
+        "methods": 14
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/entity_memory_repository.py",
+      "line": 80,
+      "symbol": "EntityMemoryRepository",
+      "metrics": {
+        "class_loc": 396,
+        "methods": 14
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/working_memory_lru_repository.py",
+      "line": 31,
+      "symbol": "WorkingMemoryLRURepository",
+      "metrics": {
+        "class_loc": 383,
+        "methods": 14
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/hybrid_retrieval_index_repository.py",
+      "line": 80,
+      "symbol": "HybridRetrievalIndexRepository",
+      "metrics": {
+        "class_loc": 380,
+        "methods": 18
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/sql_semantic_repository.py",
+      "line": 123,
+      "symbol": "SqlSemanticRepository",
+      "metrics": {
+        "class_loc": 341,
+        "methods": 15
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/sql_episodic_repository.py",
+      "line": 112,
+      "symbol": "SqlEpisodicRepository",
+      "metrics": {
+        "class_loc": 334,
+        "methods": 10
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/composition.py",
+      "line": 289,
+      "symbol": "build_app_context",
+      "metrics": {
+        "loc": 325,
+        "cc": 38
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/application/memory_orchestrator.py",
+      "line": 30,
+      "symbol": "MemoryOrchestrator",
+      "metrics": {
+        "class_loc": 323,
+        "methods": 7
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+      "line": 51,
+      "symbol": "InMemoryEpisodicRepository",
+      "metrics": {
+        "class_loc": 316,
+        "methods": 19
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/mcp/http_transport.py",
+      "line": 146,
+      "symbol": "_MCPRequestHandler",
+      "metrics": {
+        "class_loc": 298,
+        "methods": 9
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/sql_provenance_repository.py",
+      "line": 102,
+      "symbol": "SqlProvenanceRepository",
+      "metrics": {
+        "class_loc": 282,
+        "methods": 12
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/redis_working_memory_repository.py",
+      "line": 34,
+      "symbol": "RedisWorkingMemoryRepository",
+      "metrics": {
+        "class_loc": 276,
+        "methods": 20
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/in_memory_procedural_memory_repository.py",
+      "line": 45,
+      "symbol": "InMemoryProceduralMemoryRepository",
+      "metrics": {
+        "class_loc": 271,
+        "methods": 10
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/qdrant_vector_index.py",
+      "line": 31,
+      "symbol": "QdrantVectorIndex",
+      "metrics": {
+        "class_loc": 265,
+        "methods": 14
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/arc_embedding_provider.py",
+      "line": 34,
+      "symbol": "ArcEmbeddingProvider",
+      "metrics": {
+        "class_loc": 259,
+        "methods": 15
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/opensearch_lexical_index.py",
+      "line": 31,
+      "symbol": "OpenSearchLexicalIndex",
+      "metrics": {
+        "class_loc": 249,
+        "methods": 13
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+      "line": 369,
+      "symbol": "InMemorySemanticRepository",
+      "metrics": {
+        "class_loc": 241,
+        "methods": 12
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/application/shape_a_rotation.py",
+      "line": 119,
+      "symbol": "ShapeARotationRuntime",
+      "metrics": {
+        "class_loc": 197,
+        "methods": 10
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1015,
+      "symbol": "_do_write",
+      "metrics": {
+        "loc": 194,
+        "cc": 33
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/in_memory_vector_index.py",
+      "line": 47,
+      "symbol": "InMemoryVectorIndex",
+      "metrics": {
+        "class_loc": 193,
+        "methods": 15
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/circuit_breaker.py",
+      "line": 79,
+      "symbol": "CircuitBreaker",
+      "metrics": {
+        "class_loc": 183,
+        "methods": 13
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/s3_object_store.py",
+      "line": 28,
+      "symbol": "S3ObjectStore",
+      "metrics": {
+        "class_loc": 179,
+        "methods": 10
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/application/conflict_aware_zone_writes.py",
+      "line": 182,
+      "symbol": "ConflictAwareSemanticRepository",
+      "metrics": {
+        "class_loc": 171,
+        "methods": 7
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/sql_manifest_repository.py",
+      "line": 105,
+      "symbol": "SqlManifestRepository",
+      "metrics": {
+        "class_loc": 151,
+        "methods": 10
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/zone8_consolidation_store.py",
+      "line": 352,
+      "symbol": "consolidate_batch",
+      "metrics": {
+        "loc": 149,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/archive_engine.py",
+      "line": 447,
+      "symbol": "run_weekly_archive_sweep",
+      "metrics": {
+        "loc": 148,
+        "cc": 8
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/http_transport.py",
+      "line": 232,
+      "symbol": "do_POST",
+      "metrics": {
+        "loc": 146,
+        "cc": 34
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 827,
+      "symbol": "_do_write_zone3_5",
+      "metrics": {
+        "loc": 145,
+        "cc": 30
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "GodClass",
+      "file": "src/dashanan/infrastructure/hnsw_vector_index.py",
+      "line": 75,
+      "symbol": "_PyHnswGraph",
+      "metrics": {
+        "class_loc": 143,
+        "methods": 8
+      },
+      "thresholds": {
+        "tau_cls_loc_p90": 142,
+        "methods_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "large multi-responsibility class: late-detection cost is high"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/rotation_engine.py",
+      "line": 426,
+      "symbol": "run_sweep",
+      "metrics": {
+        "loc": 142,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/provenance_write_gate.py",
+      "line": 347,
+      "symbol": "_submit_write_within_lock",
+      "metrics": {
+        "loc": 137,
+        "cc": 11
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/server.py",
+      "line": 513,
+      "symbol": "_tool_remember",
+      "metrics": {
+        "loc": 101,
+        "cc": 19
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/zone6_projection.py",
+      "line": 63,
+      "symbol": "collect_source_projections",
+      "metrics": {
+        "loc": 100,
+        "cc": 23
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/domain/entity_ownership_specification.py",
+      "line": 216,
+      "symbol": "classify",
+      "metrics": {
+        "loc": 100,
+        "cc": 7
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/shape_a_lifecycle.py",
+      "line": 210,
+      "symbol": "make_working_promotion_job",
+      "metrics": {
+        "loc": 98,
+        "cc": 14
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/zone6_projection.py",
+      "line": 179,
+      "symbol": "rebuild_zone6_from_sources",
+      "metrics": {
+        "loc": 94,
+        "cc": 16
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/server.py",
+      "line": 337,
+      "symbol": "handle",
+      "metrics": {
+        "loc": 91,
+        "cc": 21
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/hybrid_retrieval_index_repository.py",
+      "line": 178,
+      "symbol": "_fetch_impl",
+      "metrics": {
+        "loc": 89,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/security.py",
+      "line": 144,
+      "symbol": "verify_bearer_token",
+      "metrics": {
+        "loc": 84,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 486,
+      "symbol": "assemble_context",
+      "metrics": {
+        "loc": 83,
+        "cc": 19
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1625,
+      "symbol": "list_zone_items",
+      "metrics": {
+        "loc": 82,
+        "cc": 15
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 590,
+      "symbol": "search_memory",
+      "metrics": {
+        "loc": 78,
+        "cc": 15
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1546,
+      "symbol": "force_zone_sweep",
+      "metrics": {
+        "loc": 77,
+        "cc": 13
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/sql_episodic_repository.py",
+      "line": 213,
+      "symbol": "fetch_page",
+      "metrics": {
+        "loc": 71,
+        "cc": 8
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/shape_a_lifecycle.py",
+      "line": 75,
+      "symbol": "make_episodic_backstop_job",
+      "metrics": {
+        "loc": 70,
+        "cc": 16
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/zone8_erasure_durability.py",
+      "line": 518,
+      "symbol": "recover_pending_erasures",
+      "metrics": {
+        "loc": 68,
+        "cc": 9
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/middleware.py",
+      "line": 66,
+      "symbol": "__call__",
+      "metrics": {
+        "loc": 67,
+        "cc": 18
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/server.py",
+      "line": 901,
+      "symbol": "main",
+      "metrics": {
+        "loc": 67,
+        "cc": 17
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/shape_a_lifecycle.py",
+      "line": 240,
+      "symbol": "job",
+      "metrics": {
+        "loc": 66,
+        "cc": 13
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/memory_orchestrator.py",
+      "line": 263,
+      "symbol": "_persist_query_terms",
+      "metrics": {
+        "loc": 62,
+        "cc": 24
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 207,
+      "symbol": "_memory_item_to_model",
+      "metrics": {
+        "loc": 61,
+        "cc": 13
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/shape_a_lifecycle.py",
+      "line": 147,
+      "symbol": "make_episodic_rotation_sweep_job",
+      "metrics": {
+        "loc": 61,
+        "cc": 11
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/arc_embedding_provider.py",
+      "line": 37,
+      "symbol": "__init__",
+      "metrics": {
+        "loc": 60,
+        "cc": 12
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+      "line": 108,
+      "symbol": "fetch_page",
+      "metrics": {
+        "loc": 59,
+        "cc": 11
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/composition.py",
+      "line": 616,
+      "symbol": "make_pooled_connection_dependency",
+      "metrics": {
+        "loc": 58,
+        "cc": 8
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1557,
+      "symbol": "run_sweep",
+      "metrics": {
+        "loc": 57,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/domain/identifier_tokenizer.py",
+      "line": 92,
+      "symbol": "tokenize_regulated_identifiers",
+      "metrics": {
+        "loc": 55,
+        "cc": 12
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1341,
+      "symbol": "_zone_item_count",
+      "metrics": {
+        "loc": 54,
+        "cc": 15
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1396,
+      "symbol": "_zone_health",
+      "metrics": {
+        "loc": 54,
+        "cc": 14
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/shape_a_lifecycle.py",
+      "line": 310,
+      "symbol": "make_episodic_fast_track_job",
+      "metrics": {
+        "loc": 54,
+        "cc": 12
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/arc_embedding_provider.py",
+      "line": 109,
+      "symbol": "embed_text",
+      "metrics": {
+        "loc": 53,
+        "cc": 17
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/in_memory_vector_index.py",
+      "line": 149,
+      "symbol": "_search_numpy",
+      "metrics": {
+        "loc": 53,
+        "cc": 15
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/http_transport.py",
+      "line": 379,
+      "symbol": "do_DELETE",
+      "metrics": {
+        "loc": 53,
+        "cc": 12
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/api/app.py",
+      "line": 1709,
+      "symbol": "reindex_zone",
+      "metrics": {
+        "loc": 52,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/qdrant_vector_index.py",
+      "line": 178,
+      "symbol": "search",
+      "metrics": {
+        "loc": 52,
+        "cc": 20
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+      "line": 548,
+      "symbol": "fetch",
+      "metrics": {
+        "loc": 51,
+        "cc": 7
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/opensearch_lexical_index.py",
+      "line": 100,
+      "symbol": "_request",
+      "metrics": {
+        "loc": 50,
+        "cc": 12
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/opensearch_lexical_index.py",
+      "line": 211,
+      "symbol": "search",
+      "metrics": {
+        "loc": 50,
+        "cc": 24
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/server.py",
+      "line": 615,
+      "symbol": "_tool_recall",
+      "metrics": {
+        "loc": 47,
+        "cc": 12
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/mcp/server.py",
+      "line": 731,
+      "symbol": "_tool_ask",
+      "metrics": {
+        "loc": 47,
+        "cc": 7
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/application/archive_engine.py",
+      "line": 681,
+      "symbol": "_evaluate_and_mark",
+      "metrics": {
+        "loc": 46,
+        "cc": 8
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "ADVISORY",
+      "economic_reason": "application/domain core: a defect here is detected late (high c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/composition_root.py",
+      "line": 109,
+      "symbol": "load_tenant_credential_signing_key_from_env",
+      "metrics": {
+        "loc": 46,
+        "cc": 7
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/arc_chat_client.py",
+      "line": 63,
+      "symbol": "chat",
+      "metrics": {
+        "loc": 45,
+        "cc": 8
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/qdrant_vector_index.py",
+      "line": 243,
+      "symbol": "get_entry",
+      "metrics": {
+        "loc": 45,
+        "cc": 19
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    },
+    {
+      "rule": "LongMethod",
+      "file": "src/dashanan/infrastructure/sql_semantic_repository.py",
+      "line": 207,
+      "symbol": "_fetch_items",
+      "metrics": {
+        "loc": 45,
+        "cc": 10
+      },
+      "thresholds": {
+        "tau_loc_p90": 44,
+        "tau_cc_p90": 6
+      },
+      "severity": "INFO",
+      "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+    }
+  ],
+  "counts": {
+    "LongMethod": 53,
+    "GodClass": 25,
+    "ADVISORY": 41,
+    "INFO": 37
+  },
+  "skipped": [
+    "clone / duplication detection \u2014 owned by code-duplication-analyst (d0-duplication-report.json)",
+    "architecture / layering / ADR drift \u2014 owned by architecture-conformance-auditor",
+    "SAST (injection, secrets) \u2014 owned by F.2 (bandit + secret_scan)",
+    "LCOM3 cohesion metric \u2014 not implemented in this scanner (needs call-graph field access)"
+  ],
+  "note": "complexity numbers are a triage signal only (Goodhart caveat), never a numeric hard-fail gate"
+}

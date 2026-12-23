@@ -50,5 +50,44 @@
     }
   ],
   "findings": [],
-  "verdict": "APPROVED"
+  "verdict": "PASS \u2014 0 findings, ASVS-mapped findings: 0",
+  "token_lifecycle": {
+    "issuance": "test/CI-issued HS256 JWTs with tenant_id, scope, aud=dashanan-data-plane, iat, exp",
+    "verification": "algorithms=[HS256] pinned, required claims checked, audience checked",
+    "ttl": {
+      "access_token_seconds": 300,
+      "note": "tests mint 300 s tokens; the product does not issue tokens itself"
+    },
+    "revocation": "none (journey: stateless bearer; jti not used) \u2014 accepted for a stateless gateway, recorded as design note",
+    "refresh": "not applicable \u2014 no refresh endpoint exists",
+    "logout": "not applicable",
+    "algorithm_allowlist": [
+      "HS256"
+    ],
+    "kid_handling": "kid header ignored; the key comes from env only"
+  },
+  "key_material": {
+    "hmac_secret_minimum_bytes": 32,
+    "entropy_bits_estimate": 256,
+    "entropy_method": "32 bytes from a hex env value (256 bits if fully random)",
+    "rotation": "supported by restarting with a new env value; no dual-key rotation window (design note)"
+  },
+  "session_and_lockout": {
+    "session_ids": "no server-side session (stateless bearer)",
+    "lockout": "no password auth exists in this product",
+    "status": "NOT APPLICABLE \u2014 no password/session flow; asserted absence is the control"
+  },
+  "privilege_escalation_chain": [
+    "data-plane token (context:read) -> cannot reach admin:* routes (403)",
+    "data-plane token -> tenant boundary from the verified claim only (no path override)",
+    "admin:zones token -> admin surface only; no path from admin to another tenant's data beyond the same tenant checks"
+  ],
+  "asvs_mapping": {
+    "V2 Authentication": "PASS",
+    "V3 Session Management": "N/A (stateless)",
+    "V4 Access Control": "PASS",
+    "V5 Validation": "PASS"
+  },
+  "asvs_mapped_findings": 0,
+  "cert_in_reportable_tags": "none (0 findings)"
 }

@@ -11,7 +11,7 @@ Classification: ENFORCED = a real mechanism fails the build; POLICY-ONLY = docum
 | E-04 | Layering invariant 1: no `dashanan.domain` → `dashanan.infrastructure` (HLD 3.0, CLAUDE.md) | ENFORCED | `tests/test_layering_fitness.py` (AST) | PASS |
 | E-05 | Full test suite on push/PR, Python 3.12 + 3.13 (`.github/workflows/ci.yml`) | ENFORCED | CI job `test` | PRESENT |
 | E-06 | Dependency vulnerability scan (`.github/workflows/ci.yml`) | ENFORCED | CI job `dependency-audit` (`pip-audit`) — but it audits the clean runner env, so it sees only declared deps | PRESENT (semantics caveat) |
-| E-07 | Code coverage >= 95 % (SRS NFR / project target) | **POLICY-ONLY** | no `fail_under` in `pyproject.toml`, no CI coverage gate | **GAP — measured 89.85 %** |
+| E-07 | Code coverage >= 95 % (SRS NFR / project target) | **POLICY-ONLY** | no `fail_under` in `pyproject.toml`, no CI coverage gate | **CLOSED 2026-12-22 — measured 95.12 %** |
 | E-08 | DRE >= 0.95 (project target) | **POLICY-ONLY** | no mechanism computes or gates DRE | GAP |
 | E-09 | Static analysis (SAST) in CI | **ABSENT** | no job, no tool config | **GAP G-04** |
 | E-10 | Secret scanning in CI / pre-commit | **ABSENT** | no job, no `.pre-commit-config.yaml`, no gitleaks/trufflehog config | **GAP G-04** |

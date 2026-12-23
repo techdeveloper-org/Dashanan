@@ -205,7 +205,7 @@
     "G-12",
     "G-13"
   ],
-  "detail_document": "docs/testing/re-assessment.md",
+  "detail_document": "docs/testing/re-assessment-report.md",
   "final_gates": {
     "coverage_percent": 95.11,
     "C_api": 1.0,
@@ -217,5 +217,225 @@
     "G-14",
     "G-15",
     "G-16"
-  ]
+  ],
+  "legacy_metrics": {
+    "report": "docs/testing/d0-legacy-metrics.json",
+    "lhs": 82.9,
+    "ddi": 0.9052,
+    "top_10_hotspots_by_scc_risk": [
+      {
+        "module": "src/dashanan/api/app.py",
+        "loc": 2028,
+        "branches": 195,
+        "test_coverage": 0.9331,
+        "scc_risk": 195
+      },
+      {
+        "module": "src/dashanan/mcp/server.py",
+        "loc": 971,
+        "branches": 90,
+        "test_coverage": 0.9048,
+        "scc_risk": 90
+      },
+      {
+        "module": "src/dashanan/infrastructure/hnsw_vector_index.py",
+        "loc": 407,
+        "branches": 65,
+        "test_coverage": 0.9046,
+        "scc_risk": 65
+      },
+      {
+        "module": "src/dashanan/mcp/http_transport.py",
+        "loc": 484,
+        "branches": 59,
+        "test_coverage": 0.8898,
+        "scc_risk": 59
+      },
+      {
+        "module": "src/dashanan/infrastructure/in_memory_shape_a_repositories.py",
+        "loc": 902,
+        "branches": 58,
+        "test_coverage": 0.9493,
+        "scc_risk": 58
+      },
+      {
+        "module": "src/dashanan/application/shape_a_lifecycle.py",
+        "loc": 496,
+        "branches": 52,
+        "test_coverage": 0.9272,
+        "scc_risk": 52
+      },
+      {
+        "module": "src/dashanan/infrastructure/sqlite_shape_a.py",
+        "loc": 830,
+        "branches": 46,
+        "test_coverage": 0.9637,
+        "scc_risk": 46
+      },
+      {
+        "module": "src/dashanan/infrastructure/qdrant_vector_index.py",
+        "loc": 295,
+        "branches": 44,
+        "test_coverage": 0.9489,
+        "scc_risk": 44
+      },
+      {
+        "module": "src/dashanan/infrastructure/arc_embedding_provider.py",
+        "loc": 292,
+        "branches": 43,
+        "test_coverage": 0.9462,
+        "scc_risk": 43
+      },
+      {
+        "module": "src/dashanan/api/composition.py",
+        "loc": 1009,
+        "branches": 38,
+        "test_coverage": 0.9502,
+        "scc_risk": 38
+      }
+    ],
+    "per_package": [
+      {
+        "package": "(root)",
+        "modules": 1,
+        "loc": 12,
+        "doc_coverage": 1.0,
+        "test_coverage": 1.0,
+        "comment_density_clamped": 0.0,
+        "DDI": 1.0,
+        "avg_branches_per_module": 1.0,
+        "LHS": 73.6,
+        "scc_size": 1,
+        "scc_risk": 1.0
+      },
+      {
+        "package": "api",
+        "modules": 10,
+        "loc": 4490,
+        "doc_coverage": 0.413,
+        "test_coverage": 0.954,
+        "comment_density_clamped": 0.0134,
+        "DDI": 0.826,
+        "avg_branches_per_module": 30.8,
+        "LHS": 73.7,
+        "scc_size": 1,
+        "scc_risk": 30.8
+      },
+      {
+        "package": "mcp",
+        "modules": 4,
+        "loc": 1486,
+        "doc_coverage": 0.962,
+        "test_coverage": 0.9,
+        "comment_density_clamped": 0.0,
+        "DDI": 1.0,
+        "avg_branches_per_module": 38.0,
+        "LHS": 82.7,
+        "scc_size": 1,
+        "scc_risk": 38.0
+      },
+      {
+        "package": "infrastructure",
+        "modules": 42,
+        "loc": 11367,
+        "doc_coverage": 0.837,
+        "test_coverage": 0.945,
+        "comment_density_clamped": 0.0102,
+        "DDI": 0.7994,
+        "avg_branches_per_module": 16.7,
+        "LHS": 86.9,
+        "scc_size": 1,
+        "scc_risk": 16.7
+      },
+      {
+        "package": "application",
+        "modules": 34,
+        "loc": 9432,
+        "doc_coverage": 0.925,
+        "test_coverage": 0.959,
+        "comment_density_clamped": 0.0014,
+        "DDI": 0.8931,
+        "avg_branches_per_module": 10.2,
+        "LHS": 89.8,
+        "scc_size": 1,
+        "scc_risk": 10.2
+      },
+      {
+        "package": "domain",
+        "modules": 40,
+        "loc": 6683,
+        "doc_coverage": 0.918,
+        "test_coverage": 0.976,
+        "comment_density_clamped": 0.0007,
+        "DDI": 0.9125,
+        "avg_branches_per_module": 6.5,
+        "LHS": 90.6,
+        "scc_size": 1,
+        "scc_risk": 6.5
+      }
+    ]
+  },
+  "fr_citations": {
+    "FR-001": "src/dashanan/domain/working_item.py:11",
+    "FR-002": "src/dashanan/domain/episode.py:25",
+    "FR-003": "src/dashanan/domain/entity_ownership_specification.py:156",
+    "FR-004": "src/dashanan/domain/procedural_memory_ports.py:30",
+    "FR-005": "src/dashanan/domain/entity_record.py:95",
+    "FR-006": "src/dashanan/application/memory_score_engine.py:99",
+    "FR-007": "src/dashanan/domain/provenance_record.py:250",
+    "FR-008": "src/dashanan/domain/consolidated_blob.py:88",
+    "FR-009": "src/dashanan/api/app.py:493",
+    "FR-010": "src/dashanan/api/app.py:817",
+    "FR-011": "src/dashanan/domain/ports.py:38",
+    "FR-012": "src/dashanan/application/rotation_engine.py:100",
+    "FR-013": "src/dashanan/application/conflict_aware_zone_writes.py:24"
+  },
+  "dpdp_tagging": {
+    "FR-002": {
+      "pii_touching": true,
+      "dpdp": "\u00a74 (lawful processing by the host), \u00a78(7) erasure obligations via FR-013 cascade"
+    },
+    "FR-003": {
+      "pii_touching": true,
+      "dpdp": "\u00a74, \u00a78(7)"
+    },
+    "FR-005": {
+      "pii_touching": true,
+      "dpdp": "\u00a74, \u00a78(7)"
+    },
+    "FR-007": {
+      "pii_touching": true,
+      "dpdp": "\u00a78(5) retention limits (max_age_seconds) + \u00a78(7) erasure via cascade"
+    },
+    "FR-008": {
+      "pii_touching": true,
+      "dpdp": "\u00a78(7) crypto-shredding on archive"
+    },
+    "FR-013": {
+      "pii_touching": true,
+      "dpdp": "\u00a78(7) subject erasure cascade across all 8 zones"
+    },
+    "others": {
+      "pii_touching": false,
+      "dpdp": "no PII processed by this requirement"
+    }
+  },
+  "four_hallucination_screen": {
+    "Phantom Feature": {
+      "screened": "all 13 FRs re-executed against tests",
+      "found": "3 phantom wire claims were already corrected (409/410/404/202 declared in openapi.yaml without a producer); 1 real gap remains documented (Zone-6 projection consumer: residual R-5)"
+    },
+    "Inverted Logic": {
+      "screened": "every AC assertion direction re-read (does the test assert the AC, or its opposite?)",
+      "found": "none inverted after the DASH-STORY-025 inversion; the AC-023 tie-break matches the SRS direction (newest retained, lowest item_id evicted first)"
+    },
+    "Scope Inflation": {
+      "screened": "counts/coverage claims reconciled across artifacts",
+      "found": "4 inflated/stale claims found and corrected this pass: C_api 112/112 -> 146/146 measured; mutation 'not run' vs 97 %; ADR drift 0.095 vs 0.0; test counts 2396/2411/2420 -> 2455 collected"
+    },
+    "Technology Conflation": {
+      "screened": "claims of gRPC/GraphQL/async-pool/vector DB features",
+      "found": "none \u2014 gRPC and GraphQL are explicitly declared absent/deferred (ADR-004/019 amendment, api-drift SKIPPED line)"
+    }
+  }
 }

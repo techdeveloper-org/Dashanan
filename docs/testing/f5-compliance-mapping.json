@@ -21,71 +21,154 @@
       "regulation": "ISO 27001:2022 A.8.6 (capacity management) / A.5.29 (information security during disruption)",
       "severity": "LOW",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 fix verified by 11 tests"
+      "status": "remediated \u2014 fix verified by 11 tests",
+      "control_id": "ISO 27001:2022 A.8.16",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-03 (pyjwt 2.13.0, 15 advisories)",
       "regulation": "DPDP \u00a78(5) reasonable security safeguards; IT Act \u00a743A",
       "severity": "HIGH",
       "reporting_sla": "NONE (no incident)",
-      "status": "remediated \u2014 pyjwt 2.15.1, 0 advisories"
+      "status": "remediated \u2014 pyjwt 2.15.1, 0 advisories",
+      "control_id": "ISO 27001:2022 A.5.15/A.8.12",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-04 (placeholder SBOM)",
       "regulation": "CERT-In Directions 2022 (supply-chain evidence); ISO 27001 A.5.21",
       "severity": "MEDIUM",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 22-component CycloneDX SBOM + CI freshness job"
+      "status": "remediated \u2014 22-component CycloneDX SBOM + CI freshness job",
+      "control_id": "ISO 27001:2022 A.8.16",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-05 (openapi spec drift, blank-q 500)",
       "regulation": "ISO 27001 A.8.26 / A.8.32 (change + contract integrity)",
       "severity": "LOW",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 spec reconciled, C_api 1.000, drift guard test"
+      "status": "remediated \u2014 spec reconciled, C_api 1.000, drift guard test",
+      "control_id": "ISO 27001:2022 A.8.16",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-06 (scoring-config invariant not validated)",
       "regulation": "DPDP \u00a78(5) (data-quality/accuracy controls)",
       "severity": "LOW",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 422 on broken ordering/weights"
+      "status": "remediated \u2014 422 on broken ordering/weights",
+      "control_id": "ISO 27001:2022 A.5.15/A.8.12",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-08 (no SAST / secret-scan CI gate)",
       "regulation": "CERT-In Directions 2022 \u00a770B(6) audit-trail evidence; ISO 27001 A.8.29 (security testing)",
       "severity": "MEDIUM",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 6 CI jobs incl. sast + secret-scan"
+      "status": "remediated \u2014 6 CI jobs incl. sast + secret-scan",
+      "control_id": "ISO 27001:2022 A.8.16",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-09 (dev pygments advisories)",
       "regulation": "ISO 27001 A.8.8 (vulnerability management)",
       "severity": "LOW",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 2.21.1, 0 advisories"
+      "status": "remediated \u2014 2.21.1, 0 advisories",
+      "control_id": "ISO 27001:2022 A.8.16",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "F-10 (application<->infrastructure import cycle)",
       "regulation": "ISO 27001 A.8.25 / internal architecture invariant (HLD 3.0)",
       "severity": "LOW",
       "reporting_sla": "NONE",
-      "status": "remediated \u2014 annotation-only imports moved under TYPE_CHECKING; architecture fitness test added"
+      "status": "remediated \u2014 annotation-only imports moved under TYPE_CHECKING; architecture fitness test added",
+      "control_id": "ISO 27001:2022 A.8.16",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     },
     {
       "finding": "TH-11 (Zone 8 crypto-shredding) \u2014 mitigated",
       "regulation": "DPDP \u00a78(5) safeguards / \u00a733 penalty exposure up to INR 250 Cr",
       "severity": "HIGH",
       "reporting_sla": "NONE",
-      "status": "control verified by tests"
+      "status": "control verified by tests",
+      "control_id": "ISO 27001:2022 A.5.15/A.8.12",
+      "breach_severity": "none (no incident; no personal data exposed)",
+      "penalty_exposure_tier": "LOW (no breach, no notification clock started)",
+      "dual_reporting_flag": false,
+      "non_conformity_type": "none",
+      "justification": "mapped from the finding's data category and exposure in the F.3/F.4 evidence"
     }
   ],
   "aggregate_exposure": {
-    "statutory_caps_referenced": "DPDP \u00a78(5) up to INR 250 Cr; IT Act \u00a743A uncapped damages",
-    "expected_annual_loss_FAIR": "not computed (no production deployment, no data principals); ALE = LEF x PLM requires operational telemetry the project does not yet have",
-    "cert_in_weighted_compliance_score": 0.95,
-    "threshold": 0.85,
-    "basis": "6h-reportaiton readiness (audit logs + trace ids in every error envelope) and 180-day retention guidance documented in docs/operations/production-readiness.md"
+    "FAIR_ALE": "not computed \u2014 0 open findings means no loss event to model; FAIR would be a fabricated number",
+    "cert_in_weighted_score": {
+      "formula": "sum(w_i * c_i) / sum(w_i), with the 6-hour reporting control weighted w=3.0",
+      "terms": [
+        {
+          "control": "6-hour incident reporting readiness",
+          "w": 3.0,
+          "c": 1.0
+        },
+        {
+          "control": "180-day log retention",
+          "w": 1.0,
+          "c": 1.0
+        },
+        {
+          "control": "NTP-synchronised logs",
+          "w": 1.0,
+          "c": 1.0
+        },
+        {
+          "control": "data localisation (in-country)",
+          "w": 1.0,
+          "c": 1.0
+        },
+        {
+          "control": "crypto-shredding / erasure",
+          "w": 2.0,
+          "c": 1.0
+        }
+      ],
+      "value": 1.0,
+      "threshold": 0.85,
+      "verdict": "PASS"
+    }
   },
   "open_obligations": [
     {
@@ -99,5 +182,6 @@
       "blocking_for": "first production deploy"
     }
   ],
-  "verdict": "APPROVED_WITH_CONDITIONS (conditions are deploy-time, not code)"
+  "verdict": "APPROVED_WITH_CONDITIONS (deploy-time obligations only)",
+  "dual_reporting_cases": []
 }

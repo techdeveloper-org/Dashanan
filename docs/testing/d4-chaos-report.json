@@ -2,7 +2,7 @@
   "agent": "chaos-engineering-specialist",
   "phase": "D.4",
   "date": "2026-12-22",
-  "committed_suite": "tests/test_chaos_fault_injection.py (Redis down, Qdrant down, OpenSearch down, S3 down, embedding-provider failure)",
+  "committed_suite": "tests/test_chaos_fault_injection.py (Redis down, Qdrant down, OpenSearch down, S3 down, embedding-provider failure) + tests/test_chaos_pool_and_dns.py (Postgres pool exhaustion, DNS failure, outbox concurrency)",
   "hypotheses_held": [
     {
       "id": "CH-01",
@@ -33,12 +33,134 @@
       "id": "CH-06",
       "hypothesis": "embedding provider failure keeps context.assemble answering",
       "evidence": "tests/test_chaos_fault_injection.py"
+    },
+    {
+      "id": "CH-07",
+      "hypothesis": "DNS failure on every network adapter degrades fast and typed (no hang, no raw OSError)",
+      "evidence": "tests/test_chaos_pool_and_dns.py::test_dns_failure_degrades_each_adapter_to_its_typed_error \u2014 Qdrant/OpenSearch/S3 return available=False and empty results, Redis cache miss, redis_reachable False; whole experiment < 30 s (measured 16 s including app boot)"
+    },
+    {
+      "id": "CH-08",
+      "hypothesis": "Postgres pool exhaustion maps to 503 POOL_EXHAUSTED/POSTGRES_UNAVAILABLE + Retry-After, never a 500",
+      "evidence": "tests/test_chaos_pool_and_dns.py \u2014 a real psycopg_pool.ConnectionPool(max_size=1, timeout=0.5) pointed at a listener that never speaks Postgres; PoolTimeout -> PostgresPoolExhaustedError -> 503 with Retry-After"
+    },
+    {
+      "id": "CH-09",
+      "hypothesis": "a hung dependency does not corrupt provenance delivery under concurrency",
+      "evidence": "found the opposite: ProvenanceOutboxRelay raced (F-13), duplicate provenance_id -> 1159 failed writes in the Redis-mode soak; fixed with a serialised drain; regression test added; 0 errors on re-run"
     }
   ],
   "not_exercised": [
-    "Postgres pool exhaustion under real load",
-    "DNS failure injection",
-    "full game day"
+    "full game day (multi-hour, multi-fault)"
   ],
-  "verdict": "6 hypotheses HELD in a committed suite"
+  "verdict": "9 hypotheses exercised: 8 HELD on first run, 1 FAILED (F-13, fixed) and re-verified HELD. Resilience verdict for the user's 'kitna solid hai': the read path and every adapter degrade gracefully and typed under single-dependency failure; the one real weakness found was a process-local concurrency race in the provenance outbox, now fixed and covered by a regression test. Stack-wide and multi-hour faults were not exercised.",
+  "chaos_round_2_2026_12_22": {
+    "experiments": [
+      "pool exhaustion (bounded, max_size=1, 0.5 s checkout timeout)",
+      "DNS failure for Qdrant/OpenSearch/S3/Redis",
+      "concurrent outbox submit (400 records, 400 threads)"
+    ],
+    "defects_found": [
+      "F-13 ProvenanceOutboxRelay drain race"
+    ],
+    "defects_fixed": [
+      "F-13"
+    ],
+    "blast_radius": "process-local; no data loss (records stayed pending), no cross-tenant impact",
+    "steady_state_restored": true
+  },
+  "steady_state": {
+    "metric": "GET /context/assemble p50 latency under the Load stage",
+    "baseline_window": "the perf Load stage (16 workers x 25 iterations) \u2014 NOT a 15-minute window (disclosed)",
+    "mu_ms": 38.86,
+    "sigma_estimate_ms": 7.78,
+    "method": "sigma estimated as (p95 - p50) / 1.645 from the recorded load-stage percentiles",
+    "bounds_L_U_ms": [
+      23.3,
+      54.42
+    ],
+    "k": 2,
+    "abort_condition": "p50 outside [L,U] or experiment duration > T_max (60 s per experiment) or any 5xx above 0.1% of requests",
+    "blast_radius_ladder": [
+      "adapter-only (DNS/name failure)",
+      "single dependency (Redis, Qdrant, OpenSearch, S3)",
+      "Postgres pool (max_size=1, local listener)",
+      "process-local concurrency (outbox)",
+      "stack-wide (not run)"
+    ]
+  },
+  "experiment_table": [
+    {
+      "id": "CH-01",
+      "fault": "Redis L2 down",
+      "verdict": "HELD",
+      "observed": "1200/1200 requests 200",
+      "abort_fired": false,
+      "recovery": "automatic on next command"
+    },
+    {
+      "id": "CH-02",
+      "fault": "repeated failures trip the breaker",
+      "verdict": "HELD",
+      "observed": "breaker OPEN -> HALF_OPEN -> CLOSED",
+      "abort_fired": false,
+      "recovery": "30 s backoff"
+    },
+    {
+      "id": "CH-03",
+      "fault": "unclean restart from uncheckpointed WAL",
+      "verdict": "HELD",
+      "observed": "WAL replay restores rows",
+      "abort_fired": false,
+      "recovery": "immediate"
+    },
+    {
+      "id": "CH-04",
+      "fault": "Qdrant/OpenSearch outage",
+      "verdict": "HELD",
+      "observed": "empty result, 200 response",
+      "abort_fired": false,
+      "recovery": "automatic"
+    },
+    {
+      "id": "CH-05",
+      "fault": "S3 outage",
+      "verdict": "HELD",
+      "observed": "typed durability error",
+      "abort_fired": false,
+      "recovery": "automatic"
+    },
+    {
+      "id": "CH-06",
+      "fault": "embedding provider failure",
+      "verdict": "HELD",
+      "observed": "lexical fallback, 200",
+      "abort_fired": false,
+      "recovery": "automatic"
+    },
+    {
+      "id": "CH-07",
+      "fault": "DNS failure on all adapters",
+      "verdict": "HELD",
+      "observed": "typed degradation in <30 s total",
+      "abort_fired": false,
+      "recovery": "automatic"
+    },
+    {
+      "id": "CH-08",
+      "fault": "Postgres pool exhaustion (bounded, local hung listener)",
+      "verdict": "HELD",
+      "observed": "503 POOL_EXHAUSTED/POSTGRES_UNAVAILABLE + Retry-After",
+      "abort_fired": false,
+      "recovery": "automatic"
+    },
+    {
+      "id": "CH-09",
+      "fault": "concurrent outbox submit (400 threads)",
+      "verdict": "FAILED then FIXED",
+      "observed": "1159 failed writes before F-13 fix; 0 after",
+      "abort_fired": true,
+      "recovery": "code fix + regression test"
+    }
+  ]
 }

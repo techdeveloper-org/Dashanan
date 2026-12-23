@@ -88,7 +88,7 @@ Understand the **Dashanan** engine end to end and run a **real, executable, full
 
 Concretely, the orchestrator (`orchestrator-agent`) executes this bundle in this order:
 
-1. **ASSESSMENT** — `reverse-engineering-analyst` reads the whole repo and produces an evidence-backed as-built status table for **FR-001…FR-013** and **AC-001…AC-023** of `SRS.md` (`docs/testing/re-assessment.md|json`). No claim without a `path:line`.
+1. **ASSESSMENT** — `reverse-engineering-analyst` reads the whole repo and produces an evidence-backed as-built status table for **FR-001…FR-013** and **AC-001…AC-023** of `SRS.md` (`docs/testing/re-assessment-report.md|json`). No claim without a `path:line`.
 2. **D.0 Code Quality Gate** (parallel) — `static-analysis-engineer` (mypy strict + ruff + enforcement-coverage matrix), `code-duplication-analyst`, `architecture-conformance-auditor` (layering invariant 1 = no `dashanan.domain` → `dashanan.infrastructure`; 19-ADR drift; I/A/D).
 3. **D.1 Strategy Gate (BLOCKING)** — `test-management-agent` authors the IEEE-829 master test plan + risk matrix over the 8 zones / API wire layer / MCP server / lifecycle workers / DPDP erasure path, and flags every computed-value component that needs D.1.5 independent verification.
 4. **D.2 Core Testing** (parallel) — `unit-testing-specialist` (coverage, mutation, ground-truth assertions) and `integration-testing-engineer` (**real** `docker compose up -d` stack: Postgres + Redis + Qdrant + OpenSearch + S3, per-zone roles, cross-zone flows, erasure cascade, WAL replay).

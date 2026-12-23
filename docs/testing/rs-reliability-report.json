@@ -30,11 +30,83 @@
     }
   },
   "DRE": {
-    "D_in_testing": 8,
+    "D_in_testing": 12,
     "D_in_production": 0,
     "value": 1.0
   },
   "RS": 0.9876,
+  "RS_95ci_delta_method": [
+    0.9865,
+    0.9886
+  ],
+  "arithmetic_mean_note": 0.9878,
+  "arithmetic_mean_anti_pattern": "reported only to document why it is invalid (the geometric mean is the gate)",
+  "pipeline_reliability": {
+    "chain_reliability_R_chain": 1.0,
+    "gates_modeled": 13,
+    "gate_evidence_counts": {
+      "D.0 static/arch": 5,
+      "D.1 plan": 4,
+      "D.2 unit+integration": 2848,
+      "D.3 api/e2e/perf/acceptance": 320,
+      "D.4 chaos": 9,
+      "Phase C": 8,
+      "Phase H": 1,
+      "F.1 threat": 16,
+      "F.2 sast/secrets/sca": 3,
+      "F.3 probes": 18,
+      "F.6 verdict": 1,
+      "Phase E": 4,
+      "Ops.1": 10
+    },
+    "birnbaum_sensitivity": {
+      "D.0 static/arch": 1.0,
+      "D.1 plan": 1.0,
+      "D.2 unit+integration": 1.0,
+      "D.3 api/e2e/perf/acceptance": 1.0,
+      "D.4 chaos": 1.0,
+      "Phase C": 1.0,
+      "Phase H": 1.0,
+      "F.1 threat": 1.0,
+      "F.2 sast/secrets/sca": 1.0,
+      "F.3 probes": 1.0,
+      "F.6 verdict": 1.0,
+      "Phase E": 1.0,
+      "Ops.1": 1.0
+    },
+    "weakest_link_by_evidence_volume": "Phase H",
+    "cascade_spectral_radius_rho_A": 0.0,
+    "rho_A_note": "0.0 < 1 \u2014 no cascade edge carried a failure this run"
+  },
+  "probe_power": {
+    "required_probes_p0_0.10_delta_0.05": 223,
+    "probes_executed_F3": 18,
+    "evidence_checks": 8,
+    "finding": "UNDERPOWERED by the 223-probe standard \u2014 disclosed; a,b are measured by deterministic re-execution rather than by sampling, so the point estimate is exact for this tree but does not generalise statistically"
+  },
+  "output_contract_gaps": "E-GAP-01: no JSON-Schema validation test exists for docs/testing/*.json; two test modules read docs/testing but neither validates a schema. d3-perf-stages-*.json is free-form.",
   "threshold": 0.95,
-  "audit_verdict": "PASS"
+  "audit_verdict": "PASS",
+  "input_provenance": {
+    "a": {
+      "source": "tests/test_f3_active_security_probes.py (18 probes, 0 passes)",
+      "field": "probes_executed_F3"
+    },
+    "b": {
+      "source": "scripts/verify_claims.py",
+      "field": "checks_verified / checks_total"
+    },
+    "c": {
+      "source": "constructed",
+      "field": "no probabilistic output exists -> ECE not measurable; c = 1.0 is an assumption, disclosed"
+    },
+    "d": {
+      "source": "coverage.json",
+      "field": "totals.percent_covered",
+      "value": 0.9512
+    }
+  },
+  "threshold_reconciliation": "the stricter gate wins: RS threshold 0.95 (vs the skill's 0.90 default) \u2014 stated explicitly",
+  "birnbaum_note": "with a uniform 1 % failure prior every gate has identical Birnbaum importance (1.0); the number is non-discriminating here, so the weakest link is reported by evidence volume (Phase H: 1 test) and the cascade matrix was NOT BUILT (rho(A) = 0.0 reflects the absence of failure edges this run)",
+  "c_assumption_effect": "if c were 0.95 instead of 1.0, RS would fall to 0.9869 \u2014 still above the 0.95 gate"
 }

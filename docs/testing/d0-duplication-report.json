@@ -4,12 +4,12 @@
   "date": "2026-12-22",
   "method": "token-normalised rolling hash, k=25",
   "files_scanned": 130,
-  "total_tokens": 273655,
+  "total_tokens": 273853,
   "clone_classes": 40,
-  "clone_density": 0.1214,
+  "clone_density": 0.1213,
   "top_classes": [
     {
-      "hash": 8241184980373064116,
+      "hash": 412979235736612127,
       "n_instances": 65,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -19,10 +19,13 @@
         "src\\dashanan\\application\\provenance_write_gate.py",
         "src\\dashanan\\application\\shape_a_rotation.py"
       ],
-      "fraction_removed": 0.985
+      "fraction_removed": 0.985,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": -5204146965887056641,
+      "hash": -6573916516970158632,
       "n_instances": 65,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -32,10 +35,13 @@
         "src\\dashanan\\application\\provenance_write_gate.py",
         "src\\dashanan\\application\\shape_a_rotation.py"
       ],
-      "fraction_removed": 0.985
+      "fraction_removed": 0.985,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": -2062332374866271852,
+      "hash": -1430976404911879258,
       "n_instances": 64,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -45,10 +51,13 @@
         "src\\dashanan\\application\\provenance_write_gate.py",
         "src\\dashanan\\application\\shape_a_rotation.py"
       ],
-      "fraction_removed": 0.984
+      "fraction_removed": 0.984,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": 9081530964291932411,
+      "hash": -3879481849660990672,
       "n_instances": 61,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -58,10 +67,13 @@
         "src\\dashanan\\application\\provenance_write_gate.py",
         "src\\dashanan\\application\\shape_a_rotation.py"
       ],
-      "fraction_removed": 0.984
+      "fraction_removed": 0.984,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": 2878150641835537845,
+      "hash": 9089164072247519356,
       "n_instances": 58,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -71,10 +83,13 @@
         "src\\dashanan\\application\\provenance_write_gate.py",
         "src\\dashanan\\application\\shape_a_rotation.py"
       ],
-      "fraction_removed": 0.983
+      "fraction_removed": 0.983,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": -5638050904091006848,
+      "hash": -4640439222609682081,
       "n_instances": 55,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -84,10 +99,13 @@
         "src\\dashanan\\application\\provenance_write_gate.py",
         "src\\dashanan\\application\\shape_a_rotation.py"
       ],
-      "fraction_removed": 0.982
+      "fraction_removed": 0.982,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": -5927491975936505970,
+      "hash": 1736740883454347859,
       "n_instances": 41,
       "files": [
         "src\\dashanan\\domain\\consolidated_blob.py",
@@ -97,10 +115,13 @@
         "src\\dashanan\\domain\\memory_item.py",
         "src\\dashanan\\domain\\procedure.py"
       ],
-      "fraction_removed": 0.976
+      "fraction_removed": 0.976,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": -5746132797932658926,
+      "hash": 3183723476975296018,
       "n_instances": 40,
       "files": [
         "src\\dashanan\\application\\archive_engine.py",
@@ -110,10 +131,13 @@
         "src\\dashanan\\application\\zone2_capacity_backstop_sweep.py",
         "src\\dashanan\\application\\zone4_capacity_backstop_sweep.py"
       ],
-      "fraction_removed": 0.975
+      "fraction_removed": 0.975,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": 8128071282299004886,
+      "hash": 2986481700744816447,
       "n_instances": 36,
       "files": [
         "src\\dashanan\\api\\app.py",
@@ -123,10 +147,13 @@
         "src\\dashanan\\application\\conflict_detection_sweep.py",
         "src\\dashanan\\application\\context_assembly_builder.py"
       ],
-      "fraction_removed": 0.972
+      "fraction_removed": 0.972,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     },
     {
-      "hash": 3245761066467023764,
+      "hash": 4620251821961764562,
       "n_instances": 36,
       "files": [
         "src\\dashanan\\api\\composition.py",
@@ -136,8 +163,42 @@
         "src\\dashanan\\domain\\consolidated_blob.py",
         "src\\dashanan\\domain\\provenance_record.py"
       ],
-      "fraction_removed": 0.972
+      "fraction_removed": 0.972,
+      "clone_type": "Type-1",
+      "detection_method": "token-window normalised shingle hash (k=25) + Jaccard >= theta",
+      "consolidation": "candidate \u2014 parameterizability and coverage must be checked before merging"
     }
   ],
-  "note": "triage signal only (Goodhart caveat); threshold k=25 tokens is a calibrated tool convention"
+  "note": "triage signal only (Goodhart caveat); threshold k=25 tokens is a calibrated tool convention",
+  "populations": [
+    {
+      "name": "src",
+      "files": 130,
+      "TotalLOC": 273853,
+      "clone_density": 0.1213
+    },
+    {
+      "name": "tests",
+      "files": null,
+      "TotalLOC": null,
+      "clone_density": null,
+      "status": "SKIPPED \u2014 script scans src/ only"
+    }
+  ],
+  "thresholds": {
+    "k_tokens": 25,
+    "theta_jaccard": 0.8,
+    "theta_note": "0.8 = shingle Jaccard similarity threshold used by the scanner"
+  },
+  "skipped": [
+    "tests/** population",
+    "line-level locations (class-level only)",
+    "M6 consolidation-safety review (needs a per-class human read)"
+  ],
+  "type_legend": {
+    "Type-1": "identical tokens",
+    "Type-2": "identical after identifier/literal normalisation",
+    "Type-3": "near-miss (structure differs slightly)",
+    "Type-4": "semantic clone (not detected by this scanner)"
+  }
 }

@@ -1,0 +1,88 @@
+{
+  "agent": "context-faithfulness-engineer",
+  "phase": "C",
+  "date": "2026-12-22",
+  "direction_note": "execution-grounded: each docs/testing claim is re-run and must reproduce (no judge model offline)",
+  "artifacts": [
+    {
+      "artifact": "evidence.json",
+      "F": 1.0,
+      "AR": null,
+      "CP": null,
+      "CR": null,
+      "note": "8/8 re-execution checks reproduce; AR/CP/CR need a question generator (no model offline)"
+    },
+    {
+      "artifact": "d3-api-report.json",
+      "F": null,
+      "note": "contradiction found (C_api denominator) and fixed; not scored numerically"
+    },
+    {
+      "artifact": "f1-threat-model.json",
+      "F": null,
+      "note": "verdict contradiction found and fixed"
+    }
+  ],
+  "ensemble": {
+    "measure": "re-execution match rate",
+    "value": 1.0
+  },
+  "production_threshold": 0.95,
+  "mean_plus_min_note": "ZS_min analogue: all 8 checks reproduced (min == mean == 1.0)",
+  "nli_model_score": "NOT MEASURED (no calibrated judge offline)",
+  "checks": [
+    {
+      "check": "mypy-strict",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "ruff-clean",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "bandit-sast",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "secret-scan",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "spec-drift",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "ac-matrix",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "d15-oracles",
+      "ok": true,
+      "exit": 0
+    },
+    {
+      "check": "api-contract",
+      "ok": true,
+      "exit": 0
+    }
+  ],
+  "verdict": "PASS",
+  "threshold_note": "aligned with the run's own harness gate (F >= 0.95); the 0.85 figure used earlier was the skill's generic threshold",
+  "metrics_not_computed": [
+    "AR (answer relevance)",
+    "CP (context precision)",
+    "CR (context recall)",
+    "SummaC ZS",
+    "BERTScore B_R",
+    "FEQA",
+    "H_n ensemble",
+    "self-consistency"
+  ],
+  "drift_note": "no earlier numeric score exists to drift from (first measured pass)"
+}

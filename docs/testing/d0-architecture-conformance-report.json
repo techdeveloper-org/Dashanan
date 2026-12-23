@@ -185,5 +185,69 @@
       }
     ]
   },
-  "verdict": "PASS"
+  "verdict": "PASS",
+  "zones": {
+    "zone_of_pain": [
+      "domain"
+    ],
+    "zone_of_uselessness": [],
+    "all_packages": {
+      "api": {
+        "I": 0.75,
+        "A": 0.0,
+        "D": 0.25,
+        "verdict": "balanced"
+      },
+      "application": {
+        "I": 0.25,
+        "A": 0.263,
+        "D": 0.487,
+        "verdict": "balanced"
+      },
+      "domain": {
+        "I": 0.0,
+        "A": 0.096,
+        "D": 0.904,
+        "verdict": "Zone of Pain"
+      },
+      "infrastructure": {
+        "I": 0.5,
+        "A": 0.217,
+        "D": 0.283,
+        "verdict": "balanced"
+      },
+      "mcp": {
+        "I": 1.0,
+        "A": 0.0,
+        "D": 0.0,
+        "verdict": "balanced"
+      }
+    },
+    "rule": "Zone of Pain: D>0.7 with I<0.3 (stable + concrete); Zone of Uselessness: I==0 and A==0 (abstract-free dead package)"
+  },
+  "counts": {
+    "illegal_edges": 0,
+    "cycles": 0,
+    "zone_of_pain": 1,
+    "zone_of_uselessness": 0,
+    "adr_constraints_tracked": 21,
+    "adr_drift": 0.0
+  },
+  "drift_delta": {
+    "baseline": "20a37a4: 19/21 enforced, 2 review-only (ADR-004, ADR-019) -> drift 0.0952",
+    "current": "6f7a207+: 21/21 enforced via ADR-004-019-rest-gateway-only-amendment.md -> drift 0.0",
+    "DriftDelta": -0.0952
+  },
+  "fitness_function_classification": {
+    "ci_blocking": [
+      "tests/test_architecture_fitness.py (domain must not import infrastructure)",
+      "tests/test_architecture_metrics_fitness.py (cycles == 0, layering violations == 0, ADR drift == 0.0)"
+    ],
+    "review_only": [],
+    "note": "every fitness function in this repo is CI-blocking; the review-only set is empty"
+  },
+  "skipped": [
+    "runtime call-graph edges (static imports only)",
+    "third-party package graph"
+  ]
 }

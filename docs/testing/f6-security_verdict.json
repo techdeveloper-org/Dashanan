@@ -2,19 +2,28 @@
   "agent": "security-lead-auditor",
   "phase": "F.6",
   "date": "2026-12-22",
-  "verdict": "APPROVED",
+  "verdict": "APPROVED (0 code findings, 2 advisory gate gaps)",
   "counts": {
     "Critical": 0,
     "High": 0,
-    "Medium": 0,
+    "Medium": 2,
     "Low": 0,
-    "Info": 0
+    "Info": 0,
+    "note": "2 advisory gate gaps (DAST/IAST); 0 code findings"
   },
   "permitted_exceptions": [],
   "artifacts_reviewed": [
     "f1-threat-model.json",
+    "f1-threat_model_attestation.md",
+    "f2-sast-report.json",
+    "f2-sast-report.sarif",
+    "f2-secrets-report.json",
+    "f2-dep-vulnerabilities.json",
+    "f2-sbom.cdx.json",
+    "f2-sbom.spdx.json",
     "f2-security-report.json",
     "f3-api-security-findings.json",
+    "f3-auth-security-findings.json",
     "f4-crypto-findings.json",
     "f5-compliance-mapping.json"
   ],
@@ -22,5 +31,66 @@
   "notes": "F.3 active probes (18 JWT-forgery/BOLA cases), F.2 (bandit 0 findings, 0 secrets, 0 advisories), F.4 (6 crypto checks PASS), F.1 (16 threats, 0 open) all clean. Residual deploy-time obligations are recorded in f5-compliance-mapping.json (not code findings).",
   "iterations_used": 1,
   "max_iterations": 3,
-  "mathematical_derivations": "no FAIR/CVaR computation required (no open findings; no production exposure)"
+  "mathematical_derivations": {
+    "FAIR": "not applicable (no open loss event)",
+    "CVaR": "not applicable",
+    "cert_in_weighted_score": 1.0,
+    "note": "no open finding means no monetary exposure model; the CERT-In weighted score is carried from F.5"
+  },
+  "dedupe": {
+    "canonical_id_format": "SEC-20261222-NNN",
+    "input_findings": {
+      "F.1": 16,
+      "F.2": 0,
+      "F.3_api": 0,
+      "F.3_auth": 0,
+      "F.4": 0,
+      "F.5": 2
+    },
+    "open_code_findings": 0,
+    "open_advisory_findings": 2,
+    "advisory": [
+      {
+        "id": "SEC-20261222-001",
+        "severity": "MEDIUM",
+        "title": "no DAST stage in CI"
+      },
+      {
+        "id": "SEC-20261222-002",
+        "severity": "LOW",
+        "title": "no IAST stage in CI"
+      }
+    ],
+    "note": "F.1's 16 threats are all mitigated (treatment_status), so they are not open findings; the two advisory items above are gate gaps, not code vulnerabilities"
+  },
+  "blocker_checks": [
+    {
+      "blocker": "api-security P1 finding",
+      "result": "none"
+    },
+    {
+      "blocker": "verified secret in tree or history",
+      "result": "none (493 files + 165 commits)"
+    },
+    {
+      "blocker": "KEV + REACHABLE CRITICAL dependency",
+      "result": "none (0 advisories)"
+    },
+    {
+      "blocker": "CRITICAL SAST finding",
+      "result": "none (bandit 0 findings)"
+    },
+    {
+      "blocker": "F.1 residual risk above appetite",
+      "result": "none (0 open HIGH/CRITICAL)"
+    },
+    {
+      "blocker": "breached 6-hour SLA",
+      "result": "no incident"
+    },
+    {
+      "blocker": "F.5 'Not Tested' counted as High",
+      "result": "4 NOT_TESTED cells, all informational (jku/x5u, GraphQL, distributed rate limit, DAST) \u2014 none High"
+    }
+  ]
 }

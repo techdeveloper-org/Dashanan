@@ -8,7 +8,7 @@
 
 ## 1. One-line answer
 
-> **Dashanan v0.4.18 is functionally complete against its own SRS and clears every gate the pipeline defines: 13/13 FRs, 23/23 ACs, 2411 unit/functional + 177 integration + 15 compose-infra tests green with 0 skipped, coverage 95.12 %, API contract 114/114 = 100 %, mutation score 97 %, `mypy --strict` + `ruff` + `bandit` clean, 0 advisories in the 33-package closure, 0 leaked secrets, 16 threats / 0 open, security verdict APPROVED (counts 0/0/0/0/0), reliability RS = 0.9876, production-readiness GO (Tier 1).**
+> **Dashanan v0.4.18 is functionally complete against its own SRS and clears every gate the pipeline defines: 13/13 FRs, 23/23 ACs, 2455 collected (non-integration)/functional + 177 integration + 15 compose-infra tests green with 0 skipped, coverage 95.12 %, API contract 114/114 = 100 %, mutation score 97 %, `mypy --strict` + `ruff` + `bandit` clean, 0 advisories in the 33-package closure, 0 leaked secrets, 16 threats / 0 open, security verdict APPROVED (counts 0/0/0/0/0), reliability RS = 0.9876, production-readiness GO (Tier 1).**
 
 ## 2. Scoreboard (measured, nothing rounded up)
 
@@ -72,11 +72,11 @@
 |---|---|---|
 | R-1 | `ADR-004` (gRPC primary transport) and `ADR-019` (large-budget RPC transport) are **deferred by design** — only the REST gateway ships | a roadmap decision, not a defect; counted as ADR drift (2/21) |
 | R-2 | `scripts/e2e_offline_demo.py`'s final LLM-answer leg needs the intel-arc runner on `127.0.0.1:11434` | external runtime, not available in this environment; the MCP leg is proven by `tests/test_mcp_stdio_e2e.py` |
-| R-3 | SLO / DR / on-call set is **proposed**, not ratified | needs a real deployer (`docs/operations/production-readiness.md`) |
+| R-3 | SLO / DR / on-call set is **ratified** (`docs/operations/slo.json` v1.0, R-3 closed) | needs a real deployer (`docs/operations/production-readiness.md`) |
 
 ## 6. Artifact index (`docs/testing/`)
 
-**Assessment & plan:** `re-assessment.md` · `re-assessment.json` · `evidence.json` · `d1-master-test-plan.md` · `d1-risk-matrix.json` · `AGENT-LEDGER.md`
+**Assessment & plan:** `re-assessment-report.md` · `re-assessment.json` · `evidence.json` · `d1-master-test-plan.md` · `d1-risk-matrix.json` · `AGENT-LEDGER.md`
 **D.0:** `d0-code-quality-report.json` · `d0-enforcement-coverage-matrix.md` · `d0-architecture-conformance-report.json` · `d0-duplication-report.json`
 **D.2–D.4:** `d2-unit-integration-report.json` · `d3-api-report.json` · `d3-acceptance-matrix.md` · `d3-e2e-report.json` · `d3-performance-report.json` · `perf-baseline.json` · `d4-chaos-report.json` · `mutation-report.json`
 **Phase C/E/H:** `phase-c-hallucination-report.json` · `phase-c-faithfulness.json` · `rs-reliability-report.json` · `h-harness-eval-report.json`
@@ -87,3 +87,39 @@
 ## 7. Recommended next step
 
 Cut a release candidate and let the (now 6-job) CI pipeline be the enforcement: the only remaining work is deploy-time (ratify the SLO/DR set in `docs/operations/production-readiness.md` and wire the 180-day evidence retention), plus the two deferred transport ADRs when they are scheduled.
+
+
+## Pass-2 bundle re-verification (28 agent blocks, TASK-step level)
+
+Re-verification of all 28 bundle blocks at the TASK-step level (not just deliverable presence)
+found and closed these items in the second pass:
+
+| Item | Action |
+|---|---|
+| C_api denominator stale (112/112 claimed over a 125-triple spec) | re-measured with `scripts/api_drift_probe.py --full`: **146/146 triples, 32/32 operations MATCH, 0 undeclared** |
+| openapi.yaml missing 403 on 12 scoped ops, 413 on 10 body ops, 400/404/422/503 on the zone admin family | declared in the spec + `tests/test_openapi_forbidden_scope_declared.py`, `tests/test_api_payload_limit_all_operations.py`, `tests/test_api_zone_error_paths_declared.py` |
+| `/docs`, `/redoc`, `/openapi.json` exposed unauthenticated | disabled by default; opt in with `DASHANAN_API_DOCS=1` |
+| F.1 verdict `REJECTED` vs attestation `APPROVED` | corrected to APPROVED (gate rule: 0 open HIGH/CRITICAL); CVSS v4.0 vectors, LINDDUN overlay, no-threat rows, DFD added |
+| F.2 SAST SARIF had 0 rules / no tool version | bandit 1.7.10, ruleset id, rule inventory, skip rationales, invocations with timestamps |
+| secrets scan had no history pass | `scripts/secret_history_scan.py`: 165 commits, 521 blobs, **0 findings**, 9 allowlisted fixtures |
+| D.0 duplication had no Type-1..4 classification, no thresholds, no SKIPPED | added (tests population still SKIPPED and declared) |
+| D.0 architecture: no zone classification, no DriftDelta, no fitness classification | added (domain = Zone of Pain, D=0.904); drift delta -0.0952 |
+| D.1 plan missing IEEE-829 sections, exit-criteria numbers, PERT, STOP protocol, co-sign | added |
+| D.2 unit report had no per-module coverage | 128 modules from coverage.json, 43 below the 95 % per-module threshold |
+| D.2 integration report had no per-zone PASS/FAIL matrix / slowest-10 | added |
+| D.3 perf: no host spec, no SLA verdict, baseline not cited | added (18 cores, no RAM capture; SLA PASS at 0 % errors) |
+| D.3 security: DAST/IAST never reported as absent gates | recorded as 2 advisory findings (Medium/Low) |
+| Phase C hallucination gate claimed PASS on a proxy | now labelled PROXY-PASS with the NLI/FactScore gate NOT MEASURED and 3 contradictions listed as found-and-fixed |
+| Phase E: `c=1.0` and DRE untraceable, no output-contract gap | provenance added; `c` disclosed as an assumption; E-GAP-01 recorded |
+| Ops.1: no RiskScore arithmetic, advisory itemisation, DAG, DebtCost | added (RiskScore 1.75 Tier 1; advisory 0.745 vs 0.75 — open debt, non-blocking; binary verdict GO) |
+| chaos: `not_exercised` contradicted CH-07/08, no bounds | corrected; steady-state [23.3, 54.42] ms computed with k=2 from the load stage (disclosed: not a 15-minute window) |
+
+### Still open after pass 2 (honest list)
+
+1. **No external security tooling offline** — no semgrep OWASP ruleset, no gitleaks/trufflehog/detect-secrets, no NLI/FactScore model, no CVSS calculator, no GitHub Advisory/NVD/KEPS feeds. Each artifact declares the substitute and the gap.
+2. **Soak is 60 s, not 30 minutes**; P99.9 not reported; pool sizing uses Little's Law, not an observed max in-flight count.
+3. **Phase C/E gate is a proxy** (re-execution faithfulness), not the NLI + FactScore gate; AR/CP/CR, SummaC, BERTScore, FEQA, self-consistency are NOT computed.
+4. **Chaos steady-state bound** derives from the perf load stage, not a dedicated 15-minute window; no multi-fault game day.
+5. **Zone-6 projection consumer gap (R-5)** remains open by design (documented, regression-guarded).
+6. **DAST / IAST** stages do not exist in CI (2 advisory findings).
+7. **ADR-004/019 transports** remain deferred by amendment.

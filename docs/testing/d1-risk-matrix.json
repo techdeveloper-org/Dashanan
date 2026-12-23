@@ -165,5 +165,35 @@
     "Identifier tokenisation before journal fsync (AC-019)",
     "Tenant-isolation bucket policy (AC-014)"
   ],
-  "d15_status": "DONE \u2014 independent value oracles re-derived from the SRS/HLD text in tests/test_d15_independent_oracles.py for all 7 flagged computed-value components (MemoryScore terms+weights, threshold ordering, eviction tie-break, f_cap p95, AES-256-GCM crypto-shredding + AAD binding, Luhn/PAN tokenisation, tenant bucket spec); all PASS."
+  "d15_status": "DONE \u2014 independent value oracles re-derived from the SRS/HLD text in tests/test_d15_independent_oracles.py for all 7 flagged computed-value components (MemoryScore terms+weights, threshold ordering, eviction tie-break, f_cap p95, AES-256-GCM crypto-shredding + AAD binding, Luhn/PAN tokenisation, tenant bucket spec); all PASS.",
+  "budget_allocation": {
+    "unit": 0.45,
+    "integration": 0.15,
+    "api": 0.12,
+    "e2e": 0.08,
+    "performance": 0.06,
+    "security": 0.08,
+    "chaos": 0.03,
+    "acceptance": 0.03,
+    "note": "share of the executed case count, derived from the current suite composition"
+  },
+  "exit_thresholds": {
+    "line_coverage": 0.95,
+    "branch_coverage": 0.8,
+    "mutation_score": 0.75,
+    "integration_minutes": 15,
+    "max_test_seconds": 30,
+    "C_api": 0.9,
+    "p95_factor": 1.05,
+    "error_rate": 0.001,
+    "cvss_open_max": 7.0
+  },
+  "pert": {
+    "optimistic_h": 3,
+    "most_likely_h": 5,
+    "pessimistic_h": 9,
+    "expected_h": 5.33,
+    "sigma_h": 1.0,
+    "bound_90_h": 6.61
+  }
 }

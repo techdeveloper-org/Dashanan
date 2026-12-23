@@ -20,6 +20,131 @@
       "medium": 0,
       "low": 0,
       "note": "24 raw findings reviewed and documented as reviewed skips in pyproject.toml [tool.bandit]: B608 (constant SQL fragments + bound params), B310 (operator-configured internal endpoints), B323 (local self-signed only), B104 (operator-controlled bind host)"
+    },
+    "smell_pass": {
+      "report": "docs/testing/d0-smell-report.json",
+      "method": "AND-condition smells; thresholds = p90 of the measured population (never a hard-coded magic number)",
+      "population": {
+        "functions": 1073,
+        "classes": 356,
+        "thresholds": {
+          "tau_loc_p90": 44,
+          "tau_cc_p90": 6,
+          "tau_cls_loc_p90": 142,
+          "tau_cls_methods_p90": 6
+        }
+      },
+      "counts": {
+        "LongMethod": 53,
+        "GodClass": 25,
+        "ADVISORY": 41,
+        "INFO": 37
+      },
+      "top_findings": [
+        {
+          "rule": "LongMethod",
+          "file": "src/dashanan/api/app.py",
+          "line": 319,
+          "symbol": "create_app",
+          "metrics": {
+            "loc": 1667,
+            "cc": 245
+          },
+          "thresholds": {
+            "tau_loc_p90": 44,
+            "tau_cc_p90": 6
+          },
+          "severity": "INFO",
+          "economic_reason": "leaf/utility code: cheap to fix late (low c_late)"
+        },
+        {
+          "rule": "GodClass",
+          "file": "src/dashanan/mcp/server.py",
+          "line": 249,
+          "symbol": "DashananMCPServer",
+          "metrics": {
+            "class_loc": 566,
+            "methods": 21
+          },
+          "thresholds": {
+            "tau_cls_loc_p90": 142,
+            "methods_p90": 6
+          },
+          "severity": "ADVISORY",
+          "economic_reason": "large multi-responsibility class: late-detection cost is high"
+        },
+        {
+          "rule": "GodClass",
+          "file": "src/dashanan/application/provenance_write_gate.py",
+          "line": 76,
+          "symbol": "ProvenanceWriteGate",
+          "metrics": {
+            "class_loc": 440,
+            "methods": 8
+          },
+          "thresholds": {
+            "tau_cls_loc_p90": 142,
+            "methods_p90": 6
+          },
+          "severity": "ADVISORY",
+          "economic_reason": "large multi-responsibility class: late-detection cost is high"
+        },
+        {
+          "rule": "GodClass",
+          "file": "src/dashanan/infrastructure/sql_entity_memory_repository.py",
+          "line": 161,
+          "symbol": "SqlEntityMemoryRepository",
+          "metrics": {
+            "class_loc": 431,
+            "methods": 14
+          },
+          "thresholds": {
+            "tau_cls_loc_p90": 142,
+            "methods_p90": 6
+          },
+          "severity": "ADVISORY",
+          "economic_reason": "large multi-responsibility class: late-detection cost is high"
+        },
+        {
+          "rule": "GodClass",
+          "file": "src/dashanan/infrastructure/entity_memory_repository.py",
+          "line": 80,
+          "symbol": "EntityMemoryRepository",
+          "metrics": {
+            "class_loc": 396,
+            "methods": 14
+          },
+          "thresholds": {
+            "tau_cls_loc_p90": 142,
+            "methods_p90": 6
+          },
+          "severity": "ADVISORY",
+          "economic_reason": "large multi-responsibility class: late-detection cost is high"
+        },
+        {
+          "rule": "GodClass",
+          "file": "src/dashanan/infrastructure/working_memory_lru_repository.py",
+          "line": 31,
+          "symbol": "WorkingMemoryLRURepository",
+          "metrics": {
+            "class_loc": 383,
+            "methods": 14
+          },
+          "thresholds": {
+            "tau_cls_loc_p90": 142,
+            "methods_p90": 6
+          },
+          "severity": "ADVISORY",
+          "economic_reason": "large multi-responsibility class: late-detection cost is high"
+        }
+      ],
+      "skipped": [
+        "clone / duplication detection \u2014 owned by code-duplication-analyst (d0-duplication-report.json)",
+        "architecture / layering / ADR drift \u2014 owned by architecture-conformance-auditor",
+        "SAST (injection, secrets) \u2014 owned by F.2 (bandit + secret_scan)",
+        "LCOM3 cohesion metric \u2014 not implemented in this scanner (needs call-graph field access)"
+      ],
+      "verdict": "REPORTED \u2014 smells are a triage signal (Goodhart caveat), not a CI hard-fail; the largest single smell is the create_app factory in src/dashanan/api/app.py (1667 LOC, cc 245) \u2014 a refactoring candidate, recorded"
     }
   },
   "duplication": {
@@ -119,5 +244,25 @@
       "identifier_tokenizer": 1.0,
       "zone2_capacity_backstop": 0.917
     }
+  },
+  "baseline_run": {
+    "pytest_command": "python -m pytest tests --ignore=tests/integration -q",
+    "pytest_summary": "2420 passed, 0 skipped (run at 2026-12-22, h-replay-traces.ndjson)",
+    "captured_at": "2026-12-22"
+  },
+  "adr_drift_measured": true,
+  "adr_enforced": 21,
+  "adr_total": 21,
+  "adr_drift_fraction": 0.0,
+  "review_only": [],
+  "smell_threshold_note": "thresholds are p90 of the measured population (disclosed deviation from M4's known-clean baseline, which does not exist yet)",
+  "cert_in_evidence": {
+    "retention_days": 180,
+    "uploaded": [
+      "mypy log",
+      "ruff log",
+      "bandit log",
+      "secret-scan log"
+    ]
   }
 }
