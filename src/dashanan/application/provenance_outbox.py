@@ -34,6 +34,10 @@ class ProvenanceOutboxRelay:
         self._max_pending = max_pending
         self._pending: list[Any] = []
         self._lock = threading.Lock()
+        # Serialises drains: without it two concurrent `submit()` calls could both
+        # observe the same `_pending[0]`, append it twice (duplicate provenance_id)
+        # and pop two records for one delivery.
+        self._drain_lock = threading.Lock()
 
     def pending_count(self) -> int:
         """Return how many records wait for delivery."""
@@ -71,17 +75,20 @@ class ProvenanceOutboxRelay:
             dict[str, int]: ``relayed`` count and ``remaining`` pending count.
         """
         relayed = 0
-        for _ in range(batch_size):
-            with self._lock:
-                if not self._pending:
+        with self._drain_lock:
+            for _ in range(batch_size):
+                with self._lock:
+                    if not self._pending:
+                        break
+                    # pop before appending: the record is owned by this drainer, so no
+                    # other thread can deliver it a second time
+                    record = self._pending.pop(0)
+                try:
+                    self._sink.append(record)
+                except Exception as exc:  # noqa: BLE001 -- keep pending for the relay job
+                    with self._lock:
+                        self._pending.insert(0, record)
+                    logger.warning("provenance outbox relay failed; record stays pending: %s", exc)
                     break
-                record = self._pending[0]
-            try:
-                self._sink.append(record)
-            except Exception as exc:  # noqa: BLE001 -- keep pending for the relay job
-                logger.warning("provenance outbox relay failed; record stays pending: %s", exc)
-                break
-            with self._lock:
-                self._pending.pop(0)
-            relayed += 1
+                relayed += 1
         return {"relayed": relayed, "remaining": self.pending_count()}
