@@ -85,6 +85,7 @@ def main() -> int:
     # The working-tree `.env` must never be tracked (it is expected to exist locally).
     env_tracked = ".env" in files
 
+    print("secret-scan detector: dashanan-internal-regex v1 (no external detector installed offline)")
     print(f"secret-scan: {scanned} tracked files scanned, {len(hits)} finding(s), "
           f"{len(allowlisted)} allowlisted")
     for rel, line, rule in hits:
@@ -93,6 +94,10 @@ def main() -> int:
         print(f"  allowlisted {rel}:{line} [{rule}] — {ALLOWLIST[(rel, rule)]}")
     if env_tracked:
         print("  FINDING .env is tracked by git — it must stay untracked/ignored")
+    if "--history" in sys.argv:
+        from secret_history_scan import scan_history
+
+        return scan_history()
 
     return 1 if (hits or env_tracked) else 0
 

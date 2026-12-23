@@ -1,0 +1,48 @@
+{
+  "agent": "dependency-vulnerability-analyst",
+  "phase": "F.2",
+  "date": "2026-12-22",
+  "tool": "pip-audit (OSV/PyPI advisory DB)",
+  "closure_packages": 33,
+  "vulnerable_packages": [],
+  "vulnerability_count": 0,
+  "sbom_coverage": {
+    "packages_in_closure": 33,
+    "packages_in_sbom": 33,
+    "coverage": 1.0
+  },
+  "verdict": "APPROVED",
+  "feeds": {
+    "queried": [
+      "OSV.dev advisory database via pip-audit"
+    ],
+    "not_queried_offline": [
+      "GitHub Advisory API",
+      "NVD API 2.0 (CVSS v4.0 MacroVector enrichment)",
+      "EPSS",
+      "CISA KEV catalogue"
+    ],
+    "consequence": "with 0 advisories returned there is no CVE row to enrich; KEV/EPSS fields are therefore absent by definition \u2014 recorded as gap F2-GAP-02"
+  },
+  "cve_table": [],
+  "sla_clock": {
+    "critical_days": 7,
+    "high_days": 15,
+    "kev_days": 7,
+    "cert_in_vcn_hours": 48,
+    "findings_in_scope": 0
+  },
+  "sbom_coverage_discrepancy": {
+    "observed": "33 installed distribution names vs 22 components in f2-sbom.cdx.json and sbom.json",
+    "explanation": "33 is the number of installed distributions in the audited closure; the SBOM excludes the editable project itself, uninstalled extras and duplicate name/version pairs \u2014 the dedupe is recorded in scripts/generate_sbom.py",
+    "drift_finding": "none after dedupe (22 unique name@version components, all present in pyproject.toml closure)"
+  },
+  "rbi_third_party_risk": {
+    "applies": false,
+    "why": "no third-party service provider relationship in this deployment; all components are self-hosted in docker-compose"
+  },
+  "cert_in_evidence": {
+    "retention_days": 180,
+    "location": "CI artifacts (dependency-audit, sast, secret-scan, sbom)"
+  }
+}

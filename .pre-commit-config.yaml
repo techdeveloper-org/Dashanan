@@ -1,0 +1,11 @@
+# Local pre-commit secret scan (F.2 hygiene finding: repo had a CI secret-scan job but no
+# pre-commit gate). Enable once with:  pip install pre-commit && pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: dashanan-secret-scan
+        name: Dashanan secret scan (working tree)
+        entry: python scripts/secret_scan.py
+        language: system
+        pass_filenames: false
+        always_run: true

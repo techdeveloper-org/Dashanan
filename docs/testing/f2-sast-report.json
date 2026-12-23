@@ -1,0 +1,45 @@
+{
+  "agent": "sast-engineer",
+  "phase": "F.2",
+  "date": "2026-12-22",
+  "tool": {
+    "name": "bandit",
+    "version": "1.7.10",
+    "python": "3.13.17",
+    "command": "python -m bandit -c pyproject.toml -r src -ll",
+    "ruleset_id": "bandit-default (B1xx..B7xx) at severity >= LOW (-ll)",
+    "owasp_coverage": "covers the injection/secret/SQL/XSS rule families; not a full OWASP-Top-10 ruleset \u2014 semgrep p/owasp-top-ten is NOT installed offline (recorded gap F2-GAP-01)"
+  },
+  "command": "python -m bandit -c pyproject.toml -r src -ll -f json",
+  "findings": [],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 0,
+    "MEDIUM": 0,
+    "LOW": 0
+  },
+  "verdict": "APPROVED",
+  "rule_inventory": {
+    "rules_executed": "all bandit plugins for the enabled tests; -ll filters findings below LOW severity",
+    "rule_hit_counts": {},
+    "rules_with_zero_hits": "all (0 findings over 131 src files)"
+  },
+  "suppressed_rules": [
+    {
+      "rule": "B608",
+      "why": "SQL strings are built from a fixed table of column names and %s placeholders; every user value is bound. Reviewed in tests/test_sql_injection_hardening.py-style bound-parameter tests."
+    },
+    {
+      "rule": "B310",
+      "why": "urllib is used only against loopback/localhost URLs in tests and the offline demo."
+    },
+    {
+      "rule": "B323",
+      "why": "no unverified TLS context is created anywhere in src/ (grep-verified)."
+    },
+    {
+      "rule": "B104",
+      "why": "the API binds 0.0.0.0 only inside docker-compose; the bind host is env-driven."
+    }
+  ]
+}

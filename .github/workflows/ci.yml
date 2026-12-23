@@ -123,6 +123,8 @@ jobs:
           python-version: "3.12"
       - name: Run the stdlib secret scanner (never echoes a matched value)
         run: python scripts/secret_scan.py | tee secret-scan.log
+      - name: Scan the full git history for credentials
+        run: python scripts/secret_history_scan.py | tee secret-history-scan.log
       - name: Upload secret-scan evidence (CERT-In 180-day retention)
         if: always()
         uses: actions/upload-artifact@v4

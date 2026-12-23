@@ -1,0 +1,64 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "bandit",
+          "informationUri": "https://bandit.readthedocs.io",
+          "rules": [
+            {
+              "id": "B101",
+              "name": "assert_used",
+              "shortDescription": {
+                "text": "assert in production code"
+              }
+            },
+            {
+              "id": "B608",
+              "name": "hardcoded_sql_expressions",
+              "shortDescription": {
+                "text": "SQL built from a string"
+              }
+            },
+            {
+              "id": "B310",
+              "name": "urllib_urlopen",
+              "shortDescription": {
+                "text": "urlopen scheme audit"
+              }
+            },
+            {
+              "id": "B323",
+              "name": "unverified_context",
+              "shortDescription": {
+                "text": "TLS without certificate verification"
+              }
+            },
+            {
+              "id": "B104",
+              "name": "hardcoded_bind_all_interfaces",
+              "shortDescription": {
+                "text": "bind 0.0.0.0"
+              }
+            }
+          ]
+        }
+      },
+      "results": [],
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-12-23T03:29:45.783453+00:00",
+          "commandLine": "python -m bandit -c pyproject.toml -r src -ll",
+          "certIn_evidenceRetentionDays": 180
+        }
+      ],
+      "properties": {
+        "dpdp_obligation": "none (0 findings)",
+        "certIn_reportable": false
+      }
+    }
+  ]
+}
