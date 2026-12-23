@@ -256,6 +256,7 @@ class AppContext:
     shape_a_subject_index: Any = None
     session_embedding_store: Any = None
     chat_provider: Any = None
+    zone6_projection_consumer: Any = None
 
 
 def _try_build_postgres_pool() -> ConnectionPool | None:
@@ -534,6 +535,23 @@ def build_app_context(
     from dashanan.application.session_embeddings import SessionEmbeddingStore
 
     session_embedding_store = SessionEmbeddingStore(_shape_a_db_path or None)
+
+    # R-5: the Zone 6 side of DASH-STORY-014's projection event. Reads the Zone 3 record
+    # back by id (the envelope is content-free) and indexes it when a provider exists.
+    from dashanan.application.zone6_projection_consumer import Zone6ProjectionConsumer
+
+    def _projection_embedder(_text: str) -> tuple[tuple[float, ...], str]:
+        provider = resolved_provider
+        if provider is None:
+            raise RuntimeError("no embedding provider")
+        return tuple(provider.embed_text(_text)), provider.model_id
+
+    zone6_projection_consumer = Zone6ProjectionConsumer(
+        reader=shape_a_semantic,
+        index_port=shape_a_retrieval_index,
+        embedder=_projection_embedder if resolved_provider is not None else None,
+        clock=clock,
+    )
     memory_orchestrator = composition_root.build_memory_orchestrator(
         zone_repositories=zone_repositories,
         event_bus=event_bus,
@@ -576,6 +594,7 @@ def build_app_context(
         shape_a_subject_index=shape_a_subject_index,
         embedding_provider=resolved_provider,
         chat_provider=resolved_chat_provider,
+        zone6_projection_consumer=zone6_projection_consumer,
     )
 
     from dashanan.application.assembled_context_cache import AssembledContextCache

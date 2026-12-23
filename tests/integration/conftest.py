@@ -83,6 +83,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -203,10 +204,17 @@ class RecordingEventBus:
 
     def __init__(self) -> None:
         self.published: list[tuple[str, dict[str, object]]] = []
+        self.subscribers: dict[str, list[Any]] = {}
+
+    def subscribe(self, event_type: str, handler: Any) -> None:
+        """Register `handler(event_type, payload)` for `event_type` (in-process fan-out)."""
+        self.subscribers.setdefault(event_type, []).append(handler)
 
     def publish(self, event_type: str, payload: dict[str, object]) -> None:
-        """Record `(event_type, payload)`. Copies `payload` so later mutation is safe."""
+        """Record `(event_type, payload)` then dispatch to subscribers (copies the payload)."""
         self.published.append((event_type, dict(payload)))
+        for handler in self.subscribers.get(event_type, []):
+            handler(event_type, dict(payload))
 
     def events_of_type(self, event_type: str) -> list[dict[str, object]]:
         """Convenience: every recorded payload for `event_type`, in publish order."""

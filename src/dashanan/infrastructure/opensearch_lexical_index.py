@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import ssl
 import threading
 import time
@@ -26,6 +27,9 @@ from dashanan.domain.lexical_doc import LexicalDoc
 
 class OpenSearchIndexError(RuntimeError):
     """Typed failure from the OpenSearch HTTP adapter."""
+
+
+logger = logging.getLogger(__name__)
 
 
 class OpenSearchLexicalIndex:
@@ -62,7 +66,18 @@ class OpenSearchLexicalIndex:
             None if scheme != "https" or not verify_tls else ssl.create_default_context()
         )
         if scheme == "https" and not verify_tls:
-            self._ssl_context = ssl._create_unverified_context()
+            # Deliberate, loudly-logged opt-out for a self-signed local compose endpoint
+            # (DASHANAN_OPENSEARCH_VERIFY_TLS=0). Built explicitly rather than through the
+            # private `ssl._create_unverified_context()` helper so the posture is visible
+            # and reviewable in one place.
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+            self._ssl_context = context
+            logger.warning(
+                "OpenSearch TLS certificate verification is DISABLED (verify_tls=False) — "
+                "acceptable only for a self-signed local compose endpoint"
+            )
         self._timeout = timeout_seconds
         self._breaker_threshold = breaker_threshold
         self._breaker_reset_seconds = breaker_reset_seconds

@@ -1,0 +1,127 @@
+{
+  "agent": "security-testing-engineer (DAST)",
+  "date": "2026-12-22",
+  "target": "http://127.0.0.1:<ephemeral> (local embedded host only)",
+  "tool": "scripts/dast_probe.py (in-repo active scanner)",
+  "checks_run": 23,
+  "checks": [
+    {
+      "check": "anonymous GET /items/some-id",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous GET /context/assemble?session_id=s&q=x",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous POST /memory/write",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous POST /memory/search",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous GET /tenants",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous GET /zones",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous GET /metrics",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "anonymous GET /docs",
+      "result": "PASS",
+      "detail": "status=404"
+    },
+    {
+      "check": "anonymous GET /openapi.json",
+      "result": "PASS",
+      "detail": "status=404"
+    },
+    {
+      "check": "anonymous DELETE /items/some-id",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "token alg:none",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "token wrong-audience",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "token expired",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "token wrong-key",
+      "result": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "check": "privilege escalation: data-plane token on admin route",
+      "result": "PASS",
+      "detail": "status=403"
+    },
+    {
+      "check": "cross-tenant item read leaks nothing",
+      "result": "PASS",
+      "detail": "status=404"
+    },
+    {
+      "check": "body cap (2 MiB payload)",
+      "result": "PASS",
+      "detail": "status=413"
+    },
+    {
+      "check": "schema endpoint /docs hidden",
+      "result": "PASS",
+      "detail": "status=404"
+    },
+    {
+      "check": "schema endpoint /redoc hidden",
+      "result": "PASS",
+      "detail": "status=404"
+    },
+    {
+      "check": "schema endpoint /openapi.json hidden",
+      "result": "PASS",
+      "detail": "status=404"
+    },
+    {
+      "check": "error envelope leaks no internals",
+      "result": "PASS",
+      "detail": "status=404 leaks=[]"
+    },
+    {
+      "check": "security headers present on /healthz",
+      "result": "PASS",
+      "detail": "status=200 missing=[]"
+    },
+    {
+      "check": "method fuzzing PUT /healthz",
+      "result": "PASS",
+      "detail": "status=405"
+    }
+  ],
+  "findings": [],
+  "high_findings": 0,
+  "verdict": "PASS"
+}

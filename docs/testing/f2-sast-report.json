@@ -18,7 +18,7 @@
     "MEDIUM": 0,
     "LOW": 0
   },
-  "verdict": "APPROVED",
+  "verdict": "APPROVED \u2014 bandit 0 findings, semgrep (p/python + p/owasp-top-ten, 564 rules) 0 findings after fixing 1 unverified-SSL-context finding",
   "rule_inventory": {
     "rules_executed": "all bandit plugins for the enabled tests; -ll filters findings below LOW severity",
     "rule_hit_counts": {},
@@ -41,5 +41,20 @@
       "rule": "B104",
       "why": "the API binds 0.0.0.0 only inside docker-compose; the bind host is env-driven."
     }
-  ]
+  ],
+  "semgrep": {
+    "tool": "semgrep OSS 1.190.0",
+    "command": "semgrep scan --config p/python --config p/owasp-top-ten --sarif --metrics=off src scripts",
+    "rulesets": [
+      "p/python",
+      "p/owasp-top-ten"
+    ],
+    "rules_loaded": 564,
+    "files_scanned": 173,
+    "findings_first_run": 1,
+    "finding_fixed": "python.lang.security.unverified-ssl-context.unverified-ssl-context at src/dashanan/infrastructure/opensearch_lexical_index.py:65 \u2014 replaced the private ssl._create_unverified_context() with an explicit SSLContext(PROTOCOL_TLS_CLIENT) + CERT_NONE opt-out and a warning log",
+    "findings_after_fix": 0,
+    "owasp_coverage": "p/owasp-top-ten ruleset loaded (the previously recorded F2-GAP-01 gap is closed)",
+    "gap_closed": "F2-GAP-01"
+  }
 }

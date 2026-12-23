@@ -120,7 +120,7 @@ def _exhausted_app(port: int) -> Any:
         tenant_credential_signing_key=_TENANT_CREDENTIAL_KEY, jwt_signing_key=_JWT_KEY, postgres_pool=None
     )
     pool = ConnectionPool(
-        f"postgresql://user:pass@127.0.0.1:{port}/dashanan",
+        f"postgresql://user:synthetic-pw@127.0.0.1:{port}/dashanan",
         min_size=0,
         max_size=1,
         timeout=0.5,

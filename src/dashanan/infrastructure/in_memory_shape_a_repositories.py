@@ -428,6 +428,10 @@ class InMemorySemanticRepository:
         rows.sort(key=lambda edge: edge.edge_id)
         return rows
 
+    def get_general_fact(self, tenant_id: str, fact_id: str) -> GeneralFact | None:
+        """Return the general fact with this id, or `None` (Zone 6 projection read-back, R-5)."""
+        return self.find_fact_by_id(tenant_id, fact_id)
+
     def find_fact_by_id(self, tenant_id: str, fact_id: str) -> GeneralFact | None:
         """Return one general fact by primary key, or None when absent.
 
@@ -506,6 +510,10 @@ class InMemorySemanticRepository:
         merged.update({str(name): float(value) for name, value in terms.items()})
         self._facts[key] = replace(fact, score_terms=merged)
         return True
+
+    def get_edge(self, tenant_id: str, edge_id: str) -> SemanticEdge | None:
+        """Return the edge with this id, or `None` (Zone 6 projection read-back, R-5)."""
+        return self._edges.get((tenant_id, edge_id))
 
     def insert_edge(self, edge: SemanticEdge) -> None:
         """Insert one semantic edge.

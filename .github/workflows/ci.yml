@@ -104,13 +104,19 @@ jobs:
         run: python -m pip install bandit
       - name: bandit (low severity and above; reviewed skips live in pyproject.toml [tool.bandit])
         run: python -m bandit -c pyproject.toml -r src -ll -f json -o bandit.json
+      - name: semgrep (OWASP Top 10 + Python rulesets)
+        run: |
+          python -m pip install --quiet semgrep
+          python -m semgrep scan --config p/python --config p/owasp-top-ten --sarif --metrics=off --error src scripts > semgrep.sarif
       - name: Upload SAST evidence (CERT-In 180-day retention)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sast-evidence
           retention-days: 180
-          path: bandit.json
+          path: |
+            bandit.json
+            semgrep.sarif
 
   secret-scan:
     name: Secret scan (tracked files)
@@ -132,6 +138,52 @@ jobs:
           name: secret-scan-evidence
           retention-days: 180
           path: secret-scan.log
+
+  dast:
+    name: DAST (active probes against the local host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run the active DAST probe
+        run: python scripts/dast_probe.py | tee dast.log
+      - name: Upload DAST evidence (CERT-In 180-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-evidence
+          retention-days: 180
+          path: |
+            dast.log
+            docs/testing/dast-report.json
+
+  iast:
+    name: IAST (runtime SQL taint guard)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run the instrumented SQL guard
+        run: python scripts/iast_sql_guard.py | tee iast.log
+      - name: Upload IAST evidence (CERT-In 180-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iast-evidence
+          retention-days: 180
+          path: |
+            iast.log
+            docs/testing/iast-report.json
 
   sbom:
     name: SBOM freshness

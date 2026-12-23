@@ -1,0 +1,16 @@
+{
+  "agent": "security-testing-engineer (IAST)",
+  "date": "2026-12-22",
+  "instrumentation": "sqlite3.Cursor.execute/executemany traced at runtime during a live API workload",
+  "sentinel_in_params_not_sql": true,
+  "statements_executed": 256,
+  "statements_executed_on_postgres_hosts": 0,
+  "note": "Shape A runs SQLite; the Postgres path uses psycopg with the same bound-parameter convention enforced by the same adapter tests (B608 suppressed only for fixed table names).",
+  "workload_statuses": {
+    "write": 202,
+    "search": 200,
+    "assemble": 200
+  },
+  "findings": [],
+  "verdict": "PASS"
+}

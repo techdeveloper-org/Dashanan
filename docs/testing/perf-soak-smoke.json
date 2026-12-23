@@ -1,0 +1,42 @@
+{
+  "label": "smoke",
+  "requested_seconds": 20.0,
+  "actual_seconds": 20.0,
+  "workers": 8,
+  "requests": 3961,
+  "errors": 0,
+  "error_rate": 0.0,
+  "throughput_rps": 197.8,
+  "observed_max_inflight_requests": 8,
+  "steady_state_first_15min": {
+    "samples": 3961,
+    "mu_ms": 40.34,
+    "sigma_ms": 16.7,
+    "k": 2,
+    "bounds_L_U_ms": [
+      6.94,
+      73.73
+    ],
+    "slowest_window_p50_ms": 40.76,
+    "note": "latency drifts upward as writes accumulate: this is a growing-corpus host, so the bound is a lower-envelope reference, not a fixed SLA"
+  },
+  "final_5min_mu_ms": 40.34,
+  "drift_note": "final 5-minute mean vs first 15-minute mu: stable/flat",
+  "windows": [
+    {
+      "window_start_s": 0,
+      "n": 2973,
+      "p50_ms": 40.2,
+      "p95_ms": 70.63,
+      "max_ms": 144.83
+    },
+    {
+      "window_start_s": 15,
+      "n": 988,
+      "p50_ms": 40.76,
+      "p95_ms": 71.11,
+      "max_ms": 136.75
+    }
+  ],
+  "note": "in-process Shape A host with a growing in-memory corpus; no eviction. The observed max in-flight count is the measured pool demand upper bound for this profile."
+}

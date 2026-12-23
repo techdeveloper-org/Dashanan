@@ -12,7 +12,10 @@
     "sast": {
       "exists": true,
       "job": "sast",
-      "tool": "bandit 1.7.10",
+      "tools": [
+        "bandit 1.7.10",
+        "semgrep 1.190.0 (p/python + p/owasp-top-ten, 564 rules)"
+      ],
       "findings": 0
     },
     "sca": {
@@ -28,14 +31,18 @@
       "coverage_gate": 95.0
     },
     "dast": {
-      "exists": false,
-      "severity": "MEDIUM",
-      "finding": "no dynamic application security testing stage exists in CI \u2014 recorded as a missing-gate finding"
+      "exists": true,
+      "job": "dast",
+      "tool": "scripts/dast_probe.py",
+      "checks": 23,
+      "findings": 0
     },
     "iast": {
-      "exists": false,
-      "severity": "LOW",
-      "finding": "no instrumentation-based runtime testing \u2014 recorded as a missing-gate finding"
+      "exists": true,
+      "job": "iast",
+      "tool": "scripts/iast_sql_guard.py",
+      "statements_traced": 256,
+      "findings": 0
     }
   },
   "measured_locally": {
@@ -46,24 +53,16 @@
     "coverage_percent": 95.12
   },
   "evidence_retention": "180 days (CERT-In Directions 2022) via actions/upload-artifact retention-days: 180",
-  "findings": [
-    {
-      "id": "D3-SEC-01",
-      "severity": "MEDIUM",
-      "title": "no DAST stage in CI",
-      "status": "open (advisory, documentation only for this local-only deployment)"
-    },
-    {
-      "id": "D3-SEC-02",
-      "severity": "LOW",
-      "title": "no IAST stage in CI",
-      "status": "open (advisory)"
-    }
-  ],
-  "verdict": "PASS with 2 open advisory gate findings (DAST, IAST) \u2014 no code-level security finding",
+  "findings": [],
+  "verdict": "PASS \u2014 all 9 CI gate jobs present (test+coverage, dependency-audit, lint, sast[bandit+semgrep], secret-scan[tree+history], dast, iast, sbom, mutation-smoke); 0 code findings",
   "sbom_drift": {
     "sbom_json_components": 22,
     "pyproject_closure_after_dedupe": 22,
     "drift_finding": "none after dedupe; drift before dedupe = 11 duplicate/editable entries (disclosed in f2-dep-vulnerabilities.json)"
-  }
+  },
+  "gate_inventory_closed": [
+    "D3-SEC-01 DAST absent -> added (dast job + scripts/dast_probe.py)",
+    "D3-SEC-02 IAST absent -> added (iast job + scripts/iast_sql_guard.py)",
+    "F2-GAP-01 OWASP ruleset absent -> semgrep p/owasp-top-ten added to sast"
+  ]
 }

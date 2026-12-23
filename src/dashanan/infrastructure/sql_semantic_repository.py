@@ -56,6 +56,12 @@ WHERE tenant_id = %s AND subject_ref = %s
 ORDER BY edge_id ASC
 """
 
+_FIND_EDGE_BY_ID_SQL = f"""
+SELECT {_EDGE_COLUMNS}
+FROM semantic_edges
+WHERE tenant_id = %s AND edge_id = %s
+"""
+
 _FIND_EDGES_BY_OBJECT_SQL = f"""
 SELECT {_EDGE_COLUMNS}
 FROM semantic_edges
@@ -165,6 +171,23 @@ class SqlSemanticRepository:
             _FIND_EDGES_BY_SUBJECT_SQL, (tenant_id, subject_ref)
         )
         return [self._row_to_edge(row) for row in rows]
+
+    def get_edge(self, tenant_id: str, edge_id: str) -> SemanticEdge | None:
+        """Return one `SemanticEdge` by its primary key, or `None` (Zone 6 projection read-back, R-5).
+
+        Raises:
+            ValueError: If `tenant_id` or `edge_id` is blank.
+            dashanan.domain.exceptions.ZoneRepositoryError: If the query fails.
+        """
+        self._require_tenant(tenant_id)
+        if not edge_id.strip():
+            raise ValueError("get_edge requires a non-blank edge_id")
+        rows = self._execute_or_raise(_FIND_EDGE_BY_ID_SQL, (tenant_id, edge_id))
+        return self._row_to_edge(rows[0]) if rows else None
+
+    def get_general_fact(self, tenant_id: str, fact_id: str) -> GeneralFact | None:
+        """Return one `GeneralFact` by its primary key, or `None` (Zone 6 projection read-back, R-5)."""
+        return self.find_fact_by_id(tenant_id, fact_id)
 
     def find_edges_by_object(
         self, tenant_id: str, object_ref: str

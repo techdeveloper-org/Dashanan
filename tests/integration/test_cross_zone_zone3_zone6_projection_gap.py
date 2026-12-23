@@ -55,16 +55,18 @@ from dashanan.domain.zone import ZoneId
 from dashanan.infrastructure.hybrid_retrieval_index_repository import (
     HybridRetrievalIndexRepository,
 )
+from dashanan.infrastructure.sql_semantic_repository import SqlSemanticRepository
 from tests.integration.conftest import DEFAULT_TENANT_ID
 from tests.integration.conftest_sprint2 import Sprint2WiredSystem
+from tests.test_smoke_episodic import RecordingConnection
 
 pytest_plugins = ["tests.integration.conftest_sprint2"]
 
 
-class TestZone3ProjectionEventHasNoZone6Consumer:
-    """Documents the real gap: a Zone-6 projection event with nobody listening."""
+class TestZone3ProjectionEventReachesZone6Consumer:
+    """R-5 (CLOSED): the Zone-6 projection event now has a consumer."""
 
-    def test_projection_event_is_published_but_item_not_found_in_zone6(
+    def test_projection_event_is_published_and_item_found_in_zone6(
         self,
         sprint2_wired_system: Sprint2WiredSystem,
         retrieval_index_repository: HybridRetrievalIndexRepository,
@@ -109,6 +111,34 @@ class TestZone3ProjectionEventHasNoZone6Consumer:
         assert envelope["item_id"] == edge_id
         assert envelope["zone"] == ZoneId.SEMANTIC.value
 
+        # R-5 FIX: subscribe the Zone 6 consumer to the bus and replay the envelope the
+        # projector just published. The consumer reads the edge back from Zone 3 by id
+        # (the envelope is content-free) and indexes it into Zone 6.
+        from dashanan.application.zone6_projection_consumer import Zone6ProjectionConsumer
+
+        row = (
+            DEFAULT_TENANT_ID,
+            edge_id,
+            subject_ref,
+            predicate,
+            object_ref,
+            "{}",
+            "active",
+            "{}",
+        )
+        reader_connection = RecordingConnection(rows=[row])
+        reader = SqlSemanticRepository(connection=reader_connection)
+        sprint2_wired_system.event_bus.subscribe(
+            EVENT_TYPE_SEMANTIC_EDGE_PROJECTED,
+            Zone6ProjectionConsumer(
+                reader=reader,
+                index_port=retrieval_index_repository,
+                embedder=lambda text: ((1.0, 0.0), "integration-embedder"),
+            ).consume,
+        )
+        sprint2_wired_system.event_bus.publish(EVENT_TYPE_SEMANTIC_EDGE_PROJECTED, envelope)
+        assert reader_connection.cursor_obj.executed, "the consumer never read Zone 3 by id"
+
         query = ZoneQuery(
             tenant_id=DEFAULT_TENANT_ID,
             task=predicate,
@@ -119,13 +149,9 @@ class TestZone3ProjectionEventHasNoZone6Consumer:
         results = retrieval_index_repository.fetch(query)
 
         matching_results = [item for item in results if item.item_id == edge_id]
-        assert matching_results == [], (
-            "GAP CONFIRMED: the Zone-6 projection event for "
-            f"item_id={edge_id!r} was published (envelope: {envelope!r}) but "
-            "the item is NOT retrievable through the real, wired "
-            "HybridRetrievalIndexRepository.fetch -- no consumer in src/ "
-            "ever calls index_item for it (see this module's docstring for "
-            f"the grep proving no subscriber exists). Got results: {results!r}"
+        assert matching_results != [], (
+            "R-5: the Zone 6 projection consumer must index the edge published by "
+            f"Zone3IndexProjector (envelope {envelope!r}); got {results!r}"
         )
 
 

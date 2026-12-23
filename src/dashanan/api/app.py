@@ -924,6 +924,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                         retrieval_context_hash=retrieval_context_hash,
                     )
                     zone3_edges_written.append(item_id)
+                    _project_zone3_write(ctx, edge.tenant_id, edge.edge_id, edge_event=True)
                 except ZoneRepositoryError:
                     logger.exception(
                         "Zone 3 (Semantic) edge write failed",
@@ -938,6 +939,7 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
                     source_type=source_type,
                     retrieval_context_hash=retrieval_context_hash,
                 )
+                _project_zone3_write(ctx, routing.fact.tenant_id, routing.fact.fact_id, edge_event=False)
             except ZoneRepositoryError:
                 logger.exception(
                     "Zone 3 (Semantic) general fact write failed",
@@ -976,6 +978,32 @@ def create_app(app_context: AppContext | None = None) -> FastAPI:
         write_status_store.record(st.WriteStatusEntry(write_id=write_id, status="accepted", item_id=None))
         status_code = 207 if zone3_edges_failed else 202
         return JSONResponse(status_code=status_code, content=receipt.model_dump(mode="json")), write_id
+
+    def _project_zone3_write(
+        ctx: Any, tenant_id: str, record_id: str, *, edge_event: bool
+    ) -> None:
+        """Hand one committed Zone 3 write to the Zone 6 projection consumer (R-5).
+
+        This is the Shape A in-process delivery of DASH-STORY-014's projection
+        event: the consumer reads the record back from Zone 3 by id (the
+        envelope is content-free) and indexes it. Failure is swallowed by the
+        consumer itself (recall degradation, never a write failure).
+        """
+        from dashanan.application.zone6_projection_consumer import (
+            EVENT_TYPE_GENERAL_FACT_PROJECTED,
+            EVENT_TYPE_SEMANTIC_EDGE_PROJECTED,
+        )
+
+        consumer = getattr(ctx, "zone6_projection_consumer", None)
+        if consumer is None:
+            return
+        event_type = (
+            EVENT_TYPE_SEMANTIC_EDGE_PROJECTED if edge_event else EVENT_TYPE_GENERAL_FACT_PROJECTED
+        )
+        consumer.consume(
+            event_type,
+            {"tenant_id": tenant_id, "item_id": record_id, "zone": ZoneId.SEMANTIC.value},
+        )
 
     def _index_written_item(
         app_ctx: Any,
